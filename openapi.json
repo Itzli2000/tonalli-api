@@ -66,6 +66,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 5 attempts in a minute.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
           }
         },
         "tags": [

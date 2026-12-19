@@ -51,6 +51,7 @@
     "@nestjs/passport": "^11.0.5",
     "@nestjs/platform-express": "^11.2.14",
     "@nestjs/swagger": "^11.4.8",
+    "@nestjs/throttler": "^6.8.0",
     "@nestjs/typeorm": "^11.0.3",
     "argon2": "^0.45.3",
     "class-transformer": "^0.5.1",
