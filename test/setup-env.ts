@@ -7,4 +7,6 @@ process.env.SESSION_SECRET ??= 'a-test-session-secret-that-is-long-enough';
 
 /** The plain ingestion token tests send; only its SHA-256 is configured, as in production. */
 export const TEST_INGEST_TOKEN = 'test-ingest-token-not-a-real-secret';
-process.env.HAE_TOKEN_SHA256 ??= createHash('sha256').update(TEST_INGEST_TOKEN).digest('hex');
+// Always overwritten (not ??=): the hash must match the token the tests send, even when
+// CI or a shell already defines HAE_TOKEN_SHA256 for migrations.
+process.env.HAE_TOKEN_SHA256 = createHash('sha256').update(TEST_INGEST_TOKEN).digest('hex');
