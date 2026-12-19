@@ -3,6 +3,7 @@ import { validateEnv } from './env.validation';
 const valid = {
   DATABASE_URL: 'postgres://user:pass@localhost:5433/db',
   FRONTEND_ORIGIN: 'http://localhost:5173',
+  SESSION_SECRET: 'a-test-session-secret-that-is-long-enough',
 };
 
 describe('validateEnv', () => {
@@ -20,5 +21,9 @@ describe('validateEnv', () => {
 
   it('reads PORT from a string, as environment variables always are', () => {
     expect(validateEnv({ ...valid, PORT: '8080' }).PORT).toBe(8080);
+  });
+
+  it('throws naming SESSION_SECRET when it is shorter than 32 characters', () => {
+    expect(() => validateEnv({ ...valid, SESSION_SECRET: 'too-short' })).toThrow(/SESSION_SECRET/);
   });
 });
