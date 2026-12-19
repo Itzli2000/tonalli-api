@@ -30,7 +30,7 @@ describe('Login limits and session edge cases', () => {
 
   // Each test uses its own client address (trust proxy reads X-Forwarded-For),
   // so the rate limit of one test does not leak into another.
-  const from = (ip: string) => ({ 'X-Forwarded-For': ip });
+  const from = (ip: string) => ({ 'X-Forwarded-For': ip, Origin: 'http://localhost:5173' });
 
   it('a cookie whose session row was deleted answers 401, not 500', async () => {
     const agent = request.agent(app.getHttpServer());
