@@ -9,11 +9,34 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "echo \"Las pruebas llegan en la Tarea 2\"",
-    "lint": "echo \"El lint llega en la Tarea 2\"",
+    "build": "nest build -p tsconfig.build.json",
+    "start": "node dist/main",
+    "start:dev": "nest start --watch -p tsconfig.build.json",
+    "test": "jest",
+    "test:e2e": "jest test/",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "typescript": "^5.9.0"
+    "@eslint/js": "^10.0.1",
+    "@nestjs/cli": "^11.0.24",
+    "@nestjs/testing": "^11.2.14",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.20.8",
+    "@types/supertest": "^7.2.1",
+    "eslint": "^10.17.0",
+    "jest": "^30.5.2",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.15",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.76.0"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.2.14",
+    "@nestjs/core": "^11.2.14",
+    "@nestjs/platform-express": "^11.2.14",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
   }
 }

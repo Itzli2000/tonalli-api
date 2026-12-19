@@ -34,7 +34,23 @@ Requisitos: Node 24 (ver `.nvmrc`) y pnpm.
 pnpm install
 ```
 
-El resto (Postgres en Docker, variables de entorno, arrancar la API) se agrega en las siguientes tareas del plan de M2.
+Arrancar la API en modo desarrollo (se recarga sola al guardar):
+
+```bash
+pnpm start:dev
+```
+
+Comprobar que responde: `curl localhost:3000/health` devuelve `{"status":"ok"}`.
+
+Pruebas, lint y tipos:
+
+```bash
+pnpm test
+pnpm lint
+pnpm typecheck
+```
+
+Postgres en Docker y las variables de entorno se agregan en la Tarea 3 del plan de M2.
 
 ## Licencia
 
