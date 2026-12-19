@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Cancel an older run of the same branch when a new commit arrives.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # A throwaway Postgres for the e2e tests, on the same port as docker-compose.yml.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: tonalli
+          POSTGRES_PASSWORD: tonalli
+          POSTGRES_DB: tonalli
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U tonalli -d tonalli"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+
+    env:
+      DATABASE_URL: postgres://tonalli:tonalli@localhost:5433/tonalli
+      FRONTEND_ORIGIN: http://localhost:5173
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fail if a .env file is committed
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'; then
+            echo "::error::A .env file is committed. Remove it and keep secrets out of the repo."
+            exit 1
+          fi
+
+      # pnpm version comes from the packageManager field in package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm build
+      - name: Run migrations against the CI database
+        run: pnpm migration:run
+      - name: Unit and e2e tests
+        run: pnpm test
