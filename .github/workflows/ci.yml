@@ -37,6 +37,8 @@ jobs:
     env:
       DATABASE_URL: postgres://tonalli:tonalli@localhost:5433/tonalli
       FRONTEND_ORIGIN: http://localhost:5173
+      # Test-only value; production's lives in Railway's variables.
+      SESSION_SECRET: ci-session-secret-for-tests-only-0123456789
 
     steps:
       - uses: actions/checkout@v7

@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { plainToInstance, Type } from 'class-transformer';
-import { IsInt, IsUrl, Max, Min, validateSync } from 'class-validator';
+import { IsInt, IsString, IsUrl, Max, Min, MinLength, validateSync } from 'class-validator';
 
 /** Environment variables the API needs to start. */
 export interface Env {
@@ -10,6 +10,8 @@ export interface Env {
   PORT: number;
   /** Origin of the web app, the only one CORS will accept. */
   FRONTEND_ORIGIN: string;
+  /** Signs the session cookie. At least 32 random characters, only in Railway's variables. */
+  SESSION_SECRET: string;
 }
 
 class EnvSchema implements Env {
@@ -24,6 +26,10 @@ class EnvSchema implements Env {
 
   @IsUrl({ protocols: ['http', 'https'], require_tld: false, require_protocol: true })
   FRONTEND_ORIGIN!: string;
+
+  @IsString()
+  @MinLength(32)
+  SESSION_SECRET!: string;
 }
 
 export function validateEnv(config: Record<string, unknown>): Env {
@@ -38,5 +44,10 @@ export function validateEnv(config: Record<string, unknown>): Env {
       .join('; ');
     throw new Error(`Invalid configuration: ${detail}`);
   }
-  return { DATABASE_URL: env.DATABASE_URL, PORT: env.PORT, FRONTEND_ORIGIN: env.FRONTEND_ORIGIN };
+  return {
+    DATABASE_URL: env.DATABASE_URL,
+    PORT: env.PORT,
+    FRONTEND_ORIGIN: env.FRONTEND_ORIGIN,
+    SESSION_SECRET: env.SESSION_SECRET,
+  };
 }
