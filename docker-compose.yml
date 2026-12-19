@@ -1,0 +1,22 @@
+# Postgres solo para desarrollo local. Las credenciales no son secretas:
+# la base vive en tu Mac y no tiene datos reales.
+services:
+  db:
+    image: postgres:17
+    container_name: tonalli-db
+    environment:
+      POSTGRES_USER: tonalli
+      POSTGRES_PASSWORD: tonalli
+      POSTGRES_DB: tonalli
+    ports:
+      - '5433:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U tonalli -d tonalli']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:

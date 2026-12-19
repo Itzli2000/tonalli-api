@@ -15,7 +15,9 @@
     "test": "jest",
     "test:e2e": "jest test/",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/database/data-source.ts",
+    "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/data-source.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -34,9 +36,15 @@
   },
   "dependencies": {
     "@nestjs/common": "^11.2.14",
+    "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.2.14",
     "@nestjs/platform-express": "^11.2.14",
+    "@nestjs/typeorm": "^11.0.3",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "typeorm": "^0.3.31"
   }
 }

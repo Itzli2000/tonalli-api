@@ -28,29 +28,51 @@ Toda la documentación del proyecto vive aquí:
 
 ## Correr en local
 
-Requisitos: Node 24 (ver `.nvmrc`) y pnpm.
+Requisitos: Node 24 (`nvm use` lee `.nvmrc`), pnpm y Docker.
 
-```bash
-pnpm install
-```
+1. Instalar dependencias:
 
-Arrancar la API en modo desarrollo (se recarga sola al guardar):
+   ```bash
+   pnpm install
+   ```
 
-```bash
-pnpm start:dev
-```
+2. Crear `.env` a partir de `.env.example` con estos valores locales (no son secretos: la base vive en tu Mac y no tiene datos reales):
 
-Comprobar que responde: `curl localhost:3000/health` devuelve `{"status":"ok"}`.
+   ```
+   NODE_ENV=development
+   PORT=3000
+   DATABASE_URL=postgres://tonalli:tonalli@localhost:5433/tonalli
+   FRONTEND_ORIGIN=http://localhost:5173
+   ```
 
-Pruebas, lint y tipos:
+3. Levantar Postgres (puerto 5433 en tu Mac, para no chocar con otro Postgres local):
 
-```bash
-pnpm test
-pnpm lint
-pnpm typecheck
-```
+   ```bash
+   docker compose up -d --wait db
+   ```
 
-Postgres en Docker y las variables de entorno se agregan en la Tarea 3 del plan de M2.
+4. Correr las migraciones y arrancar la API (se recarga sola al guardar):
+
+   ```bash
+   pnpm migration:run
+   pnpm start:dev
+   ```
+
+   `curl localhost:3000/health` devuelve `{"status":"ok","db":"up"}`, o `503 {"status":"error","db":"down"}` si la base no responde.
+
+5. Pruebas, lint y tipos (las pruebas e2e necesitan el Postgres del paso 3):
+
+   ```bash
+   pnpm test
+   pnpm lint
+   pnpm typecheck
+   ```
+
+6. Al terminar, apagar Postgres. Así conserva sus datos; con `docker compose down -v` también los borra:
+
+   ```bash
+   docker compose down
+   ```
 
 ## Licencia
 
