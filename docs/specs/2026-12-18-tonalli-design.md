@@ -1,222 +1,223 @@
-# Tonalli: documento de diseño
+# Tonalli: design document
 
-Fecha: 2026-12-18 · Autor: Itzli Molina, con Claude · Estado: aprobado (2026-12-18)
+Date: 2026-12-18 · Author: Itzli Molina, with Claude · Status: approved (2026-12-18)
 
-Documentos de origen:
-- Análisis: https://claude.ai/artifact/6pYrrhvA9oaa823832MzyU
-- Dashboard manual actual (Progreso Fitness): https://claude.ai/artifact/4STyxYBpmYRpGNQH3SyzVj
+Source documents (private):
+- Analysis: https://claude.ai/artifact/6pYrrhvA9oaa823832MzyU
+- Current manual dashboard (Progreso Fitness): https://claude.ai/artifact/4STyxYBpmYRpGNQH3SyzVj
 
-**Cambios después de aprobar:**
-- 2026-12-18: Texto generalizado para que el repo pueda ser público: las etapas usan tipos genéricos (déficit, transición, mantenimiento, otro), el aviso de límite de peso tiene texto genérico, el límite lo fija el usuario y no hay nombres de medicamentos ni datos personales.
-- 2026-12-18: las decisiones de la sección 11 quedaron resueltas en el tech spec (`docs/specs/2026-12-18-tonalli-tech-spec.md`) y en los ADRs 0001 a 0005 (`docs/adr/`). La API vive en `api.tonalli.codigo-obsidiana.dev` y se pasa a Railway Hobby **al inicio de M3**, no de M4 (ADR-0002); la sesión se guarda en Postgres, no en JWT (ADR-0003); la tarea de Hevy vive dentro de la API; las gráficas usan visx.
-- 2026-12-18: dos repositorios (`tonalli-api` y `tonalli-web`) en vez de un monorepo, como factorai-core y factorai-app; los tipos del front se generan del OpenAPI de la API. La web usa `@codigo-obsidiana/design-tokens` y `@codigo-obsidiana/themes` para seguir la línea visual de Código Obsidiana. Ver secciones 8, 9 y 11.
+**Changes after approval:**
+- 2026-12-19: everything in the repositories is written in English (docs, README, comments, API messages, commits and PRs). Only the app's user-facing text stays in Spanish (Mexico). Replaces the language rule in section 8.
+- 2026-12-18: text generalized so the repo can be public: stages use generic kinds (deficit, transition, maintenance, other), the weight limit alert has generic text, the limit is set by the user, and there are no medication names or personal data.
+- 2026-12-18: the decisions in section 11 were resolved in the tech spec (`docs/specs/2026-12-18-tonalli-tech-spec.md`) and in ADRs 0001 to 0005 (`docs/adr/`). The API lives on `api.tonalli.codigo-obsidiana.dev` and moves to Railway Hobby **at the start of M3**, not M4 (ADR-0002); the session is stored in Postgres, not in a JWT (ADR-0003); the Hevy job lives inside the API; charts use visx.
+- 2026-12-18: two repositories (`tonalli-api` and `tonalli-web`) instead of a monorepo, like factorai-core and factorai-app; the frontend's types are generated from the API's OpenAPI document. The web app uses `@codigo-obsidiana/design-tokens` and `@codigo-obsidiana/themes` to follow the Código Obsidiana visual style. See sections 8, 9 and 11.
 
-## 1. Por qué existe este proyecto
+## 1. Why this project exists
 
-El objetivo principal es **aprender backend e infraestructura** para volverme full stack. Soy fuerte en frontend; en el trabajo el backend lo escribe Claude Code en modo automático y no entiendo bien qué hace. Este proyecto existe para romper eso.
+The main goal is to **learn backend and infrastructure** to become full stack. I am strong on the frontend; at work the backend is written by Claude Code on autopilot and I do not really understand what it does. This project exists to break that.
 
-El producto es el pretexto: convertir el dashboard manual Progreso Fitness en una aplicación real, que se alimenta sola de Apple Salud, Hevy y Renpho, y que se puede explorar.
+The product is the pretext: turn the manual Progreso Fitness dashboard into a real application that feeds itself from Apple Health, Hevy and Renpho and can be explored.
 
-Secundario: el proyecto alimenta una serie de posts en Código Obsidiano, y el código puede hacerse público.
+Secondary: the project feeds a series of posts on Código Obsidiana, and the code can be made public.
 
-## 2. Qué es el éxito
+## 2. What success looks like
 
-- La versión 1 funciona en la nube, se ve desde el teléfono y se actualiza sola.
-- **Itzli puede explicar sin ayuda cada pieza del backend**: cómo llegan los datos, cómo se guardan, cómo se sirven, cómo se despliega y qué pasa cuando algo falla.
+- Version 1 runs in the cloud, works from the phone and updates itself.
+- **Itzli can explain every piece of the backend without help**: how data arrives, how it is stored, how it is served, how it is deployed and what happens when something fails.
 
-## 3. Metas, no metas y anti-metas
+## 3. Goals, non-goals and anti-goals
 
-**Metas (versión 1)**
-1. Recolección automática de Apple Salud (Health Auto Export), Hevy (API) y Renpho (CSV subido desde la app).
-2. Historial completo desde el primer dato que exista (agosto o septiembre de 2025; lo dicen los datos).
-3. API propia que calcula y sirve todo; el frontend solo dibuja.
-4. App React explorable: cambiar periodo, comparar periodos, entrar al detalle.
-5. En la nube con login, usable desde el teléfono.
-6. Reglas de datos escritas y aplicadas por el servidor (sección 7).
+**Goals (version 1)**
+1. Automatic collection from Apple Health (Health Auto Export), Hevy (API) and Renpho (CSV uploaded from the app).
+2. Full history from the first data point that exists (August or September 2025; the data will tell).
+3. Our own API that computes and serves everything; the frontend only draws.
+4. Explorable React app: change period, compare periods, drill into detail.
+5. In the cloud with login, usable from the phone.
+6. Data rules written down and applied by the server (section 7).
 
-**No metas (por ahora)**
-- Multiusuario. La app es para una persona. El esquema no debe cerrar la puerta (sección 8), pero no se construye.
-- App nativa de iPhone, escribir datos de vuelta a Apple Salud, Electron.
+**Non-goals (for now)**
+- Multi-user. The app is for one person. The schema should not close that door (section 8), but it is not built.
+- Native iPhone app, writing data back to Apple Health, Electron.
 
-**Anti-metas (fracaso aunque funcione)**
-- Terminar con un backend que Itzli no entiende.
-- Tokens, llaves o datos reales de salud en el repositorio.
-- Números que no cuadran con el dashboard manual sin una razón escrita.
+**Anti-goals (failure even if it works)**
+- Ending up with a backend Itzli does not understand.
+- Tokens, keys or real health data in the repository.
+- Numbers that do not match the manual dashboard without a written reason.
 
-## 4. Alcance por versión
+## 4. Scope by version
 
-**Versión 1**
-| Funcionalidad | Qué enseña |
+**Version 1**
+| Feature | What it teaches |
 |---|---|
-| Selector de periodo y comparación entre periodos | Consultas con filtros y agregaciones SQL |
-| Etapas del proceso (por ejemplo, déficit, transición, mantenimiento) y comparación entre etapas | Modelar datos propios, CRUD |
-| Detalle por ejercicio: progresión, 1RM estimado, récords | Cálculos sobre datos de Hevy |
-| Volumen semanal por grupo muscular | Cruzar tablas |
-| Estado de cada fuente (último dato recibido de Salud, Hevy, Renpho) | Monitoreo |
-| Aviso de límite de peso con la regla de 3 a 4 semanas, dentro de la app | Reglas de negocio en el servidor |
-| Todo lo que ya tiene el dashboard manual (sección 6) | Base |
-| Si da tiempo: relaciones entre métricas; calendario de entrenos y rachas | Análisis / frontend |
+| Period selector and comparison between periods | Queries with filters and SQL aggregations |
+| Stages of the process (for example, deficit, transition, maintenance) and comparison between stages | Modeling our own data, CRUD |
+| Exercise detail: progression, estimated 1RM, records | Calculations over Hevy data |
+| Weekly volume per muscle group | Joining tables |
+| Status of each source (last data received from Health, Hevy, Renpho) | Monitoring |
+| Weight limit alert with the 3-to-4-week rule, inside the app | Business rules on the server |
+| Everything the manual dashboard already has (section 6) | Baseline |
+| If time allows: relationships between metrics; workout calendar and streaks | Analysis / frontend |
 
-**Versión 2:** otras métricas que Salud ya tiene y la versión 1 no usa (oxigenación, frecuencia respiratoria, temperatura de muñeca, tiempo con luz de día, HRV RMSSD) y mapas de las rutas de caminata y carrera; resumen semanal automático y avisos (correo o notificación); registro de comidas en la app (fotos y conteo); posible migración de la API a AWS como hito de aprendizaje.
+**Version 2:** other metrics Health already has that version 1 does not use (blood oxygen, respiratory rate, wrist temperature, time in daylight, HRV RMSSD) and maps of walking and running routes; automatic weekly summary and alerts (email or notification); meal logging in the app (photos and counts); possible migration of the API to AWS as a learning milestone.
 
-**Versión 3:** IA: chat con los datos, entrenador que revisa la semana, edición de rutinas de Hevy desde la app vía su API, bitácora de molestias. Regla: **la IA propone y el usuario aprueba**; nunca escribe en Hevy sin confirmación. La app avisa, no receta: las decisiones médicas son con el médico.
+**Version 3:** AI: chat with the data, a coach that reviews the week, editing Hevy routines from the app through its API, a discomfort log. Rule: **the AI proposes and the user approves**; it never writes to Hevy without confirmation. The app alerts, it does not prescribe: medical decisions are made with the doctor.
 
-## 5. Cómo trabajamos (PRs chicos con revisión activa)
+## 5. How we work (small PRs with active review)
 
-Claude escribe el código en PRs chicos; Itzli los revisa, los entiende y pregunta. Para que esto no se vuelva el modo automático del trabajo (anti-meta), cada PR sigue estas reglas:
+Claude writes the code in small PRs; Itzli reviews them, understands them and asks questions. So this does not turn into the day job's autopilot (anti-goal), every PR follows these rules:
 
-- **Un concepto por PR** y tamaño chico (como guía, menos de ~200 líneas de código propio, sin contar generado).
-- **La descripción del PR enseña:** qué hace, por qué así, qué alternativa se descartó y qué conceptos nuevos aparecen, con enlaces a la documentación oficial.
-- **Preguntas de comprensión:** cada PR trae 2 o 3 preguntas sobre su propio código ("¿qué pasa si Hevy responde 429 aquí?"). Itzli las responde en el PR antes de aprobar. Si no puede responder una, el PR no se aprueba hasta aclararlo.
-- **Itzli aprueba y hace merge**; Claude nunca hace merge.
-- **De vez en cuando Itzli maneja:** cuando algo falle en producción o una prueba truene, Itzli diagnostica primero con guía, antes de que Claude proponga el arreglo.
-- Cada sesión de 1 a 2 h termina con algo funcionando y con una **nota de aprendizaje escrita por Itzli** en `docs/aprendizajes/AAAA-MM-DD-tema.md`.
+- **One concept per PR** and small size (as a guide, under ~200 lines of hand-written code, not counting generated code).
+- **The PR description teaches:** what it does, why this way, which alternative was discarded and which new concepts appear, with links to the official documentation.
+- **Comprehension questions:** each PR includes 2 or 3 questions about its own code ("what happens if Hevy answers 429 here?"). Itzli answers them in the PR before approving. If he cannot answer one, the PR is not approved until it is clear.
+- **Itzli approves and merges**; Claude never merges.
+- **Now and then Itzli drives:** when something fails in production or a test breaks, Itzli diagnoses first with guidance, before Claude proposes the fix.
+- Each 1-to-2-hour session ends with something working and a **learning note written by Itzli** in `docs/learnings/YYYY-MM-DD-topic.md`.
 
-**Serie de posts para Código Obsidiana:** las notas de aprendizaje, los PRs y sus números (sesiones, PRs, costos reales de Railway) son la materia prima. El blog ya publica casos de estudio con cifras concretas, en inglés y español, de 5 a 10 minutos; esta serie sigue ese formato y se etiqueta como serie desde el primer post. Los posts usan números inventados (o se decide en cada uno) y **nunca mencionan datos médicos personales**.
+**Post series for Código Obsidiana:** the learning notes, the PRs and their numbers (sessions, PRs, real Railway costs) are the raw material. The blog already publishes case studies with concrete figures, in English and Spanish, 5 to 10 minutes long; this series follows that format and is labeled as a series from the first post. Posts use made-up numbers (or it is decided per post) and **never mention personal medical data**.
 
-## 6. Lo que ya existe y se replica
+## 6. What already exists and gets replicated
 
-Del dashboard manual (datos preparados a mano desde el export de Salud del 14 dic 2026):
-- **6 indicadores:** peso (promedio semana actual y cambio a 4 semanas), grasa (igual), gasto diario promedio 30 días y cambio contra los 30 previos, sueño promedio 14 días contra meta de 7 h, pasos promedio 30 días, sesiones de fuerza del mes contra el mes anterior. Más un resumen en una frase.
-- **Peso y grasa semanal**, con línea en el límite de peso.
-- **Gasto energético diario:** calorías activas por día (barras) y gasto total en promedio móvil de 7 días (línea). Total = basal + activas.
-- **Entrenos por mes y tipo** (Apple Watch y Hevy), apilados.
-- **Pasos por día**, promedio móvil de 7 días, referencia en 10,000.
-- **Condición física:** promedio mensual de VO2max, FC en reposo, HRV (SDNN) y sueño.
-- **Tabla de los últimos 14 días:** activas, basal, total, pasos, minutos de ejercicio, sueño.
+From the manual dashboard (data prepared by hand from the Health export of Dec 14, 2026):
+- **6 indicators:** weight (current week average and 4-week change), body fat (same), 30-day average daily energy and change against the previous 30, 14-day average sleep against a 7 h goal, 30-day average steps, strength sessions this month against last month. Plus a one-sentence summary.
+- **Weekly weight and body fat**, with a line at the weight limit.
+- **Daily energy expenditure:** active calories per day (bars) and total expenditure as a 7-day moving average (line). Total = basal + active.
+- **Workouts per month and type** (Apple Watch and Hevy), stacked.
+- **Steps per day**, 7-day moving average, reference at 10,000.
+- **Fitness:** monthly average of VO2max, resting HR, HRV (SDNN) and sleep.
+- **Table of the last 14 days:** active, basal, total, steps, exercise minutes, sleep.
 
-## 7. Mapa de datos y reglas
+## 7. Data map and rules
 
-### Fuentes
-| Fuente | Cómo llega | Frecuencia |
+### Sources
+| Source | How it arrives | Frequency |
 |---|---|---|
-| Apple Salud | Health Auto Export hace POST a la API (destino REST) con token | Diaria o más, según iOS |
-| Apple Salud, historial | Export completo de la app Salud (ZIP con XML), importado una vez | Una vez |
-| Hevy | La API pide entrenos (paginados) la primera vez; después solo cambios con el endpoint de eventos (altas, ediciones, borrados) | Tarea programada, p. ej. cada hora |
-| Renpho, métricas extra | CSV exportado de la app Renpho y subido desde la app web | Manual, ~mensual |
+| Apple Health | Health Auto Export POSTs to the API (REST destination) with a token | Daily or more, depending on iOS |
+| Apple Health, history | Full export from the Health app (ZIP with XML), imported once | Once |
+| Hevy | The API fetches workouts (paginated) the first time; afterwards only changes through the events endpoint (created, edited, deleted) | Scheduled job, e.g. hourly |
+| Renpho, extra metrics | CSV exported from the Renpho app and uploaded from the web app | Manual, ~monthly |
 
-### Métricas
-| Métrica | Fuente | Unidad |
+### Metrics
+| Metric | Source | Unit |
 |---|---|---|
-| Peso, % grasa | Renpho vía Apple Salud | kg, % |
-| Grasa visceral, % agua, masa muscular y ósea, proteína, BMR, edad metabólica | Renpho CSV | varias |
-| Calorías activas y basales, pasos, minutos de ejercicio | Apple Watch vía Salud | kcal, pasos, min |
-| Sueño | Apple Watch vía Salud | h |
-| FC en reposo, HRV (SDNN), VO2max | Apple Watch vía Salud | lpm, ms, ml/kg/min |
-| Entrenos (tipo, duración) | Apple Watch vía Salud y Hevy | — |
-| Series, repeticiones, peso por ejercicio; catálogo de ejercicios con grupo muscular | Hevy | kg, reps |
+| Weight, body fat % | Renpho via Apple Health | kg, % |
+| Visceral fat, water %, muscle and bone mass, protein, BMR, metabolic age | Renpho CSV | various |
+| Active and basal calories, steps, exercise minutes | Apple Watch via Health | kcal, steps, min |
+| Sleep | Apple Watch via Health | h |
+| Resting HR, HRV (SDNN), VO2max | Apple Watch via Health | bpm, ms, ml/kg/min |
+| Workouts (type, duration) | Apple Watch via Health and Hevy | — |
+| Sets, reps, weight per exercise; exercise catalog with muscle group | Hevy | kg, reps |
 
-### Reglas (heredadas del dashboard manual; se respetan salvo que la validación con datos reales diga otra cosa)
-1. **Peso:** un pesaje por día, el de la mañana (antes de las 12:00 hora local); si hay varios, el primero. Promedios semanales de lunes a domingo, solo semanas completas.
-2. **Pasos, calorías, ejercicio:** solo registros del Apple Watch, sin sumar iPhone ni Renpho. *Por validar:* si Health Auto Export entrega totales ya deduplicados por Apple (estadísticas de HealthKit), usar esos, que cuadran con la app Salud y recuperan pasos del iPhone cuando el reloj no está puesto.
-3. **Día en curso:** se excluye de promedios y gráficas diarias.
-4. **Zona horaria:** todos los días se cortan en hora local (America/Mexico_City). Se guarda la marca de tiempo original en UTC.
-5. **Metas fijas:** sueño 7 h, pasos 10,000, límite de peso (lo fija el usuario). Viven en configuración, no en el código del frontend.
-6. **Aviso de límite de peso:** se activa si el promedio semanal supera el límite de peso y no baja en 3 a 4 semanas consecutivas. El número exacto de semanas (3 o 4) es configurable; arranca en 3.
-7. **Entrenos (confirmado en M1):** Hevy escribe cada entreno de fuerza en Salud (fuente "Hevy", tipo fuerza tradicional), así que llega dos veces: por la API de Hevy y por Salud. Se fusionan en uno solo si se enciman en tiempo: series, pesos y ejercicios de la API de Hevy; calorías y frecuencia cardíaca del registro de Salud. Todos los demás entrenos de Salud (elíptica, caminata, cardio dance, carrera, escaleras, bicicleta, y los de fuerza registrados con la app Entrenamiento antes de usar Hevy) son entrenos propios y entran tal cual.
-8. **Crudo siempre:** todo lo que llega se guarda tal cual (JSON o CSV original) antes de limpiarlo. Si una regla cambia, se recalcula todo el historial desde el crudo.
-9. **Renpho sin duplicar:** del CSV de Renpho solo se toman las métricas que no llegan por Apple Salud; peso y % de grasa siempre vienen de Salud.
-10. **Importaciones repetibles:** volver a recibir el mismo dato (reintento de Health Auto Export, mismo CSV dos veces, misma página de Hevy) no crea duplicados.
-11. **Sueño:** la noche se asigna al día en que despiertas (la noche del 10 al 11 de diciembre cuenta para el 11). Fases disponibles: núcleo, profundo, REM y despierto.
+### Rules (inherited from the manual dashboard; kept unless validation with real data says otherwise)
+1. **Weight:** one weigh-in per day, the morning one (before 12:00 local time); if there are several, the first. Weekly averages Monday to Sunday, complete weeks only.
+2. **Steps, calories, exercise:** Apple Watch records only, without adding iPhone or Renpho. *To validate:* if Health Auto Export delivers totals already deduplicated by Apple (HealthKit statistics), use those, which match the Health app and recover iPhone steps when the watch is not worn.
+3. **Current day:** excluded from averages and daily charts.
+4. **Time zone:** every day is cut in local time (America/Mexico_City). The original timestamp is stored in UTC.
+5. **Fixed goals:** sleep 7 h, steps 10,000, weight limit (set by the user). They live in configuration, not in frontend code.
+6. **Weight limit alert:** fires if the weekly average is above the weight limit and does not come down for 3 to 4 consecutive weeks. The exact number of weeks (3 or 4) is configurable; it starts at 3.
+7. **Workouts (confirmed in M1):** Hevy writes every strength workout into Health (source "Hevy", traditional strength type), so it arrives twice: through the Hevy API and through Health. They are merged into one if they overlap in time: sets, weights and exercises from the Hevy API; calories and heart rate from the Health record. Every other Health workout (elliptical, walking, cardio dance, running, stairs, cycling, and strength workouts logged with the Workout app before using Hevy) is a workout of its own and goes in as is.
+8. **Always keep the raw data:** everything that arrives is stored as is (original JSON or CSV) before cleaning it. If a rule changes, the full history is recomputed from the raw data.
+9. **Renpho without duplicates:** from the Renpho CSV only the metrics that do not arrive through Apple Health are taken; weight and body fat % always come from Health.
+10. **Repeatable imports:** receiving the same data again (a Health Auto Export retry, the same CSV twice, the same Hevy page) does not create duplicates.
+11. **Sleep:** the night is assigned to the day you wake up (the night of December 10 to 11 counts for the 11th). Available stages: core, deep, REM and awake.
 
-### Validación con datos reales (primera tarea técnica)
-Antes de diseñar tablas definitivas: obtener un JSON real de Health Auto Export y una respuesta real de la API de Hevy, y responder: formato, si los pasos vienen deduplicados (regla 2), si hay entrenos duplicados (regla 7), cómo viene el sueño y en qué zona horaria vienen las fechas. Las respuestas actualizan esta sección.
+### Validation with real data (first technical task)
+Before designing final tables: get a real Health Auto Export JSON and a real Hevy API response, and answer: format, whether steps arrive deduplicated (rule 2), whether there are duplicate workouts (rule 7), how sleep arrives and in which time zone the dates come. The answers update this section.
 
-**Resultados, 2026-12-18 (muestra de 7 días de Health Auto Export en CSV y export completo de Hevy desde la web):**
-- **Formato de Health Auto Export:** el CSV sin agregar trae un registro por segundo (628,000 filas en 7 días, 120 MB comprimido) y la app pierde la exportación si pasa a segundo plano. Para la automatización se usa **JSON agregado por día**, en kcal, que es chico. **El historial no sale de Health Auto Export:** sale del export completo de la app Salud (XML), como ya estaba previsto en M5.
-- **Fuente de cada dato:** el CSV no la trae. Pendiente de confirmar con el JSON (regla 2).
-- **Sueño:** viene vacío en el CSV por segundo. Pendiente de confirmar con el JSON agregado.
-- **Zona horaria:** el CSV trae hora local en formato de 12 h sin zona horaria. El JSON debe traerla; si no, se asume America/Mexico_City (regla 4).
-- **Peso:** hasta dos pesajes por día (madrugada y noche). La regla 1 se confirma.
-- **Energía:** viene en kJ si no se configura; se pide en kcal.
-- **Entrenos:** duplicados confirmados (regla 7).
-- **Hevy:** 78 sesiones desde el 18 abr 2026, 1,457 series, 47 ejercicios, solo series normales. El CSV no trae identificadores ni grupo muscular y las fechas vienen en texto en español ("17 dic 2026, 06:21"). Para la sincronización se usa la API (identificadores, catálogo con grupo muscular, eventos de cambios). Los entrenos anteriores a abril de 2026 solo existen en Salud.
-- **Minimizar datos:** el export incluye categorías que la app no usa (medicamentos, síntomas, estado de ánimo, actividad sexual). La automatización de Health Auto Export se configura para mandar solo las métricas de la sección 7.
+**Results, 2026-12-18 (7-day Health Auto Export sample as CSV and a full Hevy export from the web):**
+- **Health Auto Export format:** the non-aggregated CSV has one record per second (628,000 rows in 7 days, 120 MB compressed) and the app loses the export if it goes to the background. The automation uses **JSON aggregated by day**, in kcal, which is small. **The history does not come from Health Auto Export:** it comes from the Health app's full export (XML), as already planned for M5.
+- **Source of each data point:** the CSV does not include it. To be confirmed with the JSON (rule 2).
+- **Sleep:** empty in the per-second CSV. To be confirmed with the aggregated JSON.
+- **Time zone:** the CSV has local time in 12-hour format without a time zone. The JSON should include it; if not, America/Mexico_City is assumed (rule 4).
+- **Weight:** up to two weigh-ins per day (early morning and night). Rule 1 is confirmed.
+- **Energy:** arrives in kJ unless configured; kcal is requested.
+- **Workouts:** duplicates confirmed (rule 7).
+- **Hevy:** 78 sessions since Apr 18, 2026, 1,457 sets, 47 exercises, normal sets only. The CSV has no identifiers or muscle groups, and dates come as Spanish text ("17 dic 2026, 06:21"). The sync uses the API (identifiers, catalog with muscle groups, change events). Workouts before April 2026 only exist in Health.
+- **Data minimization:** the export includes categories the app does not use (medications, symptoms, mood, sexual activity). The Health Auto Export automation is configured to send only the metrics in section 7.
 
-**Segunda ronda, 2026-12-18 (Health Auto Export agregado por día y export completo de la app Salud en XML):**
-- **Pasos (regla 2, resuelta):** el 11 de diciembre, el reloj contó 15,575, el iPhone 14,882 y el agregado de Health Auto Export dio 15,591 (Apple deduplica y usa el reloj, completando con el iPhone donde el reloj no tiene datos). Para el día a día se usa el agregado de Health Auto Export; para el historial desde el XML se usa solo el reloj. La diferencia es menor al 0.2%.
-- **Peso (regla 1):** el agregado diario de Health Auto Export es el **promedio del día**, no el pesaje de la mañana. El peso, la grasa y la masa magra se envían **sin agregar** (son pocos registros: unos 2 por día, de "RENPHO Health").
-- **Configuración de Health Auto Export para la automatización:** dos automatizaciones REST en JSON y en kcal: una agregada por día (pasos, energía activa y basal, minutos de ejercicio, sueño, FC en reposo, HRV, VO2max, entrenos) y otra sin agregar (peso, % de grasa, masa magra). Ninguna manda medicamentos, síntomas, estado de ánimo, ciclo, ECG ni actividad sexual.
-- **Export completo de Salud (historial):** XML de 1 GB (más 415 MB de documentos clínicos que no se usan), con fecha, hora y zona horaria (`2026-12-11 04:39:03 -0600`) y el aparato de origen en cada registro. Se lee en streaming, nunca completo en memoria. El archivo original se guarda fuera de la base (en la Mac de Itzli), no en Postgres.
-- **Fecha de inicio:** el Apple Watch empieza el 3 de septiembre de 2025; ese es el día 1 del historial. Hay datos del iPhone desde enero de 2023 (pasos, energía, caminata), pero se dejan fuera de la versión 1 porque vienen de otro aparato y no son comparables.
-- **Entrenos en el historial:** 924 del Apple Watch y 80 de Hevy desde el 3 de septiembre de 2025.
+**Second round, 2026-12-18 (Health Auto Export aggregated by day and the Health app's full XML export):**
+- **Steps (rule 2, resolved):** on December 11, the watch counted 15,575, the iPhone 14,882 and the Health Auto Export aggregate gave 15,591 (Apple deduplicates and uses the watch, filling in with the iPhone where the watch has no data). Day-to-day uses the Health Auto Export aggregate; the history from the XML uses the watch only. The difference is under 0.2%.
+- **Weight (rule 1):** Health Auto Export's daily aggregate is the **day's average**, not the morning weigh-in. Weight, body fat and lean mass are sent **non-aggregated** (few records: about 2 per day, from "RENPHO Health").
+- **Health Auto Export automation setup:** two REST automations in JSON and kcal: one aggregated by day (steps, active and basal energy, exercise minutes, sleep, resting HR, HRV, VO2max, workouts) and one non-aggregated (weight, body fat %, lean mass). Neither sends medications, symptoms, mood, cycle, ECG or sexual activity.
+- **Full Health export (history):** 1 GB XML (plus 415 MB of clinical documents that are not used), with date, time and time zone (`2026-12-11 04:39:03 -0600`) and the source device on every record. It is read as a stream, never fully in memory. The original file is kept outside the database (on Itzli's Mac), not in Postgres.
+- **Start date:** the Apple Watch starts on September 3, 2025; that is day 1 of the history. There is iPhone data since January 2023 (steps, energy, walking), but it is left out of version 1 because it comes from another device and is not comparable.
+- **Workouts in the history:** 924 from the Apple Watch and 80 from Hevy since September 3, 2025.
 
-**JSON de Health Auto Export (confirmado):** cada dato trae su fuente (`"source": "Apple Watch de Usuario|iPhone de Usuario"`) y su zona horaria (`2026-12-12 12:00:00 am -0600`). Ojo con el formato de 12 h: en los entrenos, antes de "am/pm" va un espacio especial (U+202F); el lector de fechas debe aceptarlo y tiene pruebas para ello. El sueño trae inicio, fin y fases de la noche, y se fecha el día en que despiertas (regla 11 confirmada). Cada entreno trae un identificador propio de Salud (`id`), que sirve para no duplicar al recibirlo dos veces (regla 10). Por defecto la energía viene en kJ y el archivo incluye `medications`: ambas cosas se corrigen en la configuración de la automatización.
+**Health Auto Export JSON (confirmed):** every data point carries its source (`"source": "Apple Watch de Usuario|iPhone de Usuario"`) and its time zone (`2026-12-12 12:00:00 am -0600`). Watch out for the 12-hour format: in workouts, a special space (U+202F) comes before "am/pm"; the date parser must accept it and has tests for it. Sleep includes start, end and the night's stages, and is dated by the wake-up day (rule 11 confirmed). Each workout carries its own Health identifier (`id`), used to avoid duplicates when it is received twice (rule 10). By default energy arrives in kJ and the file includes `medications`: both are fixed in the automation's settings.
 
-**M1 cerrado**, salvo la llamada de prueba a la API de Hevy, que se hace al inicio de M4.
+**M1 closed**, except for the test call to the Hevy API, which happens at the start of M4.
 
-## 8. Arquitectura
+## 8. Architecture
 
 ```
-iPhone (Health Auto Export) --POST con token--> API (Railway) <--> Postgres (Railway)
-Hevy API <--tarea programada-- API (Railway)
-App React (Vercel) --HTTPS con sesión--> API (Railway)
-Navegador (CSV Renpho) --subida--> API
+iPhone (Health Auto Export) --POST with token--> API (Railway) <--> Postgres (Railway)
+Hevy API <--scheduled job-- API (Railway)
+React app (Vercel) --HTTPS with session--> API (Railway)
+Browser (Renpho CSV) --upload--> API
 ```
 
-**Decisiones**
-| Pieza | Decisión | Por qué |
+**Decisions**
+| Piece | Decision | Why |
 |---|---|---|
-| Lenguaje | TypeScript en todo | Ya lo dominas; un solo lenguaje |
-| API | NestJS, en contenedor Docker | Es el framework de factorai-core (Nest 10 sobre Express): lo que se aprende aquí sirve para entender el backend del trabajo. Itzli ya conoce Express y empezó Nest (caso Theme Factory, 2025) |
-| Acceso a datos | TypeORM, con SQL a mano para las agregaciones por periodo | Mismo ORM que factorai-core; el SQL de los reportes se escribe explícito para aprender SQL de verdad |
-| Validación, tareas programadas, docs de la API | class-validator, @nestjs/schedule, Swagger | Las mismas piezas que factorai-core |
-| Base de datos | Postgres en Railway | Junto a la API; SQL real |
-| Hosting API y base | Railway, plan Hobby | Servidor siempre encendido, Docker en producción, ~5 a 8 USD/mes |
-| Frontend | React + Vite en Vercel Hobby | Gratis; tu terreno |
-| Repositorios | Dos: `tonalli-api` (Nest, Docker, Postgres y los docs del proyecto) y `tonalli-web` (React) | Igual que en Factora (factorai-core aparte de factorai-app); cada repo se despliega solo: Railway apunta a uno y Vercel al otro, sin configurar subcarpetas |
-| Contrato entre front y back | La API publica su OpenAPI con Swagger y exporta `openapi.json`; la web copia ese archivo y genera sus tipos (`openapi-typescript`). La copia se actualiza a mano y se revisa el diff, nunca en el build | Es el patrón de factorai-app (`pnpm gen:contract`); reemplaza al paquete de tipos compartidos de un monorepo y enseña qué es un contrato de API |
-| Estilo visual | `@codigo-obsidiana/design-tokens` (marca `obsidiana`) y `@codigo-obsidiana/themes`, con Tailwind 4; preset de shadcn por defecto (el de daisyUI también existe) | Tonalli vive en un subdominio de codigo-obsidiana.dev y debe verse de la misma familia. Los paquetes están en GitHub Packages: el `.npmrc` usa `${GITHUB_TOKEN}`, que en Vercel ya es una variable compartida del equipo (la usan codigo-obsidiana e ixiptla) |
-| Desarrollo local | Docker Compose con Postgres | Igual que producción; nunca se toca la base real |
-| Tareas programadas | Dentro de la API o servicio cron de Railway (lo decide el plan) | |
-| Presupuesto | Máximo 150 a 200 MXN/mes | Límite de gasto configurado en Railway desde el día 1 |
+| Language | TypeScript everywhere | Already mastered; a single language |
+| API | NestJS, in a Docker container | It is factorai-core's framework (Nest 10 on Express): what is learned here helps understand the day job's backend. Itzli already knows Express and started with Nest (Theme Factory case, 2025) |
+| Data access | TypeORM, with hand-written SQL for period aggregations | Same ORM as factorai-core; report SQL is written explicitly to really learn SQL |
+| Validation, scheduled jobs, API docs | class-validator, @nestjs/schedule, Swagger | The same pieces as factorai-core |
+| Database | Postgres on Railway | Next to the API; real SQL |
+| API and database hosting | Railway, Hobby plan | Always-on server, Docker in production, ~5 to 8 USD/month |
+| Frontend | React + Vite on Vercel Hobby | Free; home turf |
+| Repositories | Two: `tonalli-api` (Nest, Docker, Postgres and the project docs) and `tonalli-web` (React) | Same as at Factora (factorai-core separate from factorai-app); each repo deploys on its own: Railway points to one and Vercel to the other, with no subfolder configuration |
+| Frontend-backend contract | The API publishes its OpenAPI document with Swagger and exports `openapi.json`; the web app copies that file and generates its types (`openapi-typescript`). The copy is updated by hand and the diff is reviewed, never during the build | It is factorai-app's pattern (`pnpm gen:contract`); it replaces a monorepo's shared types package and teaches what an API contract is |
+| Visual style | `@codigo-obsidiana/design-tokens` (brand `obsidiana`) and `@codigo-obsidiana/themes`, with Tailwind 4; shadcn preset by default (the daisyUI one also exists) | Tonalli lives on a subdomain of codigo-obsidiana.dev and should look like part of the same family. The packages are on GitHub Packages: `.npmrc` uses `${GITHUB_TOKEN}`, which is already a shared team variable in Vercel (used by codigo-obsidiana and ixiptla) |
+| Local development | Docker Compose with Postgres | Same as production; the real database is never touched |
+| Scheduled jobs | Inside the API or as a Railway cron service (decided by the plan) | |
+| Budget | At most 150 to 200 MXN/month | Spending limit configured on Railway from day 1 |
 
-**Descartadas:** monorepo pnpm con `apps/api`, `apps/web` y `packages/shared` (su única ventaja aquí eran los tipos compartidos, que el contrato OpenAPI cubre; Itzli prefiere monorepos solo para piezas del mismo tipo); Hono (más ligero y transparente, pero no es lo que se usa en el trabajo); Vercel + Neon (gratis, pero esconde el servidor que se quiere aprender); AWS (créditos por 6 meses, la base no es gratis, curva empinada; queda como hito de la versión 2); SQLite local y Electron (ya no aplican con nube desde el inicio).
+**Discarded:** pnpm monorepo with `apps/api`, `apps/web` and `packages/shared` (its only advantage here was shared types, which the OpenAPI contract covers; Itzli prefers monorepos only for pieces of the same kind); Hono (lighter and more transparent, but not what is used at work); Vercel + Neon (free, but hides the server we want to learn); AWS (6 months of credits, the database is not free, steep learning curve; kept as a version 2 milestone); local SQLite and Electron (no longer apply with the cloud from the start).
 
-**Seguridad (requisito desde el inicio)**
-- Secretos (llave de Hevy, token de Health Auto Export, conexión a la base, secreto de sesión) solo en variables de entorno de Railway y Vercel; nunca en el repo. `.env.example` sin valores.
-- Endpoint de Health Auto Export protegido con token propio.
-- App protegida con login de un solo usuario; sesión en cookie segura. Se usa una librería de autenticación mantenida, no criptografía escrita a mano.
-- CORS: la API solo acepta al dominio del frontend.
-- Respaldos de Postgres configurados y probados (restaurar al menos una vez).
-- Datos de prueba siempre inventados; ningún dato real de salud en el código, pruebas o fixtures.
+**Security (required from the start)**
+- Secrets (Hevy key, Health Auto Export token, database connection, session secret) only in Railway and Vercel environment variables; never in the repo. `.env.example` without values.
+- Health Auto Export endpoint protected by its own token.
+- App protected by single-user login; session in a secure cookie. A maintained authentication library is used, no hand-written cryptography.
+- CORS: the API only accepts the frontend's domain.
+- Postgres backups configured and tested (restore at least once).
+- Test data is always made up; no real health data in code, tests or fixtures.
 
-**Preparado para el futuro sin construirlo:** las tablas llevan `user_id` aunque haya un solo usuario, para no cerrar la puerta al multiusuario. El único usuario se crea con un comando, no hay registro público.
+**Ready for the future without building it:** tables carry `user_id` even though there is a single user, so the multi-user door stays open. The only user is created with a command; there is no public sign-up.
 
-**Idioma:** interfaz y documentación en español; código, tablas y nombres de variables en inglés (estándar para un repo público).
+**Language:** everything in the repositories is in English: docs, code, tables, variable names, comments and API messages. Only the app's user-facing text is in Spanish (Mexico). (Changed on 2026-12-19; it used to say interface and docs in Spanish.)
 
-**Teléfono primero:** cada vista debe usarse bien en la pantalla del iPhone; es donde más se va a consultar.
+**Phone first:** every view must work well on the iPhone screen; that is where it will be used most.
 
-**Etapas:** las fechas de inicio y fin de cada etapa (por ejemplo, cuándo empezó un déficit y cuándo pasó a mantenimiento) las captura Itzli desde la app.
+**Stages:** the start and end dates of each stage (for example, when a deficit started and when it moved to maintenance) are entered by Itzli in the app.
 
-## 9. Forma de trabajo técnica
+## 9. Technical way of working
 
-- Dos repositorios: `tonalli-api` y `tonalli-web`, cada uno con pnpm, su propio CI y su propio despliegue. Los docs del proyecto (diseño, hoja de ruta, planes y `docs/aprendizajes/`) viven en `tonalli-api`, porque el backend es el foco de aprendizaje; el README de `tonalli-web` los enlaza.
-- Cuando un cambio toca los dos lados: primero el PR de la API (con su `openapi.json` actualizado), después el de la web, que copia el contrato y regenera sus tipos.
-- Migraciones de base de datos versionadas en `tonalli-api`.
-- Pruebas de la API con Jest (el estándar de Nest y de factorai-core); las reglas de la sección 7 tienen pruebas con datos inventados. Pruebas de integración contra Postgres en Docker. Frontend con Vitest.
-- CI en GitHub Actions en cada repo: tipos, pruebas y lint en cada push.
-- Repos listos para ser públicos desde el día 1 (README, licencia, sin secretos); se hacen públicos cuando Itzli decida.
+- Two repositories: `tonalli-api` and `tonalli-web`, each with pnpm, its own CI and its own deployment. The project docs (design, roadmap, plans and `docs/learnings/`) live in `tonalli-api`, because the backend is the learning focus; the `tonalli-web` README links to them.
+- When a change touches both sides: first the API PR (with its updated `openapi.json`), then the web PR, which copies the contract and regenerates its types.
+- Database migrations versioned in `tonalli-api`.
+- API tests with Jest (the Nest standard and factorai-core's); the rules in section 7 have tests with made-up data. Integration tests against Postgres in Docker. Frontend with Vitest.
+- CI on GitHub Actions in each repo: types, tests and lint on every push.
+- Repos ready to be public from day 1 (README, license, no secrets); they are made public when Itzli decides.
 
-## 10. Orden de construcción (detalle en el plan)
+## 10. Build order (detail in the plan)
 
-Detalle y estimación por hito en `docs/roadmap.md`.
+Detail and estimate per milestone in `docs/roadmap.md`.
 
-1. Validación con datos reales (sección 7).
-2. Esqueleto de punta a punta: los dos repos, API en Railway con Postgres, CI, frontend en Vercel mostrando el estado de la API. Primer despliegue real.
-3. Seguridad antes que datos: login, token de Health Auto Export, respaldos probados. Ningún dato real llega a la nube antes.
-4. Hevy: sincronización completa y por cambios.
-5. Apple Salud: endpoint de Health Auto Export + importación del historial.
-6. Reglas y cálculos en la API; vistas que replican el dashboard manual.
-7. Interactividad: periodos, comparación, etapas, detalle por ejercicio, volumen por músculo.
-8. Renpho CSV, estado de fuentes, aviso de límite de peso.
+1. Validation with real data (section 7).
+2. End-to-end skeleton: both repos, API on Railway with Postgres, CI, frontend on Vercel showing the API status. First real deployment.
+3. Security before data: login, Health Auto Export token, tested backups. No real data reaches the cloud before this.
+4. Hevy: full and change-based sync.
+5. Apple Health: Health Auto Export endpoint + history import.
+6. Rules and calculations in the API; views that replicate the manual dashboard.
+7. Interactivity: periods, comparison, stages, exercise detail, volume per muscle.
+8. Renpho CSV, source status, weight limit alert.
 
-## 11. Decisiones que quedan para el plan o para quien construye
+## 11. Decisions left for the plan or the builder
 
-**Resueltas el 2026-12-18** en el tech spec y los ADRs (ver "Cambios después de aprobar"). Se conservan como registro.
+**Resolved on 2026-12-18** in the tech spec and the ADRs (see "Changes after approval"). Kept as a record.
 
-- Dominio de la API y login en el iPhone (cualquier navegador: todos usan WebKit y bloquean cookies de otro sitio): el plan Free de Railway no da dominio propio a servicios con contenedor (la prueba de 30 días y Hobby sí). El tech spec decide entre pasar a Hobby al empezar M3 (`api.tonalli.codigo-obsidiana.dev`) o que Vercel reenvíe las llamadas a la API desde el dominio de la app.
-- Librería de autenticación (por defecto, la misma combinación de factorai-core: Passport + JWT, en cookie segura) y librería de gráficas.
-- Si la tarea programada de Hevy vive dentro de la API (@nestjs/schedule) o como servicio cron aparte en Railway.
-- Diseño visual de las vistas nuevas: la línea visual (color, tipografía, espaciado) sale de los tokens de Código Obsidiana; la organización de cada vista toma como base el dashboard manual.
-- Posts: números inventados o se decide en cada uno; ningún dato médico personal (decidido 2026-12-18).
+- API domain and login on the iPhone (any browser: they all use WebKit and block cross-site cookies): Railway's Free plan does not give container services a custom domain (the 30-day trial and Hobby do). The tech spec decides between moving to Hobby at the start of M3 (`api.tonalli.codigo-obsidiana.dev`) or having Vercel forward API calls from the app's domain.
+- Authentication library (by default, factorai-core's combination: Passport + JWT, in a secure cookie) and charting library.
+- Whether the scheduled Hevy job lives inside the API (@nestjs/schedule) or as a separate Railway cron service.
+- Visual design of the new views: the visual style (color, typography, spacing) comes from the Código Obsidiana tokens; the layout of each view starts from the manual dashboard.
+- Posts: made-up numbers or decided per post; no personal medical data (decided 2026-12-18).

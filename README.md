@@ -1,42 +1,42 @@
 # tonalli-api
 
-API de **Tonalli**, una app personal de salud que junta en un solo lugar los datos de Apple Salud, Hevy y Renpho, y deja explorarlos por periodo, etapa y ejercicio.
+API for **Tonalli**, a personal health app that brings Apple Health, Hevy and Renpho data together in one place and lets you explore it by period, stage and exercise.
 
-*Tonalli* es una palabra náhuatl ligada a la fuerza vital y a la salud. Ver la entrada en el [Gran Diccionario Náhuatl de la UNAM](https://gdn.iib.unam.mx/).
+*Tonalli* is a Nahuatl word tied to vital force and health. See its entry in the [Gran Diccionario Náhuatl (UNAM)](https://gdn.iib.unam.mx/).
 
-El proyecto también es un ejercicio de aprendizaje: construir y entender un backend de punta a punta.
+The project is also a learning exercise: building and understanding a backend end to end.
 
-## Piezas
+## Pieces
 
-- **`tonalli-api`** (este repo): NestJS, TypeORM y Postgres, en Docker. Se despliega en Railway.
-- **`tonalli-web`**: la app en React + Vite, en Vercel. Sus tipos se generan del contrato OpenAPI de esta API.
+- **`tonalli-api`** (this repo): NestJS, TypeORM and Postgres, in Docker. Deployed on Railway.
+- **`tonalli-web`**: the React + Vite app, on Vercel. Its types are generated from this API's OpenAPI contract.
 
-## Documentación
+## Documentation
 
-Toda la documentación del proyecto vive aquí:
+All project documentation lives here:
 
-| Documento | Ruta |
+| Document | Path |
 |---|---|
-| Diseño | [`docs/specs/2026-12-18-tonalli-design.md`](docs/specs/2026-12-18-tonalli-design.md) |
+| Design | [`docs/specs/2026-12-18-tonalli-design.md`](docs/specs/2026-12-18-tonalli-design.md) |
 | PRD v1 | [`docs/specs/2026-12-18-tonalli-prd-v1.md`](docs/specs/2026-12-18-tonalli-prd-v1.md) |
 | Tech spec | [`docs/specs/2026-12-18-tonalli-tech-spec.md`](docs/specs/2026-12-18-tonalli-tech-spec.md) |
-| Investigación visual | [`docs/specs/2026-12-18-tonalli-investigacion-visual.md`](docs/specs/2026-12-18-tonalli-investigacion-visual.md) |
-| Decisiones de arquitectura | [`docs/adr/`](docs/adr/) |
-| Hoja de ruta | [`docs/roadmap.md`](docs/roadmap.md) |
-| Planes por hito | [`docs/planes/`](docs/planes/) |
-| Notas de aprendizaje | [`docs/aprendizajes/`](docs/aprendizajes/) |
+| Visual research | [`docs/specs/2026-12-18-tonalli-visual-research.md`](docs/specs/2026-12-18-tonalli-visual-research.md) |
+| Architecture decisions | [`docs/adr/`](docs/adr/) |
+| Roadmap | [`docs/roadmap.md`](docs/roadmap.md) |
+| Milestone plans | [`docs/plans/`](docs/plans/) |
+| Learning notes | [`docs/learnings/`](docs/learnings/) |
 
-## Correr en local
+## Running locally
 
-Requisitos: Node 24 (`nvm use` lee `.nvmrc`), pnpm y Docker.
+Requirements: Node 24 (`nvm use` reads `.nvmrc`), pnpm and Docker.
 
-1. Instalar dependencias:
+1. Install dependencies:
 
    ```bash
    pnpm install
    ```
 
-2. Crear `.env` a partir de `.env.example` con estos valores locales (no son secretos: la base vive en tu Mac y no tiene datos reales):
+2. Create `.env` from `.env.example` with these local values (they are not secret: the database lives on your machine and holds no real data):
 
    ```
    NODE_ENV=development
@@ -45,22 +45,22 @@ Requisitos: Node 24 (`nvm use` lee `.nvmrc`), pnpm y Docker.
    FRONTEND_ORIGIN=http://localhost:5173
    ```
 
-3. Levantar Postgres (puerto 5433 en tu Mac, para no chocar con otro Postgres local):
+3. Start Postgres (port 5433 on your machine, so it does not clash with another local Postgres):
 
    ```bash
    docker compose up -d --wait db
    ```
 
-4. Correr las migraciones y arrancar la API (se recarga sola al guardar):
+4. Run the migrations and start the API (it reloads on save):
 
    ```bash
    pnpm migration:run
    pnpm start:dev
    ```
 
-   `curl localhost:3000/health` devuelve `{"status":"ok","db":"up"}`, o `503 {"status":"error","db":"down"}` si la base no responde.
+   `curl localhost:3000/health` returns `{"status":"ok","db":"up"}`, or `503 {"status":"error","db":"down"}` when the database does not answer.
 
-5. Pruebas, lint y tipos (las pruebas e2e necesitan el Postgres del paso 3):
+5. Tests, lint and types (the e2e tests need the Postgres from step 3):
 
    ```bash
    pnpm test
@@ -68,12 +68,16 @@ Requisitos: Node 24 (`nvm use` lee `.nvmrc`), pnpm y Docker.
    pnpm typecheck
    ```
 
-6. Al terminar, apagar Postgres. Así conserva sus datos; con `docker compose down -v` también los borra:
+6. When you are done, stop Postgres. This keeps its data; `docker compose down -v` also deletes it:
 
    ```bash
    docker compose down
    ```
 
-## Licencia
+## Language
 
-MIT. Ver [`LICENSE`](LICENSE).
+Everything in this repository is in English. Only the app's user-facing text is in Spanish (Mexico), and it lives in `tonalli-web`.
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).

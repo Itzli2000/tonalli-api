@@ -2,7 +2,7 @@
   "name": "tonalli-api",
   "version": "0.0.0",
   "private": true,
-  "description": "API de Tonalli: app personal de salud que junta Apple Salud, Hevy y Renpho",
+  "description": "Tonalli API: a personal health app that brings together Apple Health, Hevy and Renpho data",
   "license": "MIT",
   "packageManager": "pnpm@11.7.0",
   "engines": {

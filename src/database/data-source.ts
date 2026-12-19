@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import { validateEnv } from '../config/env.validation';
 import { typeOrmOptions } from './typeorm-options';
 
-// Lo usa el CLI de TypeORM (migraciones), que corre fuera de Nest.
+// Used by the TypeORM CLI (migrations), which runs outside Nest.
 if (existsSync('.env')) process.loadEnvFile('.env');
 
 export const AppDataSource = new DataSource(typeOrmOptions(validateEnv(process.env).DATABASE_URL));

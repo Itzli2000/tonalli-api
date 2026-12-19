@@ -1,243 +1,244 @@
-# Tonalli versión 1: PRD
+# Tonalli version 1: PRD
 
-| Campo | Valor |
+| Field | Value |
 |---|---|
-| **Autor** | Itzli Molina, con Claude |
-| **Estado** | Aprobado |
-| **Versión** | v1.3 |
-| **Actualizado** | 2026-12-18 |
-| **Revisa** | Itzli Molina (producto, front y back) |
+| **Author** | Itzli Molina, with Claude |
+| **Status** | Approved |
+| **Version** | v1.4 |
+| **Updated** | 2026-12-19 |
+| **Reviewer** | Itzli Molina (product, frontend and backend) |
 
-Documentos relacionados: diseño `docs/specs/2026-12-18-tonalli-design.md` (las reglas de datos de la sección 7 son parte de este PRD y no se repiten aquí), hoja de ruta `docs/roadmap.md`. El cómo (tablas, endpoints, autenticación, despliegue) va en el tech spec, no aquí.
+Related documents: design `docs/specs/2026-12-18-tonalli-design.md` (the data rules in section 7 are part of this PRD and are not repeated here), roadmap `docs/roadmap.md`. The how (tables, endpoints, authentication, deployment) goes in the tech spec, not here.
 
 ---
 
 ## TL;DR
 
-Mis datos de salud y entrenamiento viven en tres apps que no se hablan (Salud, Hevy y Renpho), y la única vista que los junta es un dashboard que armé a mano desde un export de 1 GB. Tonalli es una app web personal que recibe esos datos sola, aplica reglas escritas y deja explorarlos por periodo, etapa y ejercicio desde el iPhone. Construirla es la forma de aprender backend e infraestructura de verdad: el éxito es que la app se actualice sola y que yo pueda explicar cada pieza sin ayuda.
+My health and training data live in three apps that do not talk to each other (Health, Hevy and Renpho), and the only view that brings them together is a dashboard I built by hand from a 1 GB export. Tonalli is a personal web app that receives that data on its own, applies written rules and lets me explore it by period, stage and exercise from the iPhone. Building it is how I really learn backend and infrastructure: success means the app updates itself and I can explain every piece without help.
 
 ---
 
-## Problema
+## Problem
 
-### Contexto
-- **Datos dispersos.** Peso y grasa llegan de Renpho a Salud; pasos, energía, sueño y condición física salen del Apple Watch; las series y pesos de fuerza viven en Hevy. Ninguna app cruza, por ejemplo, el volumen de entrenamiento con la tendencia de peso, ni separa los periodos por etapa (déficit, mantenimiento).
-- **El dashboard manual no escala.** "Progreso Fitness" se armó a mano con el export de Salud del 14 de diciembre de 2026. Actualizarlo exige exportar de nuevo, y no permite cambiar de periodo ni entrar al detalle.
-- **Backend en modo automático.** En el trabajo el backend lo escribe Claude Code y no lo entiendo bien. Tonalli es el pretexto para aprenderlo de punta a punta.
+### Context
+- **Scattered data.** Weight and body fat go from Renpho to Health; steps, energy, sleep and fitness come from the Apple Watch; strength sets and weights live in Hevy. No app crosses, for example, training volume with the weight trend, or splits periods by stage (deficit, maintenance).
+- **The manual dashboard does not scale.** "Progreso Fitness" was built by hand from the Health export of December 14, 2026. Updating it means exporting again, and it does not allow changing the period or drilling into detail.
+- **Backend on autopilot.** At work the backend is written by Claude Code and I do not understand it well. Tonalli is the pretext to learn it end to end.
 
-### Evidencia (M1, 2026-12-18)
-- Historial desde el 3 de septiembre de 2025 (inicio del Apple Watch): 924 entrenos del reloj y 80 de Hevy. Hevy tiene 78 sesiones, 1,457 series y 47 ejercicios desde el 18 de abril de 2026.
-- El export completo de Salud pesa 1 GB; hacerlo a mano cada vez no es viable.
-- Los entrenos de fuerza llegan dos veces (Hevy los escribe en Salud) y hay hasta dos pesajes por día: sin reglas explícitas, los números no cuadran.
+### Evidence (M1, 2026-12-18)
+- History since September 3, 2025 (Apple Watch start): 924 watch workouts and 80 from Hevy. Hevy has 78 sessions, 1,457 sets and 47 exercises since April 18, 2026.
+- The full Health export weighs 1 GB; doing it by hand every time is not viable.
+- Strength workouts arrive twice (Hevy writes them into Health) and there are up to two weigh-ins per day: without explicit rules, the numbers do not add up.
 
-### Por qué ahora
-Estoy en una etapa de mantenimiento después de bajar de peso y necesito ver la tendencia contra mi límite de peso sin armar nada a mano. Además, ya cerré la validación de datos (M1) y el diseño está listo.
+### Why now
+I am in a maintenance stage after losing weight and I need to see the trend against my weight limit without building anything by hand. Also, data validation (M1) is closed and the design is ready.
 
 ---
 
-## Metas y métricas de éxito
+## Goals and success metrics
 
-### Metas
-1. **Aprender:** poder explicar sin ayuda cómo llegan, se guardan, se calculan, se sirven y se despliegan los datos, y qué pasa cuando algo falla.
-2. **Automatizar:** la app se mantiene al día sin exportaciones manuales (salvo el CSV de Renpho).
-3. **Entender mi progreso:** ver cualquier periodo o etapa y compararlos, desde el teléfono.
+### Goals
+1. **Learn:** be able to explain without help how the data arrives, is stored, computed, served and deployed, and what happens when something fails.
+2. **Automate:** the app stays up to date without manual exports (except the Renpho CSV).
+3. **Understand my progress:** see any period or stage and compare them, from the phone.
 
-### Métricas
-| Métrica | Base | Meta | Cuándo |
+### Metrics
+| Metric | Baseline | Target | When |
 |---|---|---|---|
-| PRs con las preguntas de comprensión respondidas por Itzli antes del merge | 0 | 100% | Toda la versión 1 |
-| Fallas en producción que Itzli diagnostica antes de ver la propuesta de Claude | 0 | 100% | Toda la versión 1 |
-| Explicación sin ayuda de la arquitectura y de los 4 flujos de datos (Salud, Hevy, Renpho, consulta) | No | Sí, escrita en la retrospectiva | Cierre de M8 |
-| Diferencia entre los indicadores de Tonalli y los del dashboard manual, al corte del 14 dic 2026 | Sin comparar | ≤ 1% o diferencia explicada por escrito | Cierre de M6 |
-| Días con los datos de Salud del día anterior disponibles antes de las 10:00 | Manual | ≥ 90% de los días en 4 semanas | 4 semanas después de M5 |
-| Entreno de Hevy visible en la app después de terminarlo | Manual | ≤ 2 h | Desde M4 |
-| Exportaciones manuales por semana | 1 export completo por actualización | 0 (Renpho, mensual) | Desde M5 |
-| Uso de la app | Dashboard visto pocas veces | ≥ 3 días por semana | 4 semanas después de M8 |
-| Costo mensual de infraestructura | 0 | ≤ 200 MXN | Siempre |
+| PRs whose comprehension questions Itzli answered before merging | 0 | 100% | All of version 1 |
+| Production failures Itzli diagnoses before seeing Claude's proposal | 0 | 100% | All of version 1 |
+| Unaided explanation of the architecture and the 4 data flows (Health, Hevy, Renpho, query) | No | Yes, written in the retrospective | End of M8 |
+| Difference between Tonalli's indicators and the manual dashboard's, as of Dec 14, 2026 | Not compared | ≤ 1% or a written explanation of the difference | End of M6 |
+| Days with the previous day's Health data available before 10:00 | Manual | ≥ 90% of days over 4 weeks | 4 weeks after M5 |
+| Hevy workout visible in the app after finishing it | Manual | ≤ 2 h | From M4 |
+| Manual exports per week | 1 full export per update | 0 (Renpho, monthly) | From M5 |
+| App usage | Dashboard rarely viewed | ≥ 3 days per week | 4 weeks after M8 |
+| Monthly infrastructure cost | 0 | ≤ 200 MXN | Always |
 
-### No metas
-- Que alguien más use la app.
-- Recomendar dosis, dietas o decisiones médicas: la app avisa, no receta.
+### Non-goals
+- Anyone else using the app.
+- Recommending doses, diets or medical decisions: the app alerts, it does not prescribe.
 
 ---
 
-## Alcance
+## Scope
 
-### Dentro
-- Recepción automática de Salud y Hevy, subida manual del CSV de Renpho e importación única del historial de Salud desde el 3 de septiembre de 2025.
-- Todo lo que muestra hoy el dashboard manual (sección 6 del diseño).
-- Selector de periodo con comparación, etapas, detalle por ejercicio, volumen por grupo muscular, estado de fuentes y aviso de límite de peso.
-- Login de un solo usuario, app instalable en la pantalla de inicio del iPhone y borrado total de datos.
+### In
+- Automatic intake from Health and Hevy, manual upload of the Renpho CSV, and a one-time import of the Health history since September 3, 2025.
+- Everything the manual dashboard shows today (design, section 6).
+- Period selector with comparison, stages, exercise detail, volume per muscle group, source status and weight limit alert.
+- Single-user login, app installable on the iPhone home screen, and full data deletion.
 
-### Fuera
-- Datos del iPhone anteriores al Apple Watch (2023 a agosto de 2025): no son comparables.
-- Métricas de Salud no listadas en la sección 7 del diseño (oxigenación, frecuencia respiratoria, temperatura, luz del día, HRV RMSSD): versión 2.
-- Medicamentos, síntomas, estado de ánimo, ciclo, ECG y actividad sexual: nunca se reciben.
-- Notificaciones, resumen semanal por correo, registro de comidas, mapas de rutas: versión 2.
-- IA, edición de rutinas de Hevy, bitácora de molestias: versión 3.
-- Funcionar sin conexión y exportar datos.
+### Out
+- iPhone data from before the Apple Watch (2023 to August 2025): not comparable.
+- Health metrics not listed in section 7 of the design (blood oxygen, respiratory rate, temperature, daylight, HRV RMSSD): version 2.
+- Medications, symptoms, mood, cycle, ECG and sexual activity: never received.
+- Notifications, weekly email summary, meal logging, route maps: version 2.
+- AI, editing Hevy routines, discomfort log: version 3.
+- Working offline and exporting data.
 
 ---
 
 ## Persona
 
-**Itzli, único usuario.** Desarrollador frontend fuerte que aprende backend. Entrena fuerza con Hevy, camina y hace cardio con el Apple Watch, se pesa con Renpho dos veces al día y está en una etapa de mantenimiento de peso.
-- **Meta:** saber si va bien (peso, composición, fuerza, condición) y qué cambió entre etapas.
-- **Dolor:** tres apps sin cruzar y un dashboard que hay que rehacer a mano.
-- **Contexto:** consulta rápida en el iPhone (en el gimnasio o en la mañana después de pesarse) y exploración más larga en la computadora.
+**Itzli, the only user.** Strong frontend developer learning backend. Trains strength with Hevy, walks and does cardio with the Apple Watch, weighs in with Renpho twice a day and is in a weight maintenance stage.
+- **Goal:** know whether things are going well (weight, composition, strength, fitness) and what changed between stages.
+- **Pain:** three apps that do not connect and a dashboard that has to be rebuilt by hand.
+- **Context:** quick checks on the iPhone (at the gym or in the morning after weighing in) and longer exploration on the computer.
 
 ---
 
-## Requisitos funcionales
+## Functional requirements
 
-Las pantallas son cinco, en una barra inferior: **Inicio, Cuerpo, Actividad, Entrenos y Ajustes**.
+There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Settings**. Their labels in the app are Spanish: *Inicio, Cuerpo, Actividad, Entrenos* and *Ajustes*.
 
-### Must (sin esto no sale la versión 1)
+### Must (version 1 does not ship without these)
 
-**Acceso y datos**
-- [ ] Solo el usuario con sesión iniciada ve datos; no hay registro público y el usuario se crea fuera de la app.
-- [ ] Los datos de Salud llegan solos desde el iPhone y los de Hevy se sincronizan solos, incluidos entrenos editados o borrados en Hevy.
-- [ ] El historial de Salud desde el 3 de septiembre de 2025 se importa una vez.
-- [ ] El CSV de Renpho se sube desde Ajustes; subir el mismo archivo dos veces no duplica nada.
-- [ ] Todas las reglas de la sección 7 del diseño se aplican en el servidor, no en la pantalla.
-- [ ] Las metas (sueño 7 h, pasos 10,000, límite de peso, semanas del aviso) se editan en Ajustes.
-- [ ] Desde Ajustes se pueden borrar todos los datos de salud, con confirmación escrita.
+**Access and data**
+- [ ] Only the signed-in user sees data; there is no public sign-up and the user is created outside the app.
+- [ ] Health data arrives on its own from the iPhone and Hevy data syncs on its own, including workouts edited or deleted in Hevy.
+- [ ] The Health history since September 3, 2025 is imported once.
+- [ ] The Renpho CSV is uploaded from Settings; uploading the same file twice duplicates nothing.
+- [ ] Every rule in section 7 of the design is applied on the server, not on the screen.
+- [ ] Goals (sleep 7 h, steps 10,000, weight limit, alert weeks) are edited in Settings.
+- [ ] All health data can be deleted from Settings, with a typed confirmation.
 
-**Periodo y comparación (en Cuerpo, Actividad y Entrenos)**
-- [ ] Periodos: 7 días, 30 días, 90 días, este año, todo y rango libre.
-- [ ] La comparación por defecto es contra el periodo anterior de la misma duración; también se puede comparar contra otro rango o contra una etapa.
-- [ ] El periodo elegido se conserva al cambiar de pantalla.
+**Period and comparison (in Body, Activity and Workouts)**
+- [ ] Periods: 7 days, 30 days, 90 days, this year, all time and custom range.
+- [ ] The default comparison is against the previous period of the same length; comparing against another range or against a stage is also possible.
+- [ ] The chosen period is kept when switching screens.
 
-**Inicio**
-- [ ] Los 6 indicadores del dashboard manual, con su cambio y la misma ventana de cálculo (sección 6 del diseño), y la frase de resumen. La frase se arma con reglas fijas, sin IA.
-- [ ] Una "sesión de fuerza" es un entreno de Hevy o un entreno de fuerza del Apple Watch de antes de usar Hevy (antes del 18 de abril de 2026). Un entreno de Hevy y su copia en Salud cuentan una sola vez.
-- [ ] El aviso de límite de peso, cuando aplica, arriba de todo.
-- [ ] Una marca visible si alguna fuente está atrasada.
+**Home**
+- [ ] The manual dashboard's 6 indicators, with their change and the same calculation window (design, section 6), and the summary sentence. The sentence is built from fixed rules, without AI.
+- [ ] A "strength session" is a Hevy workout or an Apple Watch strength workout from before Hevy was used (before April 18, 2026). A Hevy workout and its copy in Health count once.
+- [ ] The weight limit alert, when it applies, at the very top.
+- [ ] A visible mark if any source is behind.
 
-**Cuerpo**
-- [ ] Peso y grasa semanales, con la línea del límite de peso y las etapas como franjas de color.
-- [ ] Las métricas extra de Renpho (grasa visceral, agua, masa muscular y ósea, proteína, BMR, edad metabólica) con su última fecha.
+**Body**
+- [ ] Weekly weight and body fat, with the weight limit line and stages as colored bands.
+- [ ] Renpho's extra metrics (visceral fat, water, muscle and bone mass, protein, BMR, metabolic age) with their latest date.
 
-**Actividad**
-- [ ] Gasto diario (barras de activas y promedio móvil de 7 días del total), pasos con promedio móvil de 7 días y referencia de 10,000, sueño contra la meta, y condición física mensual (VO2max, FC en reposo, HRV SDNN).
-- [ ] La tabla de los últimos 14 días: activas, basal, total, pasos, minutos de ejercicio y sueño.
+**Activity**
+- [ ] Daily energy (bars for active calories and a 7-day moving average of the total), steps with a 7-day moving average and a 10,000 reference, sleep against the goal, and monthly fitness (VO2max, resting HR, HRV SDNN).
+- [ ] The table of the last 14 days: active, basal, total, steps, exercise minutes and sleep.
 
-**Entrenos**
-- [ ] Entrenos por mes y tipo, apilados, y lista de entrenos con su detalle. Un entreno de Hevy y su copia en Salud se ven como uno solo.
-- [ ] Volumen semanal por grupo muscular, contado en series: 1 para el músculo principal del ejercicio y 0.5 para cada secundario.
-- [ ] Detalle por ejercicio: progresión de peso y de 1RM estimado, tonelaje (kg × reps) por sesión y récords. El 1RM usa la fórmula de Epley (peso × (1 + reps / 30)) y solo series de 10 repeticiones o menos. Los récords son mayor peso, mayor 1RM estimado y mejor serie (peso × reps).
+**Workouts**
+- [ ] Workouts per month and type, stacked, and a list of workouts with their detail. A Hevy workout and its copy in Health show as one.
+- [ ] Weekly volume per muscle group, counted in sets: 1 for the exercise's primary muscle and 0.5 for each secondary.
+- [ ] Exercise detail: weight and estimated 1RM progression, tonnage (kg × reps) per session and records. The 1RM uses the Epley formula (weight × (1 + reps / 30)) and only sets of 10 reps or fewer. Records are heaviest weight, highest estimated 1RM and best set (weight × reps).
 
-**Ajustes**
-- [ ] Etapas: nombre, tipo (déficit, transición, mantenimiento u otro), inicio, fin opcional y nota. Solo una a la vez: no se enciman, y puede haber días sin etapa.
-- [ ] Estado de cada fuente con la fecha de su último dato. Salud se marca atrasada sin datos nuevos en 36 horas; Hevy, si su sincronización falla o no corre en 1 día; Renpho recibe un aviso suave a los 45 días.
+**Settings**
+- [ ] Stages: name, kind (deficit, transition, maintenance or other), start, optional end and note. Only one at a time: they do not overlap, and there can be days without a stage.
+- [ ] Status of each source with the date of its last data. Health is marked as behind with no new data in 36 hours; Hevy, if its sync fails or does not run for 1 day; Renpho gets a soft notice at 45 days.
 
-**Aviso de límite de peso**
-- [ ] Se activa cuando el promedio semanal supera el límite de peso y no baja durante 3 semanas seguidas (número configurable). El texto sugiere revisar el plan con tu médico; la app no da indicaciones médicas.
+**Weight limit alert**
+- [ ] Fires when the weekly average is above the weight limit and does not come down for 3 weeks in a row (configurable number). The text suggests reviewing the plan with your doctor; the app gives no medical instructions.
 
-**Estados de pantalla**
-- [ ] Cada gráfica distingue tres casos: sin datos en el periodo, cargando y error de la API. Nunca queda una pantalla en blanco.
+**Screen states**
+- [ ] Every chart distinguishes three cases: no data in the period, loading and API error. A screen is never left blank.
 
-**Huecos de datos (vacaciones, días sin báscula o sin reloj)**
-- [ ] Nunca se inventan datos: no se une con una línea lo de antes y lo de después de un hueco, y no se rellena con ceros ni con promedios.
-- [ ] Sin dato y cero son cosas distintas. Un día sin reloj o una semana sin pesajes se ve como hueco y se nombra ("Sin pesajes, 3 semanas"). No entrenar es un valor real: el mes muestra 0.
-- [ ] Una semana de peso cuenta con al menos un pesaje; con menos de 3 se marca como dato de menos confianza.
-- [ ] Los promedios móviles de 7 días se cortan si hay menos de 4 días con datos en la ventana.
-- [ ] Inicio, sin pesajes esta semana: muestra el último promedio semanal atenuado, con su fecha, y la frase de resumen dice cuántos días llevas sin pesarte.
-- [ ] Si el periodo anterior no tiene datos suficientes, la comparación dice "Sin datos para comparar" en lugar de un cambio.
-- [ ] Aviso de límite de peso: las semanas sin pesajes no cuentan ni rompen la racha; solo cuentan las semanas con datos.
-- [ ] Un hueco de peso no marca la fuente como atrasada: el estado de las fuentes mide si llegan datos, no si te pesaste.
+**Data gaps (vacations, days without the scale or the watch)**
+- [ ] Data is never invented: a line never joins what comes before and after a gap, and gaps are not filled with zeros or averages.
+- [ ] No data and zero are different things. A day without the watch or a week without weigh-ins shows as a gap and is named (UI text: "Sin pesajes, 3 semanas", i.e. "No weigh-ins, 3 weeks"). Not training is a real value: the month shows 0.
+- [ ] A weight week counts with at least one weigh-in; with fewer than 3 it is marked as lower-confidence data.
+- [ ] 7-day moving averages break if there are fewer than 4 days with data in the window.
+- [ ] Home, with no weigh-ins this week: shows the last weekly average dimmed, with its date, and the summary sentence says how many days since the last weigh-in.
+- [ ] If the previous period does not have enough data, the comparison says "Sin datos para comparar" ("No data to compare") instead of a change.
+- [ ] Weight limit alert: weeks without weigh-ins neither count nor break the streak; only weeks with data count.
+- [ ] A weight gap does not mark the source as behind: source status measures whether data arrives, not whether you weighed in.
 
 ### Should
-- [ ] Comparar dos etapas lado a lado con los mismos indicadores.
-- [ ] Instalar la app en la pantalla de inicio del iPhone desde Chrome o Safari (ícono propio, abre sin la barra del navegador).
-- [ ] Tocar un punto de una gráfica muestra su valor exacto y su fecha.
+- [ ] Compare two stages side by side with the same indicators.
+- [ ] Install the app on the iPhone home screen from Chrome or Safari (its own icon, opens without the browser bar).
+- [ ] Tapping a point on a chart shows its exact value and date.
 
 ### Could
-- [ ] Relaciones entre métricas (por ejemplo, sueño contra volumen de entrenamiento).
-- [ ] Calendario de entrenos y rachas.
+- [ ] Relationships between metrics (for example, sleep against training volume).
+- [ ] Workout calendar and streaks.
 
-### Won't (versión 1)
-- Notificaciones fuera de la app y resumen semanal: versión 2.
-- Uso sin conexión: no vale la pena para una sola persona.
-- Exportar datos: los originales ya viven en Salud, Hevy y Renpho.
-- Multiusuario: el modelo de datos no lo impide, pero no se construye.
+### Won't (version 1)
+- Notifications outside the app and weekly summary: version 2.
+- Offline use: not worth it for a single person.
+- Data export: the originals already live in Health, Hevy and Renpho.
+- Multi-user: the data model does not prevent it, but it is not built.
 
 ---
 
-## Requisitos no funcionales
+## Non-functional requirements
 
-| Categoría | Requisito |
+| Category | Requirement |
 |---|---|
-| **Teléfono primero** | Cada pantalla se usa completa en el iPhone, sin zoom ni scroll horizontal; botones de al menos 44 × 44 px |
-| **Navegadores** | Funciona igual en cualquier navegador actual: en el iPhone, Chrome (el que uso) y Safari, que ahí comparten el motor WebKit; en computadora, Chrome, Safari, Firefox y Edge. Nada depende de un navegador en particular |
-| **Rendimiento** | Inicio muestra datos en menos de 2 s en 4G con el servicio despierto; cambiar de periodo responde en menos de 1 s con hasta 3 años de historial |
-| **Seguridad** | Ningún dato sin sesión; el envío de Health Auto Export solo entra con su token; secretos fuera del repositorio; respaldos de la base probados con una restauración real antes de subir datos reales |
-| **Privacidad** | Solo se reciben las métricas de la sección 7; ningún dato real en el código, las pruebas ni los ejemplos. Los posts usan números inventados (o se decide en cada uno) y nunca mencionan datos médicos personales |
-| **Idioma y formato** | Interfaz en español (México); números con formato es-MX; días cortados en hora de Ciudad de México; semanas de lunes a domingo |
-| **Accesibilidad** | Contraste AA con los tokens de Código Obsidiana; las gráficas no dependen solo del color (etiquetas o patrones) |
-| **Estilo** | Misma línea visual que codigo-obsidiana.dev |
-| **Costo** | Infraestructura ≤ 200 MXN al mes, con límite de gasto configurado |
-| **Disponibilidad** | Sin compromiso de disponibilidad; hasta M3 se acepta que el servicio tarde en despertar |
+| **Phone first** | Every screen is fully usable on the iPhone, without zoom or horizontal scroll; buttons at least 44 × 44 px |
+| **Browsers** | Works the same in any current browser: on the iPhone, Chrome (the one I use) and Safari, which share the WebKit engine there; on the computer, Chrome, Safari, Firefox and Edge. Nothing depends on a specific browser |
+| **Performance** | Home shows data in under 2 s on 4G with the service awake; changing the period responds in under 1 s with up to 3 years of history |
+| **Security** | No data without a session; Health Auto Export submissions only get in with their token; secrets outside the repository; database backups tested with a real restore before uploading real data |
+| **Privacy** | Only the metrics in section 7 are received; no real data in code, tests or examples. Posts use made-up numbers (or it is decided per post) and never mention personal medical data |
+| **Language and format** | Interface in Spanish (Mexico); numbers formatted es-MX; days cut in Mexico City time; weeks Monday to Sunday. Everything in the repositories (docs, code, comments, API messages) is in English |
+| **Accessibility** | AA contrast with the Código Obsidiana tokens; charts do not rely on color alone (labels or patterns) |
+| **Style** | Same visual style as codigo-obsidiana.dev |
+| **Cost** | Infrastructure ≤ 200 MXN per month, with a spending limit configured |
+| **Availability** | No availability commitment; until M3 it is acceptable for the service to take time to wake up |
 
 ---
 
-## Recorrido principal
+## Main journey
 
-1. A las 5 am me peso; Renpho lo manda a Salud y Health Auto Export lo envía a Tonalli.
-2. Abro Tonalli desde la pantalla de inicio: Inicio muestra los 6 indicadores al día y, si aplica, el aviso de límite de peso.
-3. Después de entrenar, en menos de 2 horas el entreno aparece en Entrenos, ya fusionado con su copia de Salud.
-4. En la computadora elijo "90 días" contra "la etapa de déficit" y veo qué cambió en peso, grasa y volumen.
-5. Una vez al mes subo el CSV de Renpho desde Ajustes.
+1. At 5 am I weigh in; Renpho sends it to Health and Health Auto Export sends it to Tonalli.
+2. I open Tonalli from the home screen: Home shows the 6 indicators up to date and, if it applies, the weight limit alert.
+3. After training, within 2 hours the workout shows up in Workouts, already merged with its Health copy.
+4. On the computer I pick "90 days" against "the deficit stage" and see what changed in weight, body fat and volume.
+5. Once a month I upload the Renpho CSV from Settings.
 
 ---
 
-## Riesgos y mitigaciones
+## Risks and mitigations
 
-| Riesgo | Probabilidad | Impacto | Mitigación |
+| Risk | Probability | Impact | Mitigation |
 |---|---|---|---|
-| Volver al modo automático: Claude escribe y yo solo apruebo | Media | Alto (anti-meta) | PRs de un concepto, preguntas de comprensión obligatorias, yo diagnostico primero, nota de aprendizaje por sesión |
-| iOS retrasa o corta los envíos de Health Auto Export | Alta | Medio | Estado de fuentes con umbral de 36 h; reenviar el mismo dato no duplica (regla 10) |
-| Hevy cambia o limita su API | Baja | Alto | Guardar siempre el crudo (regla 8); la sincronización se puede rehacer desde cero |
-| Fuga de datos de salud | Baja | Alto | Seguridad (M3) antes de cualquier dato real; token propio para la recepción; respaldos probados |
-| El login no funciona en el iPhone si la app y la API viven en dominios distintos (todos los navegadores del iPhone bloquean esas cookies, Chrome incluido) | Alta | Alto | Resolverlo en el tech spec antes de M3 (dominio propio para la API u otro mecanismo de sesión) |
-| El ritmo de 1 a 2 h por semana estira el proyecto y se abandona | Media | Alto | Hitos chicos con algo funcionando en cada sesión; posts como motivación pública |
+| Falling back to autopilot: Claude writes and I only approve | Medium | High (anti-goal) | One-concept PRs, mandatory comprehension questions, I diagnose first, a learning note per session |
+| iOS delays or cuts Health Auto Export submissions | High | Medium | Source status with a 36 h threshold; resending the same data does not duplicate it (rule 10) |
+| Hevy changes or limits its API | Low | High | Always keep the raw data (rule 8); the sync can be redone from scratch |
+| Health data leak | Low | High | Security (M3) before any real data; dedicated token for intake; tested backups |
+| Login does not work on the iPhone if the app and the API live on different domains (every iPhone browser blocks those cookies, Chrome included) | High | High | Solve it in the tech spec before M3 (custom domain for the API or another session mechanism) |
+| A pace of 1 to 2 h per week stretches the project and it gets abandoned | Medium | High | Small milestones with something working every session; posts as public motivation |
 
 ---
 
-## Dependencias
+## Dependencies
 
-| Dependencia | Tipo | Responsable | Estado |
+| Dependency | Type | Owner | Status |
 |---|---|---|---|
-| Health Auto Export con automatizaciones REST (requieren plan de pago) | App de terceros | Itzli | Prueba gratis hasta el 2026-12-25; después se compra la licencia de por vida |
-| Llave de la API de Hevy (requiere Hevy Pro) | Servicio de terceros | Itzli | Por confirmar al inicio de M4 |
-| Railway, Vercel y DNS de codigo-obsidiana.dev en GoDaddy | Infraestructura | Itzli | Cuentas existentes; proyectos por crear en M2 |
-| `@codigo-obsidiana/design-tokens` y `@codigo-obsidiana/themes` | Diseño | Itzli (toolkit) | Publicados (3.0.0 y 0.2.0) |
-| Wireframes de las 5 pantallas | Diseño | Itzli con Claude | Siguiente documento después de este PRD |
+| Health Auto Export with REST automations (requires a paid plan) | Third-party app | Itzli | Free trial until 2026-12-25; then the lifetime license is bought |
+| Hevy API key (requires Hevy Pro) | Third-party service | Itzli | To be confirmed at the start of M4 |
+| Railway, Vercel and codigo-obsidiana.dev DNS at GoDaddy | Infrastructure | Itzli | Existing accounts; projects to be created in M2 |
+| `@codigo-obsidiana/design-tokens` and `@codigo-obsidiana/themes` | Design | Itzli (toolkit) | Published (3.0.0 and 0.2.0) |
+| Wireframes of the 5 screens | Design | Itzli with Claude | Next document after this PRD |
 
 ---
 
-## Preguntas abiertas
+## Open questions
 
-| # | Pregunta | Responsable | Fecha | Estado |
+| # | Question | Owner | Date | Status |
 |---|---|---|---|---|
-| 1 | ¿El plan gratis de Railway permite dominio propio, para que el login funcione en el iPhone desde M3? | Claude (investigar), Itzli (decidir) | Antes del tech spec | Respondida: no. El plan Free no da dominio propio a servicios con contenedor; la prueba de 30 días y Hobby sí. Se decide en el tech spec: pasar a Hobby al empezar M3, o que Vercel reenvíe las llamadas a la API desde el mismo dominio de la app |
-| 2 | ¿Qué cuenta como "sesión de fuerza" en el indicador de Inicio? | Itzli | Antes del tech spec | Cerrada: Hevy y los entrenos de fuerza del reloj anteriores a Hevy (ver Inicio) |
-| 3 | ¿Las automatizaciones REST de Health Auto Export requieren plan de pago? | Itzli | Antes de M5 | Cerrada: sí; prueba hasta el 2026-12-25 y luego licencia de por vida |
-| 4 | ¿Los posts muestran números reales o inventados? | Itzli | Al escribir cada post | Cerrada: inventados, o se decide en cada post. Ningún dato médico personal aparece en un post |
+| 1 | Does Railway's free plan allow a custom domain, so login works on the iPhone from M3? | Claude (research), Itzli (decide) | Before the tech spec | Answered: no. The Free plan does not give container services a custom domain; the 30-day trial and Hobby do. Decided in the tech spec: move to Hobby at the start of M3, or have Vercel forward API calls from the app's own domain |
+| 2 | What counts as a "strength session" in the Home indicator? | Itzli | Before the tech spec | Closed: Hevy and the watch's strength workouts from before Hevy (see Home) |
+| 3 | Do Health Auto Export's REST automations require a paid plan? | Itzli | Before M5 | Closed: yes; trial until 2026-12-25 and then a lifetime license |
+| 4 | Do posts show real or made-up numbers? | Itzli | When writing each post | Closed: made up, or decided per post. No personal medical data appears in a post |
 
 ---
 
-## Hitos
+## Milestones
 
-Por sesiones, no por fechas (detalle en `docs/roadmap.md`): PRD aprobado; wireframes; tech spec; M2 esqueleto (5 a 6 sesiones); M3 seguridad; M4 Hevy; M5 Salud; M6 reglas y réplica del dashboard; M7 app explorable; M8 cierre. Total: 23 a 28 sesiones.
+By sessions, not by dates (detail in `docs/roadmap.md`): PRD approved; wireframes; tech spec; M2 skeleton (5 to 6 sessions); M3 security; M4 Hevy; M5 Health; M6 rules and dashboard replica; M7 explorable app; M8 wrap-up. Total: 23 to 28 sessions.
 
 ---
 
-## Historial de cambios
+## Change history
 
-| Versión | Fecha | Autor | Cambios |
+| Version | Date | Author | Changes |
 |---|---|---|---|
-| v1.3 | 2026-12-18 | Itzli con Claude | Texto generalizado para que el repo pueda ser público: las etapas usan tipos genéricos (déficit, transición, mantenimiento, otro), el aviso de límite de peso tiene texto genérico, el límite lo fija el usuario y no hay nombres de medicamentos ni datos personales |
-| v1.2 | 2026-12-18 | Itzli con Claude | Reglas para huecos de datos (vacaciones, días sin báscula o sin reloj): nunca inventar, sin dato distinto de cero, aviso de límite de peso sin contar semanas vacías. Aprobado; se revisa con datos reales |
-| v1.1 | 2026-12-18 | Itzli con Claude | Aprobado. Sin depender de un navegador (Chrome en iPhone incluido). Sesión de fuerza definida; Health Auto Export de pago (licencia de por vida); posts sin números reales ni datos médicos; Railway Free sin dominio propio para la API |
-| v1.0 | 2026-12-18 | Itzli con Claude | Primera versión: 5 pantallas, periodos con comparación, volumen en series (1 y 0.5), 1RM de Epley con ≤ 10 reps, etapas sin encimarse, app instalable, umbrales de fuentes, borrado sin exportar |
+| v1.4 | 2026-12-19 | Itzli with Claude | Translated to English: everything in the repositories is in English; only the app's user-facing text stays in Spanish |
+| v1.3 | 2026-12-18 | Itzli with Claude | Text generalized so the repo can be public: stages use generic kinds (deficit, transition, maintenance, other), the weight limit alert has generic text, the limit is set by the user, and there are no medication names or personal data |
+| v1.2 | 2026-12-18 | Itzli with Claude | Rules for data gaps (vacations, days without the scale or the watch): never invent, no data is different from zero, weight limit alert without counting empty weeks. Approved; to be revisited with real data |
+| v1.1 | 2026-12-18 | Itzli with Claude | Approved. No dependence on a specific browser (Chrome on iPhone included). Strength session defined; Health Auto Export is paid (lifetime license); posts without real numbers or medical data; Railway Free without a custom domain for the API |
+| v1.0 | 2026-12-18 | Itzli with Claude | First version: 5 screens, periods with comparison, volume in sets (1 and 0.5), Epley 1RM with ≤ 10 reps, non-overlapping stages, installable app, source thresholds, deletion without export |
