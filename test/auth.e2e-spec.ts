@@ -10,12 +10,12 @@ const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
 const INVALID = { error: 'INVALID_CREDENTIALS', message: 'Email or password is incorrect' };
 
-// Login is rate limited per client address (trust proxy reads X-Forwarded-For).
+// Login is rate limited per client address (the throttler reads X-Real-IP).
 // A different address per request keeps these tests from tripping the limit.
 let clientNumber = 0;
 // Requests that change data must come from the web app's origin (OriginGuard).
 const newClient = () => ({
-  'X-Forwarded-For': `198.51.100.${++clientNumber}`,
+  'X-Real-IP': `198.51.100.${++clientNumber}`,
   Origin: 'http://localhost:5173',
 });
 

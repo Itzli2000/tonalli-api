@@ -13,7 +13,7 @@ import { SessionSerializer } from './session.serializer';
   imports: [
     UsersModule,
     PassportModule.register({ session: true }),
-    // 5 login attempts per minute per client address; only routes with ThrottlerGuard use it.
+    // 5 login attempts per minute per client; only routes with ClientIpThrottlerGuard use it.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 5 }]),
   ],
   controllers: [AuthController],

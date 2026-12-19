@@ -14,7 +14,7 @@ const FORBIDDEN = { error: 'FORBIDDEN_ORIGIN', message: 'Request origin not allo
 describe('Origin check and security headers', () => {
   let app: INestApplication;
   let clientNumber = 0;
-  const newClient = () => ({ 'X-Forwarded-For': `192.0.2.${++clientNumber}` });
+  const newClient = () => ({ 'X-Real-IP': `192.0.2.${++clientNumber}` });
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();

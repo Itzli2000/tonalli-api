@@ -7,13 +7,13 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 // Brings express-session's req.session types into this file (ts-node compiles files one by one).
 import type {} from 'express-session';
 import { ApiErrorDto } from '../common/api-error';
 import { LoginDto } from './dto/login.dto';
 import { MeDto } from './dto/me.dto';
+import { ClientIpThrottlerGuard } from './client-ip-throttler.guard';
 import { LocalAuthGuard } from './local-auth.guard';
 import { Public } from './public.decorator';
 
@@ -24,7 +24,7 @@ type AuthedRequest = Request & { user?: MeDto };
 export class AuthController {
   @Public()
   // The rate limit runs first, so a blocked client never reaches the password check.
-  @UseGuards(ThrottlerGuard, LocalAuthGuard)
+  @UseGuards(ClientIpThrottlerGuard, LocalAuthGuard)
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiBody({ type: LoginDto })
