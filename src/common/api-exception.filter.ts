@@ -1,4 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import { ThrottlerException } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { ApiError, type ApiErrorDto } from './api-error';
 
@@ -17,6 +18,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
     if (exception instanceof ApiError) {
       const body: ApiErrorDto = { error: exception.code, message: exception.message };
       res.status(exception.getStatus()).json(body);
+      return;
+    }
+    if (exception instanceof ThrottlerException) {
+      const body: ApiErrorDto = { error: 'RATE_LIMITED', message: 'Too many attempts, try again in a minute' };
+      res.status(HttpStatus.TOO_MANY_REQUESTS).json(body);
       return;
     }
     if (exception instanceof HttpException) {

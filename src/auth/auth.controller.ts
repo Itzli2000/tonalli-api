@@ -4,8 +4,10 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 // Brings express-session's req.session types into this file (ts-node compiles files one by one).
 import type {} from 'express-session';
@@ -21,12 +23,14 @@ type AuthedRequest = Request & { user?: MeDto };
 @Controller('auth')
 export class AuthController {
   @Public()
-  @UseGuards(LocalAuthGuard)
+  // The rate limit runs first, so a blocked client never reaches the password check.
+  @UseGuards(ThrottlerGuard, LocalAuthGuard)
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiBody({ type: LoginDto })
   @ApiOkResponse({ type: MeDto, description: 'Signed in; the tonalli.sid cookie is set.' })
   @ApiUnauthorizedResponse({ type: ApiErrorDto, description: 'INVALID_CREDENTIALS.' })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 5 attempts in a minute.' })
   login(@Req() req: AuthedRequest): MeDto {
     return req.user as MeDto;
   }
