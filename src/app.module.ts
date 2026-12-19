@@ -1,11 +1,13 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
 import { ApiExceptionFilter } from './common/api-exception.filter';
+import { defaultJsonParser, ingestJsonParser } from './common/body-parser.middleware';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
+import { IngestModule } from './ingest/ingest.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -15,7 +17,17 @@ import { UsersModule } from './users/users.module';
     HealthModule,
     UsersModule,
     AuthModule,
+    IngestModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    // First match wins: a body parsed by the 5 MB parser is skipped by the 100 KB one.
+    consumer
+      .apply(ingestJsonParser)
+      .forRoutes({ path: 'ingest/*path', method: RequestMethod.ALL })
+      .apply(defaultJsonParser)
+      .forRoutes({ path: '*path', method: RequestMethod.ALL });
+  }
+}

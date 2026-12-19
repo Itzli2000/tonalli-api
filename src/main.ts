@@ -6,7 +6,8 @@ import { configureApp } from './app.setup';
 import type { Env } from './config/env.validation';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  // Body parsing is AppModule middleware with a limit per route, so Nest's own parser is off.
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
   configureApp(app);
   const config = app.get<ConfigService<Env, true>>(ConfigService);
   await app.listen(config.get('PORT', { infer: true }));

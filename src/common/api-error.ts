@@ -9,6 +9,7 @@ export const API_ERROR_CODES = [
   'FORBIDDEN_ORIGIN',
   'RATE_LIMITED',
   'PAYLOAD_TOO_LARGE',
+  'INVALID_PAYLOAD',
   'INTERNAL',
 ] as const;
 

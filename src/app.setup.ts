@@ -15,11 +15,6 @@ export function configureApp(app: INestApplication): void {
   // string) makes cors compare each request's Origin and omit the header otherwise.
   // credentials: the browser may send the session cookie with cross-origin requests.
   app.enableCors({ origin: [config.get('FRONTEND_ORIGIN', { infer: true })], credentials: true });
-  configureSession(app, {
-    DATABASE_URL: config.get('DATABASE_URL', { infer: true }),
-    PORT: config.get('PORT', { infer: true }),
-    FRONTEND_ORIGIN: config.get('FRONTEND_ORIGIN', { infer: true }),
-    SESSION_SECRET: config.get('SESSION_SECRET', { infer: true }),
-  });
+  configureSession(app, config.get('SESSION_SECRET', { infer: true }));
   SwaggerModule.setup('docs', app, buildOpenApiDocument(app));
 }

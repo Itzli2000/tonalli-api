@@ -4,6 +4,7 @@ const valid = {
   DATABASE_URL: 'postgres://user:pass@localhost:5433/db',
   FRONTEND_ORIGIN: 'http://localhost:5173',
   SESSION_SECRET: 'a-test-session-secret-that-is-long-enough',
+  HAE_TOKEN_SHA256: 'a'.repeat(64),
 };
 
 describe('validateEnv', () => {
@@ -25,5 +26,9 @@ describe('validateEnv', () => {
 
   it('throws naming SESSION_SECRET when it is shorter than 32 characters', () => {
     expect(() => validateEnv({ ...valid, SESSION_SECRET: 'too-short' })).toThrow(/SESSION_SECRET/);
+  });
+
+  it('throws naming HAE_TOKEN_SHA256 when it is not 64 lowercase hex characters', () => {
+    expect(() => validateEnv({ ...valid, HAE_TOKEN_SHA256: 'not-a-hash' })).toThrow(/HAE_TOKEN_SHA256/);
   });
 });
