@@ -102,6 +102,20 @@ Inside Compose's network the API reaches the database as `db:5432`, so it does n
 
 The image is built in stages: one installs everything and compiles TypeScript, another installs production dependencies only, and the final one copies just `dist/` and those dependencies and runs as the non-root `node` user.
 
+## Deployment (Railway)
+
+Railway builds the root `Dockerfile` on every merge to `main` (it detects the file on its own). The service is configured by hand in Railway's dashboard, under the service's **Settings**:
+
+| Setting | Value | Why |
+|---|---|---|
+| Pre-deploy command | `npm run migration:run:prod` | Applies pending migrations from the compiled `dist/` before each deploy. If a migration fails, the new version is not deployed |
+| Healthcheck path | `/health` | Railway waits for a 200 before sending traffic to the new version |
+| Variables | `DATABASE_URL` (reference to Railway's Postgres), `FRONTEND_ORIGIN` (`https://tonalli.codigo-obsidiana.dev`) | Never in the repo. Railway sets `PORT` itself |
+
+CORS only accepts requests from `FRONTEND_ORIGIN`.
+
+Railway's file-based config (`railway.json`) is deprecated and new services do not read it. Its replacement, infrastructure as code in `.railway/railway.ts`, is a candidate for M3.
+
 ## Language
 
 Everything in this repository is in English. Only the app's user-facing text is in Spanish (Mexico), and it lives in `tonalli-web`.

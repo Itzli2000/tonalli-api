@@ -20,6 +20,8 @@ RUN pnpm install --frozen-lockfile --prod
 # Runtime: what the container actually runs.
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
+# Keep Railway's logs free of npm's update notice when the pre-deploy command runs.
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 WORKDIR /app
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
