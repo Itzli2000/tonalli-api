@@ -19,7 +19,9 @@
     "migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/database/data-source.ts",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/data-source.ts",
     "openapi:export": "ts-node scripts/export-openapi.ts",
-    "migration:run:prod": "typeorm migration:run -d dist/database/data-source.js"
+    "migration:run:prod": "typeorm migration:run -d dist/database/data-source.js",
+    "user:create": "ts-node src/cli/create-user.ts",
+    "user:create:prod": "node dist/cli/create-user.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -43,6 +45,7 @@
     "@nestjs/platform-express": "^11.2.14",
     "@nestjs/swagger": "^11.4.8",
     "@nestjs/typeorm": "^11.0.3",
+    "argon2": "^0.45.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "pg": "^8.23.1",

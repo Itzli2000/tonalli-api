@@ -2,3 +2,5 @@ allowBuilds:
   '@parcel/watcher': false
   # Telemetry postinstall pulled in by swagger-ui-dist; not needed.
   '@scarf/scarf': false
+  # Ships prebuilt binaries (glibc, musl, darwin); its install script only compiles when none match.
+  argon2: false

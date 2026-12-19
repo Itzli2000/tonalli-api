@@ -74,6 +74,22 @@ Requirements: Node 24 (`nvm use` reads `.nvmrc`), pnpm and Docker.
    docker compose down
    ```
 
+## Creating the user
+
+Tonalli has one user and no sign-up. Create it from the terminal; the password is typed twice, hidden, and must have at least 12 characters:
+
+```bash
+pnpm user:create --email you@example.com
+```
+
+In production, open a shell in the `tonalli-api` service with `railway ssh` and run the compiled version:
+
+```bash
+npm run user:create:prod -- --email you@example.com
+```
+
+Passwords are stored as argon2id hashes; the password itself never reaches the database.
+
 ## API contract
 
 The API describes itself with OpenAPI:
