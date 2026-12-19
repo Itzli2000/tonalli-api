@@ -1,0 +1,19 @@
+{
+  "name": "tonalli-api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "API de Tonalli: app personal de salud que junta Apple Salud, Hevy y Renpho",
+  "license": "MIT",
+  "packageManager": "pnpm@11.7.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "echo \"Las pruebas llegan en la Tarea 2\"",
+    "lint": "echo \"El lint llega en la Tarea 2\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}
