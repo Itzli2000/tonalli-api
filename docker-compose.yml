@@ -1,5 +1,5 @@
-# Postgres solo para desarrollo local. Las credenciales no son secretas:
-# la base vive en tu Mac y no tiene datos reales.
+# Postgres for local development only. The credentials are not secret:
+# the database lives on your machine and holds no real data.
 services:
   db:
     image: postgres:17
