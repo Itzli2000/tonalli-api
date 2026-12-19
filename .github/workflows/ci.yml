@@ -21,7 +21,7 @@ jobs:
     # A throwaway Postgres for the e2e tests, on the same port as docker-compose.yml.
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_USER: tonalli
           POSTGRES_PASSWORD: tonalli
