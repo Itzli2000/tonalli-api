@@ -5,6 +5,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { LocalStrategy } from './local.strategy';
+import { OriginGuard } from './origin.guard';
 import { SessionAuthGuard } from './session-auth.guard';
 import { SessionSerializer } from './session.serializer';
 
@@ -16,6 +17,12 @@ import { SessionSerializer } from './session.serializer';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 5 }]),
   ],
   controllers: [AuthController],
-  providers: [LocalStrategy, SessionSerializer, { provide: APP_GUARD, useClass: SessionAuthGuard }],
+  // Global guards run in this order: first the session, then the origin.
+  providers: [
+    LocalStrategy,
+    SessionSerializer,
+    { provide: APP_GUARD, useClass: SessionAuthGuard },
+    { provide: APP_GUARD, useClass: OriginGuard },
+  ],
 })
 export class AuthModule {}

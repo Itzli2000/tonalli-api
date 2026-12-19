@@ -13,7 +13,11 @@ const INVALID = { error: 'INVALID_CREDENTIALS', message: 'Email or password is i
 // Login is rate limited per client address (trust proxy reads X-Forwarded-For).
 // A different address per request keeps these tests from tripping the limit.
 let clientNumber = 0;
-const newClient = () => ({ 'X-Forwarded-For': `198.51.100.${++clientNumber}` });
+// Requests that change data must come from the web app's origin (OriginGuard).
+const newClient = () => ({
+  'X-Forwarded-For': `198.51.100.${++clientNumber}`,
+  Origin: 'http://localhost:5173',
+});
 
 describe('Login, logout and sessions', () => {
   let app: INestApplication;
@@ -73,7 +77,7 @@ describe('Login, logout and sessions', () => {
     await agent.post('/auth/login').set(newClient()).send({ email: EMAIL, password: PASSWORD });
     const before = await sessionRows();
 
-    const logout = await agent.post('/auth/logout');
+    const logout = await agent.post('/auth/logout').set('Origin', 'http://localhost:5173');
     expect(logout.status).toBe(204);
     expect(await sessionRows()).toBe(before - 1);
 
