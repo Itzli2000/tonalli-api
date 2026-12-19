@@ -28,9 +28,9 @@ describe('Login limits and session edge cases', () => {
     await app.close();
   });
 
-  // Each test uses its own client address (trust proxy reads X-Forwarded-For),
+  // Each test uses its own client address (the throttler reads X-Real-IP),
   // so the rate limit of one test does not leak into another.
-  const from = (ip: string) => ({ 'X-Forwarded-For': ip, Origin: 'http://localhost:5173' });
+  const from = (ip: string) => ({ 'X-Real-IP': ip, Origin: 'http://localhost:5173' });
 
   it('a cookie whose session row was deleted answers 401, not 500', async () => {
     const agent = request.agent(app.getHttpServer());
@@ -72,5 +72,17 @@ describe('Login limits and session edge cases', () => {
       .set(from('203.0.113.4'))
       .send({ email: EMAIL, password: PASSWORD });
     expect(res.status).toBe(200);
+  });
+
+  it('ignores a client-written X-Forwarded-For: only X-Real-IP counts', async () => {
+    const attempt = (n: number) =>
+      request(app.getHttpServer())
+        .post('/auth/login')
+        .set({ 'X-Real-IP': '203.0.113.5', 'X-Forwarded-For': `10.0.0.${n}`, Origin: 'http://localhost:5173' })
+        .send({ email: EMAIL, password: 'wrong horse battery' });
+    for (let n = 1; n <= 5; n++) {
+      expect((await attempt(n)).status).toBe(401);
+    }
+    expect((await attempt(6)).status).toBe(429);
   });
 });
