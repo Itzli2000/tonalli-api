@@ -1,6 +1,20 @@
-# Postgres for local development only. The credentials are not secret:
+# Local development only. The credentials are not secret:
 # the database lives on your machine and holds no real data.
 services:
+  api:
+    build: .
+    container_name: tonalli-api
+    environment:
+      PORT: 3000
+      # Inside Compose's network the database is the `db` service on its own port 5432.
+      DATABASE_URL: postgres://tonalli:tonalli@db:5432/tonalli
+      FRONTEND_ORIGIN: http://localhost:5173
+    ports:
+      - '3000:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+
   db:
     image: postgres:17
     container_name: tonalli-db

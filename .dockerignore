@@ -1,0 +1,13 @@
+# Keep the build context small and never send secrets or local data to Docker.
+node_modules
+dist
+coverage
+.git
+.github
+.env
+.env.*
+!.env.example
+docs
+test
+*.log
+.DS_Store

@@ -74,6 +74,19 @@ Requirements: Node 24 (`nvm use` reads `.nvmrc`), pnpm and Docker.
    docker compose down
    ```
 
+## Running the production image locally
+
+The `Dockerfile` builds the same image Railway runs. To start the API and Postgres together in containers:
+
+```bash
+docker compose up --build -d --wait
+curl localhost:3000/health
+```
+
+Inside Compose's network the API reaches the database as `db:5432`, so it does not need your `.env`. Stop everything with `docker compose down` (add `-v` to also delete the database).
+
+The image is built in stages: one installs everything and compiles TypeScript, another installs production dependencies only, and the final one copies just `dist/` and those dependencies and runs as the non-root `node` user.
+
 ## Language
 
 Everything in this repository is in English. Only the app's user-facing text is in Spanish (Mexico), and it lives in `tonalli-web`.
