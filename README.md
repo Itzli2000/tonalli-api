@@ -74,6 +74,21 @@ Requirements: Node 24 (`nvm use` reads `.nvmrc`), pnpm and Docker.
    docker compose down
    ```
 
+## API contract
+
+The API describes itself with OpenAPI:
+
+- **Swagger UI** at `/docs` (for example `http://localhost:3000/docs`) to read and try the endpoints.
+- **`openapi.json`** at the repo root, committed. `tonalli-web` copies it to generate its types.
+
+After changing an endpoint or a DTO, regenerate the file and commit it with the change (it needs no database):
+
+```bash
+pnpm openapi:export
+```
+
+CI fails if `openapi.json` does not match the code.
+
 ## Running the production image locally
 
 The `Dockerfile` builds the same image Railway runs. To start the API and Postgres together in containers:

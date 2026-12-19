@@ -60,6 +60,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm build
+      - name: Check that openapi.json matches the code
+        run: |
+          pnpm openapi:export
+          git diff --exit-code openapi.json || {
+            echo "::error::openapi.json is out of date. Run 'pnpm openapi:export' and commit the result."
+            exit 1
+          }
       - name: Run migrations against the CI database
         run: pnpm migration:run
       - name: Unit and e2e tests

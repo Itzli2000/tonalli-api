@@ -1,21 +1,22 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
+import { HealthDownDto, HealthOkDto } from './health.dto';
 
-export interface HealthStatus {
-  status: 'ok';
-  db: 'up';
-}
-
+@ApiTags('health')
 @Controller('health')
 export class HealthController {
   constructor(private readonly dataSource: DataSource) {}
 
   @Get()
-  async check(): Promise<HealthStatus> {
+  @ApiOkResponse({ type: HealthOkDto, description: 'The API and the database answer.' })
+  @ApiServiceUnavailableResponse({ type: HealthDownDto, description: 'The database does not answer.' })
+  async check(): Promise<HealthOkDto> {
     try {
       await this.dataSource.query('SELECT 1');
     } catch {
-      throw new ServiceUnavailableException({ status: 'error', db: 'down' });
+      const body: HealthDownDto = { status: 'error', db: 'down' };
+      throw new ServiceUnavailableException(body);
     }
     return { status: 'ok', db: 'up' };
   }
