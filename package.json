@@ -22,7 +22,8 @@
     "migration:run:prod": "typeorm migration:run -d dist/database/data-source.js",
     "user:create": "ts-node src/cli/create-user.ts",
     "user:create:prod": "node dist/cli/create-user.js",
-    "backup:test": "bash scripts/backup-db.test.sh"
+    "backup:test": "bash scripts/backup-db.test.sh && bash scripts/backup-prod.test.sh",
+    "backup:prod": "bash scripts/backup-prod.sh"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
