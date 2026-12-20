@@ -4,8 +4,9 @@
 #
 # Usage: DATABASE_PUBLIC_URL=... BACKUP_AGE_RECIPIENT=age1... scripts/backup-db.sh <output-dir>
 #
-# The URL comes from the environment, never from an argument, so it does not
-# end up in the shell history or in `ps`.
+# The URL comes from the environment, never from an argument, so it does not end up
+# in the shell history. pg_dump does receive it as an argument, visible in `ps`: keep
+# the password out of it and set PGPASSWORD instead, as backup-prod.sh does.
 set -euo pipefail
 
 out_dir="${1:-}"
