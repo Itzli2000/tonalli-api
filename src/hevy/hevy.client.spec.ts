@@ -69,8 +69,19 @@ describe('HevyClient', () => {
     expect(calls[0].url.searchParams.get('pageSize')).toBe('100');
   });
 
+  it('unwraps the user info from data, as Hevy answers it', async () => {
+    // Shape of /v1/user/info in Hevy's OpenAPI (UserInfoResponse); made-up values.
+    const { api } = setup([
+      json({ data: { id: 'u1', username: 'someone', name: 'Some One', url: 'https://hevy.com/user/someone' } }),
+    ]);
+
+    const info = await api.userInfo();
+
+    expect(info).toMatchObject({ id: 'u1', username: 'someone' });
+  });
+
   it('fetches one template and the user info by their paths', async () => {
-    const { api, calls } = setup([json({ id: 'ABC123', title: 'Made-up Press' }), json({ id: 'u1', username: 'someone' })]);
+    const { api, calls } = setup([json({ id: 'ABC123', title: 'Made-up Press' }), json({ data: { id: 'u1', username: 'someone' } })]);
 
     await api.template('ABC123');
     await api.userInfo();

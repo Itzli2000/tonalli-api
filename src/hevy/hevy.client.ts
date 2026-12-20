@@ -40,7 +40,8 @@ export class HevyClient {
   forKey(apiKey: string): HevyApi {
     const get = <T>(path: string, query: Record<string, string> = {}) => this.get<T>(apiKey, path, query);
     return {
-      userInfo: () => get('/v1/user/info'),
+      // The only endpoint that wraps its answer: { data: { id, username, … } }.
+      userInfo: async () => (await get<{ data: HevyUserInfo }>('/v1/user/info')).data,
       workoutsPage: (page) => get('/v1/workouts', { page: String(page), pageSize: String(WORKOUTS_PAGE_SIZE) }),
       eventsPage: (since, page) =>
         get('/v1/workouts/events', {
