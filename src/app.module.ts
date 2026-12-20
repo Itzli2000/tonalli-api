@@ -13,6 +13,7 @@ import { IngestModule } from './ingest/ingest.module';
 import { SettingsModule } from './settings/settings.module';
 import { UsersModule } from './users/users.module';
 import { WorkoutsModule } from './workouts/workouts.module';
+import { HealthDataModule } from './health-data/health-data.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { WorkoutsModule } from './workouts/workouts.module';
     IngestModule,
     SettingsModule,
     WorkoutsModule,
+    HealthDataModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
 })
