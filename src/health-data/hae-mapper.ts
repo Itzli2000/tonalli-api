@@ -2,6 +2,7 @@ import { toLocalDay } from '../common/local-day';
 import { InvalidHealthPayloadError, parseHaeDate } from './hae-date';
 import { normalizeActivityType, toKcal } from './hae-units';
 import type { BodyMeasurementRow, DailyMetric, HealthRows } from './health-rows';
+import { isObject, list, number } from './json-checks';
 
 // The metrics Tonalli uses (M5 plan, Global Constraints). Anything else is ignored by name.
 const DAILY: Record<string, { metric: DailyMetric; energy?: true }> = {
@@ -19,18 +20,6 @@ const BODY: Record<string, BodyMeasurementRow['metric']> = {
   lean_body_mass: 'lean_mass_kg',
 };
 
-type Json = Record<string, unknown>;
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-function list(value: unknown, what: string): Json[] {
-  if (value === undefined) return [];
-  if (!Array.isArray(value) || !value.every(isObject)) throw new InvalidHealthPayloadError(`${what} is not a list of objects`);
-  return value;
-}
-function number(value: unknown, what: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) throw new InvalidHealthPayloadError(`${what} is not a number`);
-  return value;
-}
 /** `{ qty, units }` fields of a workout, which may be missing or null. */
 const quantity = (value: unknown): { qty: number; units?: string } | null =>
   isObject(value) && typeof value.qty === 'number' ? { qty: value.qty, units: typeof value.units === 'string' ? value.units : undefined } : null;
