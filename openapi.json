@@ -285,6 +285,67 @@
           "settings"
         ]
       }
+    },
+    "/sync/hevy": {
+      "post": {
+        "operationId": "HevySyncController_run",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HevySyncResultDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SYNC_IN_PROGRESS or HEVY_NOT_CONFIGURED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_HEVY_KEY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "HEVY_UNAVAILABLE (also when Hevy rate-limits).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "sync"
+        ]
+      }
     }
   },
   "info": {
@@ -389,6 +450,8 @@
               "INVALID_PAYLOAD",
               "INVALID_HEVY_KEY",
               "HEVY_UNAVAILABLE",
+              "HEVY_NOT_CONFIGURED",
+              "SYNC_IN_PROGRESS",
               "INTERNAL"
             ]
           },
@@ -458,6 +521,35 @@
         },
         "required": [
           "apiKey"
+        ]
+      },
+      "HevySyncResultDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "backfill",
+              "events"
+            ],
+            "description": "backfill the first time, events afterwards."
+          },
+          "workoutsUpserted": {
+            "type": "number"
+          },
+          "workoutsDeleted": {
+            "type": "number"
+          },
+          "pages": {
+            "type": "number",
+            "description": "Hevy pages read."
+          }
+        },
+        "required": [
+          "mode",
+          "workoutsUpserted",
+          "workoutsDeleted",
+          "pages"
         ]
       }
     }
