@@ -107,3 +107,14 @@ export function mapHaeBody(body: unknown): HealthRows {
   }
   return rows;
 }
+
+/**
+ * Which automation sent a body, for `raw_payloads.kind`: workouts, scale samples or the daily
+ * aggregate. Looks only at shape, never throws: a malformed body is still stored raw first.
+ */
+export function haeKind(body: unknown): 'workout' | 'samples' | 'aggregated' {
+  const data = isObject(body) && isObject(body.data) ? body.data : {};
+  if (Array.isArray(data.workouts) && data.workouts.length) return 'workout';
+  const metrics = Array.isArray(data.metrics) ? data.metrics : [];
+  return metrics.some((m) => isObject(m) && typeof m.name === 'string' && m.name in BODY) ? 'samples' : 'aggregated';
+}

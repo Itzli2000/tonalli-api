@@ -1,13 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-/** What the ingestion stub answers: it counts, it stores nothing (M3). */
+/** What an ingestion answers. */
 export class IngestReceiptDto {
-  @ApiProperty({ enum: [true] })
-  received!: true;
+  @ApiProperty({ description: 'True when this body was cleaned into the Health tables now.' })
+  stored!: boolean;
 
-  @ApiProperty({ description: 'Entries in data.metrics.' })
-  metrics!: number;
-
-  @ApiProperty({ description: 'Entries in data.workouts.' })
-  workouts!: number;
+  @ApiProperty({ description: 'True when the same body had already been received and cleaned: nothing changed.' })
+  duplicate!: boolean;
 }
