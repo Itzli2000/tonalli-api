@@ -44,3 +44,12 @@ export interface HealthWorkoutRow {
   avgHr: number | null;
   maxHr: number | null;
 }
+
+/** Everything one Health body turns into. `ignored` names what was left out (metric names only, never values). */
+export interface HealthRows {
+  dailyValues: DailyValueRow[];
+  bodyMeasurements: BodyMeasurementRow[];
+  sleepNights: SleepNightRow[];
+  workouts: HealthWorkoutRow[];
+  ignored: string[];
+}
