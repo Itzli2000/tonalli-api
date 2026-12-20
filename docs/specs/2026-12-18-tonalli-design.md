@@ -71,7 +71,7 @@ Claude writes the code in small PRs; Itzli reviews them, understands them and as
 - **Comprehension questions:** each PR includes 2 or 3 questions about its own code ("what happens if Hevy answers 429 here?"). Itzli answers them in the PR before approving. If he cannot answer one, the PR is not approved until it is clear.
 - **Itzli approves and merges**; Claude never merges.
 - **Now and then Itzli drives:** when something fails in production or a test breaks, Itzli diagnoses first with guidance, before Claude proposes the fix.
-- Each 1-to-2-hour session ends with something working and a **learning note written by Itzli** in `docs/learnings/YYYY-MM-DD-topic.md`.
+- Each 1-to-2-hour session ends with something working and a **learning note** in `docs/learnings/YYYY-MM-DD-topic.md`. *Changed 2026-12-20: Claude drafts it and Itzli reads and corrects it in the PR, instead of Itzli writing it.*
 
 **Post series for Código Obsidiana:** the learning notes, the PRs and their numbers (sessions, PRs, real Railway costs) are the raw material. The blog already publishes case studies with concrete figures, in English and Spanish, 5 to 10 minutes long; this series follows that format and is labeled as a series from the first post. Posts use made-up numbers (or it is decided per post) and **never mention personal medical data**.
 
