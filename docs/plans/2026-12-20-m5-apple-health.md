@@ -196,11 +196,11 @@ Rules the summarizer applies:
 **Interfaces:**
 - Consumes: Tasks 5 and 6. The token comes from `TONALLI_INGEST_TOKEN` in the environment, read with `read -rs` in Itzli's Terminal; never an argument, never printed.
 
-- [ ] **Step 1: Failing test:** the sender posts each batch in month order to `<api>/ingest/health-history` with `Authorization: Bearer`, stops at the first non-200 and prints the month and error code (fake `fetch`).
-- [ ] **Step 2:** implement; no retries (a rerun is safe: upserts and the raw hash).
-- [ ] **Step 3: Local:** `docker compose up -d --wait db`, migrations, local user, run against `http://localhost:3000`, run it again and check every batch says `duplicate`. Count rows per table; compare months with the dry run.
+- [x] **Step 1: Failing test:** the sender posts each batch in month order to `<api>/ingest/health-history` with `Authorization: Bearer`, stops at the first non-200 and prints the month and error code (fake `fetch`).
+- [x] **Step 2:** implement; no retries (a rerun is safe: upserts and the raw hash).
+- [x] **Step 3: Local:** `docker compose up -d --wait db`, migrations, local user, run against `http://localhost:3000`, run it again and check every batch says `duplicate`. Count rows per table; compare months with the dry run.
 - [ ] **Step 4: Production (Itzli OKs first):** `pnpm backup:prod`, then run against `https://api.tonalli.codigo-obsidiana.dev`. Check counts with `railql-query` (counts only).
-- [ ] **Step 5:** runbook with the exact commands. **PR** `feat: send health history batches to the api`.
+- [x] **Step 5:** runbook with the exact commands. **PR** `feat: send health history batches to the api`.
 
 ### Task 8: Turn on Health Auto Export in production and close M5
 
