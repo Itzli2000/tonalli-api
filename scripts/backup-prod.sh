@@ -52,17 +52,21 @@ proxy="$(railway tcp-proxy create --port 5432 --service "$service" --json)"
 host="$(proxy_field domain <<<"$proxy")"
 port="$(proxy_field proxyPort <<<"$proxy")"
 
-# Credentials go into this process only, never to the screen.
+# Credentials go into this process only, never to the screen. The password travels in
+# PGPASSWORD, which libpq reads from the environment: a password inside the URL would be
+# part of pg_dump's arguments, visible to anyone on the Mac running `ps`.
 vars="$(railway variable list --service "$service" --kv)"
 read_var() { sed -n "s/^$1=//p" <<<"$vars"; }
+PGPASSWORD="$(read_var PGPASSWORD)"
+export PGPASSWORD
 DATABASE_PUBLIC_URL="$(
-  PGU="$(read_var PGUSER)" PGP="$(read_var PGPASSWORD)" PGD="$(read_var PGDATABASE)" H="$host" P="$port" \
+  PGU="$(read_var PGUSER)" PGD="$(read_var PGDATABASE)" H="$host" P="$port" \
     python3 -c '
 import os
 from urllib.parse import quote
 e = os.environ
 q = lambda name: quote(e[name], safe="")
-print("postgresql://%s:%s@%s:%s/%s" % (q("PGU"), q("PGP"), e["H"], e["P"], q("PGD")))
+print("postgresql://%s@%s:%s/%s" % (q("PGU"), e["H"], e["P"], q("PGD")))
 '
 )"
 export DATABASE_PUBLIC_URL

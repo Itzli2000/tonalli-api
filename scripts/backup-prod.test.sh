@@ -88,7 +88,23 @@ else
   pass "fails when the proxy cannot be created"
 fi
 
-# 4. It never prints the database password.
+# 4. The password stays out of the URL that pg_dump gets as an argument (visible in `ps`).
+out="$work/argv" && mkdir "$out"
+cat >"$work/bin/pg_dump" <<'SPY'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >"$FAKE_STATE/pg_dump-args"
+exec "$REAL_PG_DUMP" "$@"
+SPY
+chmod +x "$work/bin/pg_dump"
+run env FAKE_DB=backup_prod_src REAL_PG_DUMP="$(command -v pg_dump)" >/dev/null 2>&1 || true
+rm -f "$work/bin/pg_dump"
+if [ -f "$work/state/pg_dump-args" ] && ! grep -q 'tonalli:tonalli@' "$work/state/pg_dump-args"; then
+  pass "keeps the password out of pg_dump's arguments"
+else
+  fail "keeps the password out of pg_dump's arguments"
+fi
+
+# 5. It never prints the database password.
 out="$work/quiet" && mkdir "$out"
 if run env FAKE_DB=backup_prod_src 2>&1 | grep -q 'tonalli@'; then
   fail "never prints the connection URL"
