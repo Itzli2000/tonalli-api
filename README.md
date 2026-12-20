@@ -46,6 +46,8 @@ Requirements: Node 24 (`nvm use` reads `.nvmrc`), pnpm and Docker.
    SESSION_SECRET=local-development-session-secret-not-real-0123
    # SHA-256 of the made-up local token 'local-ingest-token-not-real'
    HAE_TOKEN_SHA256=99fa9fc85f04b0c77ba752dea7b9046063d05dbfbfa30448f154317389314385
+   # base64 of the made-up 32 characters 'local-encryption-key-not-real-01'
+   ENCRYPTION_KEY=bG9jYWwtZW5jcnlwdGlvbi1rZXktbm90LXJlYWwtMDE=
    ```
 
 3. Start Postgres (port 5433 on your machine, so it does not clash with another local Postgres):
@@ -149,7 +151,7 @@ Railway builds the root `Dockerfile` on every merge to `main` (it detects the fi
 |---|---|---|
 | Pre-deploy command | `npm run migration:run:prod` | Applies pending migrations from the compiled `dist/` before each deploy. If a migration fails, the new version is not deployed |
 | Healthcheck path | `/health` | Railway waits for a 200 before sending traffic to the new version |
-| Variables | `DATABASE_URL` (reference to Railway's Postgres), `FRONTEND_ORIGIN` (`https://tonalli.codigo-obsidiana.dev`), `SESSION_SECRET` (`openssl rand -base64 48`, typed in the dashboard), `HAE_TOKEN_SHA256` (see "Health Auto Export" above) | Never in the repo. Railway sets `PORT` itself (to `8080`) |
+| Variables | `DATABASE_URL` (reference to Railway's Postgres), `FRONTEND_ORIGIN` (`https://tonalli.codigo-obsidiana.dev`), `SESSION_SECRET` (`openssl rand -base64 48`, typed in the dashboard), `HAE_TOKEN_SHA256` (see "Health Auto Export" above), `ENCRYPTION_KEY` (`openssl rand -base64 32`, also saved in 1Password: losing it makes the secrets stored in the database unreadable, see [ADR-0006](docs/adr/0006-hevy-credential-encrypted-per-user.md)) | Never in the repo. Railway sets `PORT` itself (to `8080`) |
 | Networking | Custom domain `api.tonalli.codigo-obsidiana.dev`, target port `8080` | See "Custom domain" below. Railway's generated domain still works, also on `8080` |
 
 CORS only accepts requests from `FRONTEND_ORIGIN`.
