@@ -448,12 +448,18 @@ It can run twice without duplicating (rule 10) and starts with `--dry-run`, whic
 
 ### 9.3 Hevy
 
-- `HevyClient` with native `fetch`, `api-key` header from `HEVY_API_KEY`, maximum `pageSize` and 3 retries with exponential backoff (1 s, 4 s, 16 s) on 429 or 5xx **(default)**.
-- **Initial load** (`pnpm hevy:backfill` or the first run): every page of the exercise catalog and of workouts.
-- **Change-based:** an `@Cron('0 * * * *')` job (hourly) fetches events since `cursor`: `updated` ones are stored again in full and `deleted` ones fill `deleted_at`. The cursor only moves forward when the run finishes without errors.
-- **One run at a time:** the job takes `pg_try_advisory_lock` and, if it cannot get it (for example, because someone triggered it by hand with `POST /sync/hevy`), it does not run.
-- **Inside the API, not a separate service (default):** with Hobby the API never sleeps and a single instance is enough. A Railway cron service would be another deployment to maintain.
-- The exact names of Hevy's endpoints and fields are confirmed with a real call at the start of M4 (open question 2). The above is written against the public documentation and may adjust names, not the design.
+*Updated 2026-12-20 with what M4 built (plan `docs/plans/2026-12-19-m4-hevy-sync.md`).*
+
+- **Credential:** each user's key in `hevy_connections`, encrypted with AES-256-GCM under `ENCRYPTION_KEY`, set from the web app (ADR-0006). No `HEVY_API_KEY` variable.
+- `HevyClient` with native `fetch` and the `api-key` header. `pageSize` is 10 for workouts and events and 100 for templates. It retries 3 times (1 s, 4 s, 16 s) **only on 5xx and network errors**. A 429 is not retried: Hevy's window is 5 minutes and sends no `Retry-After`, so the run stops, records `RATE_LIMITED` and the next run continues.
+- **Initial load:** when there is no cursor, the first run reads every page of the exercise catalog and then of workouts. There is no separate command.
+- **Change-based:** an `@Cron('23 * * * *')` job (hourly, at an odd minute, as Hevy asks) fetches events since the cursor. `updated` events replace the workout with its exercises and sets; `deleted` events fill `deleted_at`. A workout that references an unknown exercise fetches that template first.
+- **Cursor:** the start time of the last run that finished without errors, minus 5 minutes of overlap. Upserts make the overlap harmless. A failed run leaves the cursor and records `last_error`.
+- **Raw first:** every Hevy page goes to `raw_payloads` before mapping, so a mapping bug can be fixed and replayed.
+- **One run at a time:** a session advisory lock (`pg_try_advisory_lock(hashtext('hevy-sync:' || user_id))`) on a dedicated connection. If the lock is taken, `POST /sync/hevy` answers 409 `SYNC_IN_PROGRESS` and the cron skips that user.
+- **Inside the API, not a separate service:** a single always-on instance is enough. A Railway cron service would be another deployment to maintain.
+- **Not used yet:** Hevy's per-workout webhooks. They only cover new workouts, so events are still needed for edits and deletions.
+- Real numbers (2026-12-20): the backfill of 78 workouts took 13 pages and about 2 seconds.
 
 ### 9.4 Renpho CSV
 

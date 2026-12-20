@@ -21,6 +21,8 @@ Design: `docs/specs/2026-12-18-tonalli-design.md`. Sessions of 1 to 2 hours, one
 
 **Change 2026-12-18:** two repos (`tonalli-api` and `tonalli-web`) instead of a monorepo, with types generated from the OpenAPI contract and the Código Obsidiana visual style. M2 goes from 7 to 9 tasks (the OpenAPI contract and the `tonalli-web` base are added), so it takes one more session.
 
+**Change 2026-12-20:** M4 went live while the workspace is still on Railway's 30-day trial, which does not sleep services, so the hourly sync runs. The move to Hobby with a 10 USD limit is still due before the trial ends (mid-January 2027). Backups are a weekly encrypted `pg_dump` from the Mac (`docs/runbooks/backups.md`), because Railway's backups are a Pro feature.
+
 **Change 2026-12-18 (tech spec, ADR-0002):** Hobby moves up to **the start of M3**, because login on the iPhone needs the custom domain `api.tonalli.codigo-obsidiana.dev`, which the Free plan does not offer. M2 stays on the free plan.
 
 **Change 2026-12-19:** everything in the repositories is written in English. Only the app's user-facing text stays in Spanish (Mexico).
