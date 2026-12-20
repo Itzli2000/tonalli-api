@@ -14,6 +14,8 @@ export interface Env {
   SESSION_SECRET: string;
   /** SHA-256 (hex) of the token Health Auto Export sends; the token itself never reaches the server. */
   HAE_TOKEN_SHA256: string;
+  /** Encrypts secrets stored in the database (ADR-0006): 32 random bytes in base64, from `openssl rand -base64 32`. */
+  ENCRYPTION_KEY: string;
 }
 
 class EnvSchema implements Env {
@@ -35,6 +37,12 @@ class EnvSchema implements Env {
 
   @Matches(/^[a-f0-9]{64}$/, { message: 'HAE_TOKEN_SHA256 must be 64 lowercase hex characters' })
   HAE_TOKEN_SHA256!: string;
+
+  // 32 bytes in base64 are always 43 characters plus one '='.
+  @Matches(/^[A-Za-z0-9+/]{43}=$/, {
+    message: 'ENCRYPTION_KEY must be 32 bytes in base64 (openssl rand -base64 32)',
+  })
+  ENCRYPTION_KEY!: string;
 }
 
 export function validateEnv(config: Record<string, unknown>): Env {
@@ -55,5 +63,6 @@ export function validateEnv(config: Record<string, unknown>): Env {
     FRONTEND_ORIGIN: env.FRONTEND_ORIGIN,
     SESSION_SECRET: env.SESSION_SECRET,
     HAE_TOKEN_SHA256: env.HAE_TOKEN_SHA256,
+    ENCRYPTION_KEY: env.ENCRYPTION_KEY,
   };
 }

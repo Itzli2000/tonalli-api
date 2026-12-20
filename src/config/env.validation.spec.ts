@@ -5,6 +5,7 @@ const valid = {
   FRONTEND_ORIGIN: 'http://localhost:5173',
   SESSION_SECRET: 'a-test-session-secret-that-is-long-enough',
   HAE_TOKEN_SHA256: 'a'.repeat(64),
+  ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
 };
 
 describe('validateEnv', () => {
@@ -30,5 +31,18 @@ describe('validateEnv', () => {
 
   it('throws naming HAE_TOKEN_SHA256 when it is not 64 lowercase hex characters', () => {
     expect(() => validateEnv({ ...valid, HAE_TOKEN_SHA256: 'not-a-hash' })).toThrow(/HAE_TOKEN_SHA256/);
+  });
+
+  it('throws naming ENCRYPTION_KEY when it is missing', () => {
+    expect(() => validateEnv({ ...valid, ENCRYPTION_KEY: undefined })).toThrow(/ENCRYPTION_KEY/);
+  });
+
+  it('throws naming ENCRYPTION_KEY when it is not 32 bytes in base64', () => {
+    const sixteenBytes = Buffer.alloc(16, 7).toString('base64');
+    expect(() => validateEnv({ ...valid, ENCRYPTION_KEY: sixteenBytes })).toThrow(/ENCRYPTION_KEY/);
+  });
+
+  it('accepts a key made with openssl rand -base64 32', () => {
+    expect(validateEnv(valid).ENCRYPTION_KEY).toBe(valid.ENCRYPTION_KEY);
   });
 });
