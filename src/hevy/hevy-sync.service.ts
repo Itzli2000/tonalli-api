@@ -59,6 +59,8 @@ export class HevySyncService {
 
     try {
       const result = cursor ? await this.events(userId, api, cursor) : await this.backfill(userId, api);
+      // Health's copy may have arrived before its Hevy workout (rule 7).
+      await this.workouts.mergeHealthCopies(userId);
       await this.recordSuccess(userId, startedAt, result);
       return result;
     } catch (error) {
@@ -79,12 +81,12 @@ export class HevySyncService {
     const result: HevySyncResult = { mode: 'backfill', workoutsUpserted: 0, workoutsDeleted: 0, pages: 0 };
     await eachPage(api.templatesPage, async (body) => {
       result.pages++;
-      await this.workouts.storeRaw(userId, 'template', body);
+      await this.workouts.storeRaw(userId, 'hevy', 'template', body);
       await this.workouts.upsertTemplates(body.exercise_templates.map(mapTemplate));
     });
     await eachPage(api.workoutsPage, async (body) => {
       result.pages++;
-      const raw = await this.workouts.storeRaw(userId, 'workout', body);
+      const raw = await this.workouts.storeRaw(userId, 'hevy', 'workout', body);
       for (const workout of body.workouts) await this.upsert(userId, api, workout, raw.id);
       result.workoutsUpserted += body.workouts.length;
     });
@@ -97,7 +99,7 @@ export class HevySyncService {
       (page) => api.eventsPage(since, page),
       async (body) => {
         result.pages++;
-        const raw = await this.workouts.storeRaw(userId, 'event', body);
+        const raw = await this.workouts.storeRaw(userId, 'hevy', 'event', body);
         for (const event of body.events) {
           if (event.type === 'updated') {
             await this.upsert(userId, api, event.workout, raw.id);

@@ -75,8 +75,8 @@ describe('WorkoutsRepository', () => {
 
   it('storing the same raw body twice answers duplicate true', async () => {
     const body = { page: 1, page_count: 1, workouts: [workoutWith([])] };
-    const first = await repo.storeRaw(userId, 'workout', body);
-    const second = await repo.storeRaw(userId, 'workout', body);
+    const first = await repo.storeRaw(userId, 'hevy', 'workout', body);
+    const second = await repo.storeRaw(userId, 'hevy', 'workout', body);
 
     expect(first.duplicate).toBe(false);
     expect(second).toEqual({ id: first.id, duplicate: true });
@@ -85,7 +85,7 @@ describe('WorkoutsRepository', () => {
   });
 
   it('keeps the raw payload id on the workout', async () => {
-    const raw = await repo.storeRaw(userId, 'workout', { workouts: [] });
+    const raw = await repo.storeRaw(userId, 'hevy', 'workout', { workouts: [] });
     await repo.upsertHevyWorkout(userId, mapWorkout(workoutWith([])), raw.id);
     const [row] = await db.query('SELECT raw_payload_id, local_day::text FROM workouts');
     expect(row).toEqual({ raw_payload_id: raw.id, local_day: '2026-12-19' });

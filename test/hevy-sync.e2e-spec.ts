@@ -8,6 +8,7 @@ import { HevyClient } from '../src/hevy/hevy.client';
 import { HevyUnauthorizedError, HevyUnavailableError } from '../src/hevy/hevy.errors';
 import type { HevyExerciseTemplate, HevyWorkout, HevyWorkoutEvent } from '../src/hevy/hevy.types';
 import { UsersService } from '../src/users/users.service';
+import { WorkoutsRepository } from '../src/workouts/workouts.repository';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
@@ -115,6 +116,28 @@ describe('Hevy sync', () => {
     expect(row.cursor.getTime()).toBeLessThanOrEqual(Date.now() - 5 * 60_000);
     expect(row.last_error).toBeNull();
     expect(Number((await db.query('SELECT count(*) FROM raw_payloads'))[0].count)).toBe(3);
+  });
+
+  it("a sync merges Health's copy of a Hevy workout that arrived before it", async () => {
+    await app.get(WorkoutsRepository).upsertHealthWorkouts(
+      userId,
+      [
+        {
+          externalId: 'health-copy-1',
+          activityType: 'strength',
+          sourceName: 'Hevy',
+          startedAt: new Date('2026-12-10T14:00:20Z'),
+          endedAt: new Date('2026-12-10T15:00:05Z'),
+          activeKcal: null,
+          avgHr: null,
+          maxHr: null,
+        },
+      ],
+      null,
+    );
+    await sync();
+    const [row] = await db.query(`SELECT merged_into_id FROM workouts WHERE origin = 'apple_health'`);
+    expect(row.merged_into_id).not.toBeNull();
   });
 
   it('running the backfill twice does not duplicate workouts', async () => {
