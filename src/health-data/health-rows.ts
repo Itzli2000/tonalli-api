@@ -29,3 +29,18 @@ export interface SleepNightRow {
   remMin: number | null;
   awakeMin: number | null;
 }
+
+/**
+ * One workout from Apple Health. `activityType` is already normalized ('strength', 'walking', …),
+ * and `sourceName` is the app that wrote it: 'Hevy' marks Health's copy of a Hevy workout (rule 7).
+ */
+export interface HealthWorkoutRow {
+  externalId: string;
+  activityType: string;
+  sourceName: string;
+  startedAt: Date;
+  endedAt: Date;
+  activeKcal: number | null;
+  avgHr: number | null;
+  maxHr: number | null;
+}

@@ -1,33 +1,43 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import { toLocalDay } from '../common/local-day';
+import type { HealthWorkoutRow } from '../health-data/health-rows';
 import type { TemplateRow, WorkoutRows } from '../hevy/hevy-mapper';
 
-export type HevyRawKind = 'workout' | 'event' | 'template';
+export type RawSource = 'hevy' | 'health_auto_export' | 'health_history';
+export type RawKind = 'workout' | 'event' | 'template' | 'aggregated' | 'samples' | 'day_batch';
 
-/** Writes Hevy workouts with plain SQL: every write here is an upsert by a natural key. */
+// Health's copy of a Hevy workout points to the non-deleted Hevy workout whose time overlaps (rule 7).
+const OVERLAPPING_HEVY_WORKOUT = `(
+  SELECT v.id FROM workouts v
+   WHERE v.user_id = h.user_id AND v.origin = 'hevy' AND v.deleted_at IS NULL
+     AND tstzrange(v.started_at, v.ended_at) && tstzrange(h.started_at, h.ended_at)
+   ORDER BY v.started_at LIMIT 1)`;
+
+/** Writes workouts and raw payloads with plain SQL: every write here is an upsert by a natural key. */
 @Injectable()
 export class WorkoutsRepository {
   constructor(private readonly db: DataSource) {}
 
   /**
-   * Stores a Hevy page as received. The same body twice is stored once (tech spec, rule 10):
+   * Stores a body (a Hevy page, a Health Auto Export submission, a history batch) as received. The same body twice is stored once (tech spec, rule 10):
    * `duplicate` tells the caller it already had it.
    */
-  async storeRaw(userId: string, kind: HevyRawKind, body: unknown): Promise<{ id: string; duplicate: boolean }> {
+  async storeRaw(userId: string, source: RawSource, kind: RawKind, body: unknown): Promise<{ id: string; duplicate: boolean }> {
     const text = JSON.stringify(body);
     const sha256 = createHash('sha256').update(text).digest('hex');
     const inserted: { id: string }[] = await this.db.query(
       `INSERT INTO raw_payloads (user_id, source, kind, content_sha256, body)
-       VALUES ($1, 'hevy', $2, $3, $4::jsonb)
+       VALUES ($1, $2, $3, $4, $5::jsonb)
        ON CONFLICT (user_id, source, content_sha256) DO NOTHING
        RETURNING id`,
-      [userId, kind, sha256, text],
+      [userId, source, kind, sha256, text],
     );
     if (inserted.length) return { id: inserted[0].id, duplicate: false };
     const [existing]: { id: string }[] = await this.db.query(
-      `SELECT id FROM raw_payloads WHERE user_id = $1 AND source = 'hevy' AND content_sha256 = $2`,
-      [userId, sha256],
+      `SELECT id FROM raw_payloads WHERE user_id = $1 AND source = $2 AND content_sha256 = $3`,
+      [userId, source, sha256],
     );
     return { id: existing.id, duplicate: true };
   }
@@ -103,5 +113,42 @@ export class WorkoutsRepository {
       `UPDATE workouts SET deleted_at = $3 WHERE user_id = $1 AND origin = 'hevy' AND external_id = $2`,
       [userId, externalId, deletedAt],
     );
+  }
+
+  /** Apple Health workouts, upserted by their Health id (or the XML's stable hash). */
+  async upsertHealthWorkouts(userId: string, rows: HealthWorkoutRow[], rawPayloadId: string | null): Promise<void> {
+    if (!rows.length) return;
+    const withDay = rows.map((row) => ({ ...row, localDay: toLocalDay(row.startedAt) }));
+    await this.db.query(
+      `INSERT INTO workouts (user_id, origin, external_id, activity_type, source_name, started_at, ended_at,
+                             local_day, active_kcal, avg_hr, max_hr, raw_payload_id)
+       SELECT $1, 'apple_health', "externalId", "activityType", "sourceName", "startedAt", "endedAt",
+              "localDay", "activeKcal", "avgHr", "maxHr", $2
+         FROM jsonb_to_recordset($3::jsonb) AS r("externalId" text, "activityType" text, "sourceName" text,
+              "startedAt" timestamptz, "endedAt" timestamptz, "localDay" date, "activeKcal" numeric,
+              "avgHr" numeric, "maxHr" numeric)
+       ON CONFLICT (user_id, origin, external_id) DO UPDATE SET
+         activity_type = EXCLUDED.activity_type, source_name = EXCLUDED.source_name,
+         started_at = EXCLUDED.started_at, ended_at = EXCLUDED.ended_at, local_day = EXCLUDED.local_day,
+         active_kcal = EXCLUDED.active_kcal, avg_hr = EXCLUDED.avg_hr, max_hr = EXCLUDED.max_hr,
+         raw_payload_id = EXCLUDED.raw_payload_id`,
+      [userId, rawPayloadId, JSON.stringify(withDay)],
+    );
+  }
+
+  /**
+   * Points every Health copy of a Hevy workout to the Hevy workout it overlaps, or back to null
+   * when there is none (deleted in Hevy). Computed from scratch each time, so it is safe to call
+   * after any ingestion or sync, in any order. Returns how many rows changed.
+   */
+  async mergeHealthCopies(userId: string): Promise<number> {
+    const [, changed]: [unknown, number] = await this.db.query(
+      `UPDATE workouts h SET merged_into_id = ${OVERLAPPING_HEVY_WORKOUT}
+        WHERE h.user_id = $1 AND h.origin = 'apple_health'
+          AND h.source_name = 'Hevy' AND h.activity_type = 'strength'
+          AND h.merged_into_id IS DISTINCT FROM ${OVERLAPPING_HEVY_WORKOUT}`,
+      [userId],
+    );
+    return changed;
   }
 }
