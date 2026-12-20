@@ -665,7 +665,7 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 
 ## 15. Operations
 
-**Backups (M3 requirement):** M3 confirms what Railway Hobby offers to back up the Postgres volume (open question 1). Minimum, no matter what: a monthly `pg_dump` to the Mac, encrypted with `age`, and **one real restore** into a local database before uploading real data. The procedure goes in `docs/runbooks/backups.md`.
+**Backups (M3 requirement):** Railway Hobby offers no volume backups (open question 1, answered: they are a Pro feature), so the encrypted `pg_dump` below is the backup, weekly. Minimum, no matter what: a monthly `pg_dump` to the Mac, encrypted with `age`, and **one real restore** into a local database before uploading real data. The procedure goes in `docs/runbooks/backups.md`.
 
 **Deployment:** Railway deploys `tonalli-api` on merge to `main` and runs the migrations when the container starts (`typeorm migration:run` before `node dist/main`). Vercel deploys `tonalli-web` the same way. Rolling back: the previous deployment on Railway or Vercel with one click; new migrations only add things, so the previous code keeps working on the new schema **(default)**.
 
@@ -717,7 +717,7 @@ No feature flags: there is a single user and each milestone ships complete. Roll
 
 | # | Question | Owner | Date | Status |
 |---|---|---|---|---|
-| 1 | Which Postgres backups does Railway Hobby offer (automatic, retention, how to restore)? | Claude (research), Itzli (decide) | Start of M3 | Open |
+| 1 | Which Postgres backups does Railway Hobby offer (automatic, retention, how to restore)? | Claude (research), Itzli (decide) | Start of M3 | **Answered 2026-12-19:** none; manual and scheduled volume backups are a Pro feature. Itzli chose the weekly encrypted `pg_dump` from the Mac ([runbook](../runbooks/backups.md)) |
 | 2 | Exact shape of the Hevy API: pagination, events endpoint, muscle fields and set types | Itzli (key), Claude (test call) | Start of M4 | Open |
 | 3 | Does Health Auto Export allow a custom `Authorization` header, and does it retry when the API answers with an error? | Itzli | **Before 2026-12-25** (end of the trial) | Open |
 | 4 | From which day the history (XML) hands over to Health Auto Export, so the same week does not mix origins | Itzli with Claude | Start of M5 | Open |
