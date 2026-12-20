@@ -39,6 +39,8 @@ jobs:
       FRONTEND_ORIGIN: http://localhost:5173
       # Test-only value; production's lives in Railway's variables.
       SESSION_SECRET: ci-session-secret-for-tests-only-0123456789
+      # SHA-256 of the made-up token 'ci-ingest-token-not-real'.
+      HAE_TOKEN_SHA256: 11b0f1318151b378819e671b5c51896395e3090940f42b0ece4e97d0d4ff3c69
 
     steps:
       - uses: actions/checkout@v7

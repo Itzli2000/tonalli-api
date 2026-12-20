@@ -44,6 +44,8 @@ Requirements: Node 24 (`nvm use` reads `.nvmrc`), pnpm and Docker.
    DATABASE_URL=postgres://tonalli:tonalli@localhost:5433/tonalli
    FRONTEND_ORIGIN=http://localhost:5173
    SESSION_SECRET=local-development-session-secret-not-real-0123
+   # SHA-256 of the made-up local token 'local-ingest-token-not-real'
+   HAE_TOKEN_SHA256=99fa9fc85f04b0c77ba752dea7b9046063d05dbfbfa30448f154317389314385
    ```
 
 3. Start Postgres (port 5433 on your machine, so it does not clash with another local Postgres):
@@ -91,6 +93,17 @@ npm run user:create:prod -- --email you@example.com
 
 Passwords are stored as argon2id hashes; the password itself never reaches the database.
 
+## Health Auto Export
+
+The iPhone app Health Auto Export posts to `POST /ingest/health-auto-export` with `Authorization: Bearer <token>`. The API only stores the token's SHA-256, never the token:
+
+```bash
+TOKEN=$(openssl rand -hex 32)                      # goes into Health Auto Export only
+printf %s "$TOKEN" | shasum -a 256 | cut -d' ' -f1 # goes into HAE_TOKEN_SHA256 on Railway
+```
+
+For now (M3) the endpoint only checks the token and counts what it receives; it stores nothing. Bodies up to 5 MB are accepted there; every other route keeps a 100 KB limit.
+
 ## API contract
 
 The API describes itself with OpenAPI:
@@ -127,7 +140,7 @@ Railway builds the root `Dockerfile` on every merge to `main` (it detects the fi
 |---|---|---|
 | Pre-deploy command | `npm run migration:run:prod` | Applies pending migrations from the compiled `dist/` before each deploy. If a migration fails, the new version is not deployed |
 | Healthcheck path | `/health` | Railway waits for a 200 before sending traffic to the new version |
-| Variables | `DATABASE_URL` (reference to Railway's Postgres), `FRONTEND_ORIGIN` (`https://tonalli.codigo-obsidiana.dev`), `SESSION_SECRET` (`openssl rand -base64 48`, typed in the dashboard) | Never in the repo. Railway sets `PORT` itself |
+| Variables | `DATABASE_URL` (reference to Railway's Postgres), `FRONTEND_ORIGIN` (`https://tonalli.codigo-obsidiana.dev`), `SESSION_SECRET` (`openssl rand -base64 48`, typed in the dashboard), `HAE_TOKEN_SHA256` (see "Health Auto Export" below) | Never in the repo. Railway sets `PORT` itself |
 
 CORS only accepts requests from `FRONTEND_ORIGIN`.
 

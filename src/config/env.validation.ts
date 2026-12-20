@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { plainToInstance, Type } from 'class-transformer';
-import { IsInt, IsString, IsUrl, Max, Min, MinLength, validateSync } from 'class-validator';
+import { IsInt, IsString, IsUrl, Matches, Max, Min, MinLength, validateSync } from 'class-validator';
 
 /** Environment variables the API needs to start. */
 export interface Env {
@@ -12,6 +12,8 @@ export interface Env {
   FRONTEND_ORIGIN: string;
   /** Signs the session cookie. At least 32 random characters, only in Railway's variables. */
   SESSION_SECRET: string;
+  /** SHA-256 (hex) of the token Health Auto Export sends; the token itself never reaches the server. */
+  HAE_TOKEN_SHA256: string;
 }
 
 class EnvSchema implements Env {
@@ -30,6 +32,9 @@ class EnvSchema implements Env {
   @IsString()
   @MinLength(32)
   SESSION_SECRET!: string;
+
+  @Matches(/^[a-f0-9]{64}$/, { message: 'HAE_TOKEN_SHA256 must be 64 lowercase hex characters' })
+  HAE_TOKEN_SHA256!: string;
 }
 
 export function validateEnv(config: Record<string, unknown>): Env {
@@ -49,5 +54,6 @@ export function validateEnv(config: Record<string, unknown>): Env {
     PORT: env.PORT,
     FRONTEND_ORIGIN: env.FRONTEND_ORIGIN,
     SESSION_SECRET: env.SESSION_SECRET,
+    HAE_TOKEN_SHA256: env.HAE_TOKEN_SHA256,
   };
 }

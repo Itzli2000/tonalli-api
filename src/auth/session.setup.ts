@@ -5,12 +5,11 @@ import session from 'express-session';
 import passport from 'passport';
 import type { Pool } from 'pg';
 import { DataSource } from 'typeorm';
-import type { Env } from '../config/env.validation';
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Sessions stored in Postgres (user_sessions), with a first-party cookie. */
-export function configureSession(app: INestApplication, env: Env): void {
+export function configureSession(app: INestApplication, sessionSecret: string): void {
   // Railway terminates HTTPS and forwards plain HTTP. Trusting its proxy makes
   // req.secure reflect X-Forwarded-Proto, so the cookie can be Secure.
   (app as NestExpressApplication).set('trust proxy', 1);
@@ -21,7 +20,7 @@ export function configureSession(app: INestApplication, env: Env): void {
   app.use(
     session({
       name: 'tonalli.sid',
-      secret: env.SESSION_SECRET,
+      secret: sessionSecret,
       store: new PgStore({ pool, tableName: 'user_sessions', createTableIfMissing: false }),
       resave: false,
       saveUninitialized: false,

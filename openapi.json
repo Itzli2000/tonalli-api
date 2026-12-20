@@ -137,6 +137,42 @@
           "auth"
         ]
       }
+    },
+    "/ingest/health-auto-export": {
+      "post": {
+        "operationId": "IngestController_receive",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Received and counted; nothing is stored yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestReceiptDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_INGEST_TOKEN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ingest"
+        ]
+      }
     }
   },
   "info": {
@@ -238,6 +274,7 @@
               "FORBIDDEN_ORIGIN",
               "RATE_LIMITED",
               "PAYLOAD_TOO_LARGE",
+              "INVALID_PAYLOAD",
               "INTERNAL"
             ]
           },
@@ -248,6 +285,30 @@
         "required": [
           "error",
           "message"
+        ]
+      },
+      "IngestReceiptDto": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "metrics": {
+            "type": "number",
+            "description": "Entries in data.metrics."
+          },
+          "workouts": {
+            "type": "number",
+            "description": "Entries in data.workouts."
+          }
+        },
+        "required": [
+          "received",
+          "metrics",
+          "workouts"
         ]
       }
     }
