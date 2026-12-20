@@ -143,8 +143,8 @@
         "operationId": "IngestController_receive",
         "parameters": [],
         "responses": {
-          "202": {
-            "description": "Received and counted; nothing is stored yet.",
+          "200": {
+            "description": "Stored, or already had it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -155,6 +155,26 @@
           },
           "401": {
             "description": "INVALID_INGEST_TOKEN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_PAYLOAD: kept raw with its error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INGEST_USER_UNRESOLVED: not exactly one user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -452,6 +472,7 @@
               "HEVY_UNAVAILABLE",
               "HEVY_NOT_CONFIGURED",
               "SYNC_IN_PROGRESS",
+              "INGEST_USER_UNRESOLVED",
               "INTERNAL"
             ]
           },
@@ -467,25 +488,18 @@
       "IngestReceiptDto": {
         "type": "object",
         "properties": {
-          "received": {
+          "stored": {
             "type": "boolean",
-            "enum": [
-              true
-            ]
+            "description": "True when this body was cleaned into the Health tables now."
           },
-          "metrics": {
-            "type": "number",
-            "description": "Entries in data.metrics."
-          },
-          "workouts": {
-            "type": "number",
-            "description": "Entries in data.workouts."
+          "duplicate": {
+            "type": "boolean",
+            "description": "True when the same body had already been received and cleaned: nothing changed."
           }
         },
         "required": [
-          "received",
-          "metrics",
-          "workouts"
+          "stored",
+          "duplicate"
         ]
       },
       "HevySettingsDto": {

@@ -1,8 +1,10 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { UsersService } from '../src/users/users.service';
 import { TEST_INGEST_TOKEN } from './setup-env';
 
 const URL = '/ingest/health-auto-export';
@@ -17,6 +19,11 @@ describe('Health Auto Export ingestion token', () => {
     app = moduleRef.createNestApplication({ bodyParser: false });
     configureApp(app);
     await app.init();
+    // Ingestion writes for the only user (M5 plan).
+    const db = app.get(DataSource);
+    await db.query('DELETE FROM user_sessions');
+    await db.query('DELETE FROM users');
+    await app.get(UsersService).create('user@example.com', 'correct horse battery');
   });
 
   afterAll(async () => {
@@ -25,12 +32,9 @@ describe('Health Auto Export ingestion token', () => {
 
   const send = () => request(app.getHttpServer()).post(URL);
 
-  it('accepts the right token and counts metrics and workouts', async () => {
-    const res = await send()
-      .set('Authorization', `Bearer ${TEST_INGEST_TOKEN}`)
-      .send({ data: { metrics: [{}, {}], workouts: [{}] } });
-    expect(res.status).toBe(202);
-    expect(res.body).toEqual({ received: true, metrics: 2, workouts: 1 });
+  it('accepts the right token', async () => {
+    const res = await send().set('Authorization', `Bearer ${TEST_INGEST_TOKEN}`).send({ data: { metrics: [] } });
+    expect(res.status).toBe(200);
   });
 
   it('answers 401 without a token', async () => {
@@ -47,8 +51,7 @@ describe('Health Auto Export ingestion token', () => {
 
   it('does not need a session or an Origin header', async () => {
     const res = await send().set('Authorization', `Bearer ${TEST_INGEST_TOKEN}`).send({ data: {} });
-    expect(res.status).toBe(202);
-    expect(res.body).toEqual({ received: true, metrics: 0, workouts: 0 });
+    expect(res.status).toBe(200);
   });
 
   it('accepts a body over 100 KB and answers 413 PAYLOAD_TOO_LARGE over 5 MB', async () => {
@@ -57,7 +60,7 @@ describe('Health Auto Export ingestion token', () => {
       .set('Authorization', `Bearer ${TEST_INGEST_TOKEN}`)
       .set('Content-Type', 'application/json')
       .send(body(1_000_000));
-    expect(ok.status).toBe(202);
+    expect(ok.status).toBe(200);
 
     const tooBig = await send()
       .set('Authorization', `Bearer ${TEST_INGEST_TOKEN}`)

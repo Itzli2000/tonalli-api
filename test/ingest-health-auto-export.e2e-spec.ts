@@ -1,0 +1,124 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
+import { mapWorkout } from '../src/hevy/hevy-mapper';
+import { UsersService } from '../src/users/users.service';
+import { WorkoutsRepository } from '../src/workouts/workouts.repository';
+import { aggregatedBody, samplesBody, workoutsBody } from './fixtures/hae-bodies';
+import { TEST_INGEST_TOKEN } from './setup-env';
+
+describe('POST /ingest/health-auto-export', () => {
+  let app: INestApplication;
+  let db: DataSource;
+  let userId: string;
+
+  const send = (body: unknown) =>
+    request(app.getHttpServer())
+      .post('/ingest/health-auto-export')
+      .set('Authorization', `Bearer ${TEST_INGEST_TOKEN}`)
+      .send(body as object);
+  const count = async (table: string) => Number((await db.query(`SELECT count(*) FROM ${table}`))[0].count);
+  const healthStatus = async () =>
+    (await db.query(`SELECT last_data_at, last_error FROM source_status WHERE source = 'health'`))[0];
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication({ bodyParser: false });
+    configureApp(app);
+    await app.init();
+    db = app.get(DataSource);
+  });
+
+  beforeEach(async () => {
+    await db.query('DELETE FROM user_sessions');
+    await db.query('DELETE FROM users');
+    userId = (await app.get(UsersService).create('user@example.com', 'correct horse battery')).id;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('stores the daily aggregate: raw first, then clean rows and the source status', async () => {
+    const res = await send(aggregatedBody);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ stored: true, duplicate: false });
+    expect(await count('daily_metric_values')).toBe(7);
+    expect(await count('sleep_nights')).toBe(1);
+    const [raw] = await db.query('SELECT source, kind, processed_at, error FROM raw_payloads');
+    expect(raw).toMatchObject({ source: 'health_auto_export', kind: 'aggregated', error: null });
+    expect(raw.processed_at).not.toBeNull();
+    const status = await healthStatus();
+    expect(status.last_data_at).not.toBeNull();
+    expect(status.last_error).toBeNull();
+  });
+
+  it('the same body twice is stored once and answers duplicate', async () => {
+    await send(aggregatedBody);
+    const again = await send(aggregatedBody);
+    expect(again.status).toBe(200);
+    expect(again.body).toEqual({ stored: false, duplicate: true });
+    expect(await count('raw_payloads')).toBe(1);
+    expect(await count('daily_metric_values')).toBe(7);
+  });
+
+  it('a body received before but never cleaned is cleaned when it arrives again', async () => {
+    await app.get(WorkoutsRepository).storeRaw(userId, 'health_auto_export', 'aggregated', aggregatedBody);
+    const res = await send(aggregatedBody);
+    expect(res.body).toEqual({ stored: true, duplicate: false });
+    expect(await count('daily_metric_values')).toBe(7);
+  });
+
+  it('stores weigh-ins as samples', async () => {
+    await send(samplesBody);
+    expect((await db.query('SELECT kind FROM raw_payloads'))[0].kind).toBe('samples');
+    expect(await count('body_measurements')).toBe(4);
+  });
+
+  it("stores workouts and merges Health's copy into its Hevy workout", async () => {
+    await app.get(WorkoutsRepository).upsertHevyWorkout(
+      userId,
+      mapWorkout({
+        id: 'hevy-1',
+        title: 'Pierna',
+        start_time: '2026-12-11T13:00:00Z',
+        end_time: '2026-12-11T14:05:00Z',
+        created_at: '2026-12-11T14:05:00Z',
+        updated_at: '2026-12-11T14:05:00Z',
+        exercises: [],
+      }),
+      null,
+    );
+    const res = await send(workoutsBody);
+    expect(res.status).toBe(200);
+    const rows = await db.query(
+      `SELECT activity_type, merged_into_id IS NOT NULL AS merged FROM workouts WHERE origin = 'apple_health' ORDER BY started_at`,
+    );
+    expect(rows).toEqual([
+      { activity_type: 'strength', merged: true },
+      { activity_type: 'cardio_dance', merged: false },
+    ]);
+  });
+
+  it('a malformed body answers 422 and keeps the raw row with its error', async () => {
+    const res = await send({ data: { metrics: [{ name: 'step_count', units: 'count', data: 'x' }] } });
+    expect(res.status).toBe(422);
+    expect(res.body.error).toBe('INVALID_PAYLOAD');
+    const [raw] = await db.query('SELECT error, processed_at FROM raw_payloads');
+    expect(raw.error).toMatch(/step_count\.data/);
+    expect(raw.processed_at).toBeNull();
+    expect(await count('daily_metric_values')).toBe(0);
+    expect((await healthStatus()).last_error).toBe('INVALID_PAYLOAD');
+  });
+
+  it('answers 500 INGEST_USER_UNRESOLVED and stores nothing when there is not exactly one user', async () => {
+    await app.get(UsersService).create('second@example.com', 'correct horse battery');
+    const res = await send(aggregatedBody);
+    expect(res.status).toBe(500);
+    expect(res.body.error).toBe('INGEST_USER_UNRESOLVED');
+    expect(await count('raw_payloads')).toBe(0);
+  });
+});
