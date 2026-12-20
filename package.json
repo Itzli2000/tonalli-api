@@ -23,7 +23,8 @@
     "user:create": "ts-node src/cli/create-user.ts",
     "user:create:prod": "node dist/cli/create-user.js",
     "backup:test": "bash scripts/backup-db.test.sh && bash scripts/backup-prod.test.sh",
-    "backup:prod": "bash scripts/backup-prod.sh"
+    "backup:prod": "bash scripts/backup-prod.sh",
+    "history:import": "ts-node scripts/import-health-history.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -37,9 +38,11 @@
     "@types/passport": "^1.0.17",
     "@types/passport-local": "^1.0.38",
     "@types/pg": "^8.23.1",
+    "@types/sax": "^1.2.7",
     "@types/supertest": "^7.2.1",
     "eslint": "^10.17.0",
     "jest": "^30.5.2",
+    "sax": "1.6.1",
     "supertest": "^7.3.2",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",

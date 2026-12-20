@@ -168,7 +168,7 @@ Shapes, from the real export (structure only):
 
 **Files:**
 - Create: `scripts/health-history/summarize.ts` (pure accumulator), `scripts/health-history/summarize.spec.ts`, `scripts/health-history/fixtures/mini-export.xml` (made up, ~40 lines), `scripts/import-health-history.ts` (CLI), `package.json` script `history:import`
-- Modify: `package.json` (add `sax`, `@types/sax`), Jest config if `scripts/` is not in its roots
+- Modify: `package.json` (add `sax` pinned to 1.6.1 and `@types/sax`, dev only; sax 2.0 dropped `createStream`), Jest config if `scripts/` is not in its roots
 
 **Interfaces:**
 - Consumes: `HistoryBatchDto` shape (Task 5), `normalizeActivityType`, `toLocalDay`.
@@ -177,7 +177,7 @@ Shapes, from the real export (structure only):
 Rules the summarizer applies:
 - Only `Record` elements whose `type` is in the table and whose `device` contains `model:Watch` (body measurements: any source, they come from the scale).
 - Sums and day averages by `toLocalDay(startDate)`; `BodyFatPercentage` × 100.
-- **Sleep:** `HKCategoryValueSleepAnalysisAsleep{Core,Deep,REM,Unspecified}` and `…Awake` from the watch (`InBed` ignored). Each sample goes to the night of the local day of its `endDate` if that time is before 18:00, otherwise the next day; per night: `sleepStart` = earliest start, `sleepEnd` = latest end, `asleepMin` = core + deep + rem + unspecified, stage minutes rounded.
+- **Sleep:** `HKCategoryValueSleepAnalysisAsleep{Core,Deep,REM,Unspecified}` and `…Awake` (`InBed` ignored). Sleep records carry no `device` attribute in the real export; only the watch writes stages (the iPhone writes `InBed`), so the stage is the watch filter. Each sample goes to the night of the local day of its `endDate` if that time is before 18:00, otherwise the next day; per night: `sleepStart` = earliest start, `sleepEnd` = latest end, `asleepMin` = core + deep + rem + unspecified, stage minutes rounded.
 - **Workouts:** `activityType`, `startDate`, `endDate`, `sourceName`, `WorkoutStatistics` `ActiveEnergyBurned.sum` (kcal) and `HeartRate.average/maximum`; `external_id` as in "Changes to the tech spec".
 - Days outside `[from, until]` are skipped and counted.
 - `--dry-run` prints one line per month: days with steps, total steps, average active kcal, weigh-ins, nights, workouts by type. Numbers stay in the terminal, never in the repo.
