@@ -66,10 +66,14 @@
 No code.
 
 - [x] **Step 1 (Itzli):** confirm the cutover above. **Confirmed 2026-12-20:** XML up to 2026-12-17, Health Auto Export from 2026-12-18.
-- [ ] **Step 2 (Itzli, iPhone):** check that the three automations exist (Health Metrics aggregated by day, Health Metrics non-aggregated with weight, body fat and lean mass, Workouts without routes), all JSON, energy in **kcal**, all with the same URL and `Authorization: Bearer` header. Leave them **off** until Task 8.
+- [x] **Step 2 (Itzli, iPhone):** check that the three automations exist (Health Metrics aggregated by day, Health Metrics non-aggregated with weight, body fat and lean mass, Workouts without routes), all JSON, energy in **kcal**, all with the same URL and `Authorization: Bearer` header. Leave them **off** until Task 8.
+
+  *Done 2026-12-20: all three point to `https://api.tonalli.codigo-obsidiana.dev/ingest/health-auto-export`, JSON v2, last 7 days, once a day with a 9:30 reminder (the app must be opened for them to run). The workouts one includes workout metrics grouped by minute: Task 8 checks the payload size against the 5 MB limit. Energy units were checked against the XML for the same days: the earlier sample really was kJ (ratio 4.18), but reports online describe workout exports labeling kcal values as "kJ", so Task 8 compares one day and one workout against the Health app before trusting the unit.*
 - [ ] **Step 3:** mark open questions 3 (answered in M3: custom header works; no retry on manual exports; automations run only with the iPhone unlocked) and 4 in the tech spec, in Task 8's docs PR.
 
 ### Task 2: Health tables, `HealthRepository` and workout merging
+
+*Split in two PRs to keep each one small: 2a, the three tables and `HealthRepository`; 2b, `storeRaw` for every source, `upsertHealthWorkouts` and `mergeHealthCopies`.*
 
 **Files:**
 - Create: `src/database/migrations/<timestamp>-create-health-tables.ts`, `src/health-data/health.repository.ts`, `src/health-data/health-data.module.ts`, `test/health-repository.e2e-spec.ts`
