@@ -47,6 +47,15 @@ export class WorkoutsRepository {
     );
   }
 
+  /** Of the given template ids, the ones not stored yet. */
+  async missingTemplateIds(ids: string[]): Promise<string[]> {
+    if (!ids.length) return [];
+    const unique = [...new Set(ids)];
+    const known: { id: string }[] = await this.db.query('SELECT id FROM exercise_templates WHERE id = ANY($1)', [unique]);
+    const knownIds = new Set(known.map((row) => row.id));
+    return unique.filter((id) => !knownIds.has(id));
+  }
+
   /**
    * Inserts or replaces one Hevy workout in a single transaction. An edit in Hevy replaces
    * every exercise and set (delete, then insert): simpler than comparing set by set, and the
