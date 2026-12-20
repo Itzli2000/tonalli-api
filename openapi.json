@@ -173,6 +173,118 @@
           "ingest"
         ]
       }
+    },
+    "/settings/hevy": {
+      "get": {
+        "operationId": "SettingsController_hevyStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HevySettingsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "operationId": "SettingsController_saveHevyKey",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutHevyKeyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hevy accepted the key; it is saved encrypted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HevySettingsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_HEVY_KEY or INVALID_PAYLOAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "HEVY_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      },
+      "delete": {
+        "operationId": "SettingsController_removeHevyKey",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "The saved key is deleted."
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
     }
   },
   "info": {
@@ -275,6 +387,8 @@
               "RATE_LIMITED",
               "PAYLOAD_TOO_LARGE",
               "INVALID_PAYLOAD",
+              "INVALID_HEVY_KEY",
+              "HEVY_UNAVAILABLE",
               "INTERNAL"
             ]
           },
@@ -309,6 +423,41 @@
           "received",
           "metrics",
           "workouts"
+        ]
+      },
+      "HevySettingsDto": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "last4": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last 4 characters of the saved key."
+          },
+          "hevyUsername": {
+            "type": "string",
+            "nullable": true,
+            "description": "Hevy username the key belongs to."
+          }
+        },
+        "required": [
+          "configured",
+          "last4",
+          "hevyUsername"
+        ]
+      },
+      "PutHevyKeyDto": {
+        "type": "object",
+        "properties": {
+          "apiKey": {
+            "type": "string",
+            "description": "The personal API key from Hevy's developer site. Write-only."
+          }
+        },
+        "required": [
+          "apiKey"
         ]
       }
     }
