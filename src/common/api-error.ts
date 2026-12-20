@@ -10,6 +10,8 @@ export const API_ERROR_CODES = [
   'RATE_LIMITED',
   'PAYLOAD_TOO_LARGE',
   'INVALID_PAYLOAD',
+  'INVALID_HEVY_KEY',
+  'HEVY_UNAVAILABLE',
   'INTERNAL',
 ] as const;
 
