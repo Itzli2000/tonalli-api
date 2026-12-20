@@ -718,7 +718,7 @@ No feature flags: there is a single user and each milestone ships complete. Roll
 | # | Question | Owner | Date | Status |
 |---|---|---|---|---|
 | 1 | Which Postgres backups does Railway Hobby offer (automatic, retention, how to restore)? | Claude (research), Itzli (decide) | Start of M3 | **Answered 2026-12-19:** none; manual and scheduled volume backups are a Pro feature. Itzli chose the weekly encrypted `pg_dump` from the Mac ([runbook](../runbooks/backups.md)) |
-| 2 | Exact shape of the Hevy API: pagination, events endpoint, muscle fields and set types | Itzli (key), Claude (test call) | Start of M4 | Open |
+| 2 | Exact shape of the Hevy API: pagination, events endpoint, muscle fields and set types | Itzli (key), Claude (test call) | Start of M4 | **Answered 2026-12-19:** matches Hevy's OpenAPI; empty fields are omitted, `is_custom` is absent, errors are plain text (M4 plan, Task 1) |
 | 3 | Does Health Auto Export allow a custom `Authorization` header, and does it retry when the API answers with an error? | Itzli | **Before 2026-12-25** (end of the trial) | Open |
 | 4 | From which day the history (XML) hands over to Health Auto Export, so the same week does not mix origins | Itzli with Claude | Start of M5 | Open |
 | 5 | Stage names in the UI and whether `kind` needs more values | Itzli | Start of M7 | Open |
