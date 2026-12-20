@@ -63,7 +63,7 @@ In one sentence: a NestJS API on Railway receives and syncs the data, always kee
                       iPhone
   ┌──────────────────────┐     ┌──────────────────────────┐
   │ Health Auto Export   │     │ Chrome or Safari (PWA)   │
-  │ 2 automations        │     │ tonalli.codigo-obsidiana │
+  │ 3 automations        │     │ tonalli.codigo-obsidiana │
   └──────────┬───────────┘     └────────────┬─────────────┘
              │ POST + Bearer token          │ HTTPS + session cookie
              │                              │ (same site)
@@ -163,7 +163,7 @@ sequenceDiagram
 - **Attempt limit:** `@nestjs/throttler`, 5 login attempts per minute per IP **(default)**; responds 429 `RATE_LIMITED`.
 - **Session secret:** `SESSION_SECRET` in Railway variables, at least 32 random bytes.
 
-**Health Auto Export token:** `Authorization: Bearer <token>` header configured in both automations. The API only stores the token's SHA-256 in `HAE_TOKEN_SHA256` and compares with `crypto.timingSafeEqual`. To rotate it: new token in the app, new hash in Railway. The same token protects `POST /ingest/health-history`.
+**Health Auto Export token:** `Authorization: Bearer <token>` header configured in all three automations. The API only stores the token's SHA-256 in `HAE_TOKEN_SHA256` and compares with `crypto.timingSafeEqual`. To rotate it: new token in the app, new hash in Railway. The same token protects `POST /ingest/health-history`.
 
 ---
 
@@ -429,7 +429,7 @@ Every ingestion follows the same steps: **validate → store raw → clean with 
 ### 9.1 Health Auto Export (day to day)
 
 - `POST /ingest/health-auto-export`, with the token from section 7. Body limit: 5 MB on this route **(default)**; other routes use Express's (100 KB).
-- Two automations (design, section 7): the daily aggregate (steps, active and basal energy, exercise minutes, sleep, resting HR, HRV, VO2max, workouts) and the samples one (weight, body fat %, lean mass).
+- Three automations (design, section 7), all to this route with the same token. Each REST automation exports a single data type, so workouts get their own: the daily aggregate (Health Metrics: steps, active and basal energy, exercise minutes, sleep, resting HR, HRV, VO2max), the samples one (Health Metrics, non-aggregated: weight, body fat %, lean mass) and the workouts one (Workouts, without route data). A body carries `data.metrics` or `data.workouts`, never both; the route accepts either and treats a missing key as empty.
 - Date parsing: format `yyyy-MM-dd hh:mm:ss a Z`, accepting the U+202F space before `am/pm`. A single parser (`parseHaeDate`) with tests for both spaces.
 - Metrics not on the list are ignored and logged, without an error, in case the automation was configured with too much.
 - Workouts: upsert by `(user_id, 'apple_health', Health id)`. If `source_name = 'Hevy'` and the type is strength, a Hevy workout that overlaps in time is looked up and `merged_into_id` is filled (rule 7). If the Hevy one has not arrived yet, the merge is retried when Hevy syncs.
