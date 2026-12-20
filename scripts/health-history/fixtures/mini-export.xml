@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A made-up Apple Health export, in the shape of the real one. No value is real. -->
+<!DOCTYPE HealthData [
+<!ELEMENT HealthData (ExportDate,Me,(Record|Workout)*)>
+]>
+<HealthData locale="es_MX">
+ <ExportDate value="2026-12-18 10:00:00 -0600"/>
+ <Me HKCharacteristicTypeIdentifierBiologicalSex="HKBiologicalSexNotSet"/>
+ <!-- Steps: the iPhone record is ignored, the two watch records on 2026-01-10 add up. -->
+ <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Made-up iPhone" device="&lt;&lt;HKDevice: 0x0&gt;, name:iPhone, manufacturer:Apple Inc., model:iPhone, hardware:iPhone0,0, software:0.0&gt;" unit="count" creationDate="2026-01-10 09:05:00 -0600" startDate="2026-01-10 09:00:00 -0600" endDate="2026-01-10 09:05:00 -0600" value="5000"/>
+ <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Made-up Watch" device="&lt;&lt;HKDevice: 0x0&gt;, name:Apple Watch, manufacturer:Apple Inc., model:Watch, hardware:Watch0,0, software:0.0&gt;" unit="count" creationDate="2026-01-10 09:05:00 -0600" startDate="2026-01-10 09:00:00 -0600" endDate="2026-01-10 09:05:00 -0600" value="300"/>
+ <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Made-up Watch" device="&lt;&lt;HKDevice: 0x0&gt;, name:Apple Watch, manufacturer:Apple Inc., model:Watch, hardware:Watch0,0, software:0.0&gt;" unit="count" creationDate="2026-01-10 18:05:00 -0600" startDate="2026-01-10 18:00:00 -0600" endDate="2026-01-10 18:05:00 -0600" value="200">
+  <MetadataEntry key="HKMetadataKeyMadeUp" value="1"/>
+ </Record>
+ <!-- 23:30 local on January 31 belongs to January, although it is February 1 in UTC. -->
+ <Record type="HKQuantityTypeIdentifierActiveEnergyBurned" sourceName="Made-up Watch" device="&lt;&lt;HKDevice: 0x0&gt;, name:Apple Watch, manufacturer:Apple Inc., model:Watch, hardware:Watch0,0, software:0.0&gt;" unit="kcal" creationDate="2026-01-31 23:31:00 -0600" startDate="2026-01-31 23:30:00 -0600" endDate="2026-01-31 23:31:00 -0600" value="1.5"/>
+ <!-- Day averages. -->
+ <Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN" sourceName="Made-up Watch" device="&lt;&lt;HKDevice: 0x0&gt;, name:Apple Watch, manufacturer:Apple Inc., model:Watch, hardware:Watch0,0, software:0.0&gt;" unit="ms" creationDate="2026-01-10 03:00:00 -0600" startDate="2026-01-10 03:00:00 -0600" endDate="2026-01-10 03:01:00 -0600" value="40"/>
+ <Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN" sourceName="Made-up Watch" device="&lt;&lt;HKDevice: 0x0&gt;, name:Apple Watch, manufacturer:Apple Inc., model:Watch, hardware:Watch0,0, software:0.0&gt;" unit="ms" creationDate="2026-01-10 05:00:00 -0600" startDate="2026-01-10 05:00:00 -0600" endDate="2026-01-10 05:01:00 -0600" value="60"/>
+ <!-- Body measurements come from the scale's app: any source counts; body fat 0-1 becomes 0-100. -->
+ <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Made-up Scale" unit="kg" creationDate="2026-02-02 07:00:00 -0600" startDate="2026-02-02 07:00:00 -0600" endDate="2026-02-02 07:00:00 -0600" value="70.5"/>
+ <Record type="HKQuantityTypeIdentifierBodyFatPercentage" sourceName="Made-up Scale" unit="%" creationDate="2026-02-02 07:00:00 -0600" startDate="2026-02-02 07:00:00 -0600" endDate="2026-02-02 07:00:00 -0600" value="0.205"/>
+ <!-- A type outside the table is ignored. -->
+ <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" sourceName="Made-up Watch" device="&lt;&lt;HKDevice: 0x0&gt;, name:Apple Watch, manufacturer:Apple Inc., model:Watch, hardware:Watch0,0, software:0.0&gt;" unit="km" creationDate="2026-01-10 09:05:00 -0600" startDate="2026-01-10 09:00:00 -0600" endDate="2026-01-10 09:05:00 -0600" value="0.2"/>
+ <!-- Night of 2026-01-11: ends 06:10, so it is that day. The real export has no device on sleep records. -->
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Made-up iPhone" creationDate="2026-01-11 06:10:00 -0600" startDate="2026-01-10 22:30:00 -0600" endDate="2026-01-11 06:10:00 -0600" value="HKCategoryValueSleepAnalysisInBed"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Made-up Watch" creationDate="2026-01-11 06:10:00 -0600" startDate="2026-01-10 23:00:00 -0600" endDate="2026-01-11 02:00:00 -0600" value="HKCategoryValueSleepAnalysisAsleepCore"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Made-up Watch" creationDate="2026-01-11 06:10:00 -0600" startDate="2026-01-11 02:00:00 -0600" endDate="2026-01-11 03:00:00 -0600" value="HKCategoryValueSleepAnalysisAsleepDeep"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Made-up Watch" creationDate="2026-01-11 06:10:00 -0600" startDate="2026-01-11 03:00:00 -0600" endDate="2026-01-11 03:10:00 -0600" value="HKCategoryValueSleepAnalysisAwake"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Made-up Watch" creationDate="2026-01-11 06:10:00 -0600" startDate="2026-01-11 03:10:00 -0600" endDate="2026-01-11 06:10:00 -0600" value="HKCategoryValueSleepAnalysisAsleepREM"/>
+ <!-- A nap ending 23:50 belongs to the next day's night (2026-01-12). -->
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Made-up Watch" creationDate="2026-01-11 23:50:00 -0600" startDate="2026-01-11 23:20:00 -0600" endDate="2026-01-11 23:50:00 -0600" value="HKCategoryValueSleepAnalysisAsleepCore"/>
+ <!-- Health's copy of a Hevy workout, then a watch walk. -->
+ <Workout workoutActivityType="HKWorkoutActivityTypeTraditionalStrengthTraining" duration="60" durationUnit="min" sourceName="Hevy" creationDate="2026-01-10 19:00:00 -0600" startDate="2026-01-10 18:00:00 -0600" endDate="2026-01-10 19:00:00 -0600">
+  <WorkoutStatistics type="HKQuantityTypeIdentifierActiveEnergyBurned" startDate="2026-01-10 18:00:00 -0600" endDate="2026-01-10 19:00:00 -0600" sum="250" unit="kcal"/>
+ </Workout>
+ <Workout workoutActivityType="HKWorkoutActivityTypeWalking" duration="30" durationUnit="min" sourceName="Made-up Watch" device="&lt;&lt;HKDevice: 0x0&gt;, name:Apple Watch, manufacturer:Apple Inc., model:Watch, hardware:Watch0,0, software:0.0&gt;" creationDate="2026-02-03 08:30:00 -0600" startDate="2026-02-03 08:00:00 -0600" endDate="2026-02-03 08:30:00 -0600">
+  <WorkoutEvent type="HKWorkoutEventTypeSegment" date="2026-02-03 08:00:00 -0600" duration="30" durationUnit="min"/>
+  <WorkoutStatistics type="HKQuantityTypeIdentifierActiveEnergyBurned" startDate="2026-02-03 08:00:00 -0600" endDate="2026-02-03 08:30:00 -0600" sum="120" unit="kcal"/>
+  <WorkoutStatistics type="HKQuantityTypeIdentifierHeartRate" startDate="2026-02-03 08:00:00 -0600" endDate="2026-02-03 08:30:00 -0600" average="110" minimum="90" maximum="130" unit="count/min"/>
+ </Workout>
+ <!-- After "until" (2026-12-17 in the tests): skipped and counted. -->
+ <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Made-up Watch" device="&lt;&lt;HKDevice: 0x0&gt;, name:Apple Watch, manufacturer:Apple Inc., model:Watch, hardware:Watch0,0, software:0.0&gt;" unit="count" creationDate="2026-12-18 09:05:00 -0600" startDate="2026-12-18 09:00:00 -0600" endDate="2026-12-18 09:05:00 -0600" value="100"/>
+</HealthData>
