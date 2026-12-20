@@ -2,12 +2,17 @@ import { createReadStream } from 'node:fs';
 import { parseArgs } from 'node:util';
 import type { HistoryBatchDto } from '../src/health-data/history-batch.dto';
 import { readExport } from './health-history/read-export';
+import { sendBatches } from './health-history/send';
 import { HistorySummarizer } from './health-history/summarize';
 
 // pnpm history:import <path/to/exportar.xml> --from 2025-09-03 --until 2026-12-17 --dry-run
-// Summarizes the Apple Health XML export by month (M5 plan, Task 6). Sending to the API is Task 7.
+// pnpm history:import <path/to/exportar.xml> --from 2025-09-03 --until 2026-12-17 --api http://localhost:3000
+// Summarizes the Apple Health XML export by month (M5 plan, Task 6) and, with --api, sends each month
+// to POST /ingest/health-history (Task 7). The token comes only from TONALLI_INGEST_TOKEN.
 // The numbers it prints are health data: they stay in this terminal, never in the repo or a PR.
-const USAGE = 'usage: pnpm history:import <exportar.xml> --from YYYY-MM-DD --until YYYY-MM-DD --dry-run';
+// Steps: docs/runbooks/health-history-import.md.
+const USAGE =
+  'usage: pnpm history:import <exportar.xml> --from YYYY-MM-DD --until YYYY-MM-DD (--dry-run | --api <url>)';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 function describeMonth(batch: HistoryBatchDto): string {
@@ -32,17 +37,31 @@ function describeMonth(batch: HistoryBatchDto): string {
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { from: { type: 'string' }, until: { type: 'string' }, 'dry-run': { type: 'boolean' } },
+    options: {
+      from: { type: 'string' },
+      until: { type: 'string' },
+      'dry-run': { type: 'boolean' },
+      api: { type: 'string' },
+    },
   });
   const [path] = positionals;
   const { from, until } = values;
   if (!path || !from || !until || !DAY.test(from) || !DAY.test(until) || from > until) throw new Error(USAGE);
-  if (!values['dry-run']) throw new Error('only --dry-run exists for now; sending to the API comes in Task 7');
+  const dryRun = values['dry-run'] === true;
+  if (dryRun === Boolean(values.api)) throw new Error(USAGE);
+  const token = process.env.TONALLI_INGEST_TOKEN ?? '';
+  if (!dryRun && !token) throw new Error('set TONALLI_INGEST_TOKEN first (read -rs TONALLI_INGEST_TOKEN; export it)');
 
   const started = Date.now();
   const summarizer = new HistorySummarizer({ from, until });
   await readExport(createReadStream(path), summarizer);
   const batches = summarizer.batches();
+
+  if (!dryRun && values.api) {
+    const sent = await sendBatches(batches, { api: values.api, token, fetch, log: (line) => console.log(line) });
+    console.log(`${sent.sent} months sent to ${values.api}: ${sent.stored} stored, ${sent.duplicate} duplicate`);
+    return;
+  }
 
   for (const batch of batches) console.log(describeMonth(batch));
   console.log(`${batches.length} months, ${summarizer.skippedDays()} days outside ${from}..${until} skipped`);
