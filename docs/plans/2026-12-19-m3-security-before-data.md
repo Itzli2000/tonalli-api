@@ -162,12 +162,12 @@ Done early on purpose: Health Auto Export's trial ends on **2026-12-25**, and te
 
 **Files:** none in code except `tonalli-api/README.md` (Deployment section) and `tonalli-web` Vercel settings.
 
-- [ ] **Step 1 (Itzli):** Upgrade the Railway workspace to Hobby and set a 10 USD spending limit.
-- [ ] **Step 2:** Add the custom domain `api.tonalli.codigo-obsidiana.dev` to the `tonalli-api` service (target port 8080) and the CNAME Railway gives in GoDaddy. Wait for the certificate.
-- [ ] **Step 3:** In Vercel, set `VITE_API_URL=https://api.tonalli.codigo-obsidiana.dev` for Production and Preview and redeploy.
-- [ ] **Step 4:** Create the production user: `railway ssh` into `tonalli-api`, `npm run user:create:prod -- --email <Itzli's email>`; the password is typed by Itzli only.
-- [ ] **Step 5: Verify on the iPhone (Itzli), in Chrome and in Safari:** log in on `https://tonalli.codigo-obsidiana.dev`, close the tab, reopen it: still signed in. Log out: back to the form. Expected: works in both browsers (ADR-0002 proven).
-- [ ] **Step 6:** Update the README's Deployment section (custom domain, Hobby, the 8080 target port). **Commit and PR** `docs: document custom domain and hobby plan`.
+- [ ] **Step 1 (Itzli):** Upgrade the Railway workspace to Hobby and set a 10 USD spending limit. *Deferred: the trial already allows one custom domain; upgrade before the trial or its credit runs out.*
+- [x] **Step 2:** Add the custom domain `api.tonalli.codigo-obsidiana.dev` to the `tonalli-api` service (target port 8080) and the CNAME Railway gives in GoDaddy. Wait for the certificate.
+- [x] **Step 3:** In Vercel, set `VITE_API_URL=https://api.tonalli.codigo-obsidiana.dev` for Production and Preview and redeploy.
+- [x] **Step 4:** Create the production user: `railway ssh` into `tonalli-api`, `npm run user:create:prod -- --email <Itzli's email>`; the password is typed by Itzli only.
+- [x] **Step 5: Verify on the iPhone (Itzli), in Chrome and in Safari:** log in on `https://tonalli.codigo-obsidiana.dev`, close the tab, reopen it: still signed in. Log out: back to the form. Expected: works in both browsers (ADR-0002 proven).
+- [x] **Step 6:** Update the README's Deployment section (custom domain, Hobby, the 8080 target port). **Commit and PR** `docs: document custom domain and hobby plan`.
 
 ### Task 9: Backups with a real restore
 
