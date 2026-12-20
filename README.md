@@ -85,9 +85,18 @@ Tonalli has one user and no sign-up. Create it from the terminal; the password i
 pnpm user:create --email you@example.com
 ```
 
-In production, open a shell in the `tonalli-api` service with `railway ssh` and run the compiled version:
+In production, open a shell in the `tonalli-api` service and run the compiled version. The first time, install the Railway CLI and link this folder to the service (project `tonalli`, environment `production`, service `tonalli-api`; the link is stored in the CLI's own config, not in the repo):
 
 ```bash
+brew install railway
+railway login
+railway link
+```
+
+Then:
+
+```bash
+railway ssh
 npm run user:create:prod -- --email you@example.com
 ```
 
@@ -140,9 +149,38 @@ Railway builds the root `Dockerfile` on every merge to `main` (it detects the fi
 |---|---|---|
 | Pre-deploy command | `npm run migration:run:prod` | Applies pending migrations from the compiled `dist/` before each deploy. If a migration fails, the new version is not deployed |
 | Healthcheck path | `/health` | Railway waits for a 200 before sending traffic to the new version |
-| Variables | `DATABASE_URL` (reference to Railway's Postgres), `FRONTEND_ORIGIN` (`https://tonalli.codigo-obsidiana.dev`), `SESSION_SECRET` (`openssl rand -base64 48`, typed in the dashboard), `HAE_TOKEN_SHA256` (see "Health Auto Export" below) | Never in the repo. Railway sets `PORT` itself |
+| Variables | `DATABASE_URL` (reference to Railway's Postgres), `FRONTEND_ORIGIN` (`https://tonalli.codigo-obsidiana.dev`), `SESSION_SECRET` (`openssl rand -base64 48`, typed in the dashboard), `HAE_TOKEN_SHA256` (see "Health Auto Export" above) | Never in the repo. Railway sets `PORT` itself (to `8080`) |
+| Networking | Custom domain `api.tonalli.codigo-obsidiana.dev`, target port `8080` | See "Custom domain" below. Railway's generated domain still works, also on `8080` |
 
 CORS only accepts requests from `FRONTEND_ORIGIN`.
+
+Variables added in the dashboard stay **staged** until someone deploys the pending changes. Check before merging code that needs a new variable.
+
+### Custom domain
+
+The API is served at `https://api.tonalli.codigo-obsidiana.dev`, on the same site as the web app, so the session cookie is first-party and iPhone browsers send it ([ADR-0002](docs/adr/0002-api-on-same-site-subdomain.md)). With the API on Railway's own `*.up.railway.app` domain, login would not work on the iPhone.
+
+How it was set up:
+
+1. In Railway, **Settings → Networking → Custom Domain** on `tonalli-api`, with target port `8080`. The port matters: Railway sends traffic to the port the domain names, and the API listens on the `PORT` Railway injects (`8080`). A domain on another port answers `502`.
+2. Railway shows two DNS records to create at the domain's DNS provider (GoDaddy for `codigo-obsidiana.dev`):
+   - a `CNAME` for `api.tonalli` pointing to a host under `up.railway.app` (routes the traffic);
+   - a `TXT` for `_railway-verify.api.tonalli` (proves the domain is ours).
+
+   GoDaddy appends the domain itself, so the name is `api.tonalli`, not the full hostname.
+3. Once Railway sees both records it issues a Let's Encrypt certificate. It took about two minutes. Until then the browser shows a certificate error for that hostname.
+4. In Vercel, `VITE_API_URL=https://api.tonalli.codigo-obsidiana.dev` for Production and Preview, then a **redeploy**. Vite writes the variable into the JavaScript at build time, so changing it without rebuilding changes nothing.
+
+To check it:
+
+```bash
+dig +short CNAME api.tonalli.codigo-obsidiana.dev
+curl https://api.tonalli.codigo-obsidiana.dev/health   # {"status":"ok","db":"up"}
+```
+
+### Railway plan
+
+The service runs on Railway's 30-day trial, which already allows one custom domain per service. The trial ends after 30 days or when its 5 USD credit runs out, whichever comes first, and the services stop. Before that, the workspace moves to **Hobby** (5 USD per month) with a 10 USD spending limit. M4 needs Hobby anyway: the Hevy sync needs a service that does not sleep.
 
 Railway's file-based config (`railway.json`) is deprecated and new services do not read it. Its replacement, infrastructure as code in `.railway/railway.ts`, is a candidate for M3.
 
