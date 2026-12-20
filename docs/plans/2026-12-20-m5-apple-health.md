@@ -41,7 +41,7 @@
 
 ## Changes to the tech spec
 
-- **Cutover (open question 4, proposed; Itzli confirms in Task 1):** the XML covers days **up to 2026-12-17**, the day before the export was made; Health Auto Export covers **from 2026-12-18**. The script refuses days after `--until`. Health Auto Export still wins if a day arrives both ways.
+- **Cutover (open question 4, confirmed by Itzli 2026-12-20):** the XML covers days **up to 2026-12-17**, the day before the export was made; Health Auto Export covers **from 2026-12-18**. The script refuses days after `--until`. Health Auto Export still wins if a day arrives both ways.
 - **Which user:** the ingestion token is not tied to a user. Ingestion writes for the only row in `users`; if there are zero or several, it answers 500 `INGEST_USER_UNRESOLVED` and stores nothing. A per-user token is left for the day Tonalli has a second user.
 - **`sleep_nights` gains `origin`** (`'hae_aggregate' | 'xml_watch'`), so a history night never overwrites a Health Auto Export night, the same rule as `daily_metric_values`.
 - **Health workouts from the XML have no Health id.** Their `external_id` is `xml:` + the first 32 hex characters of SHA-256(`activityType|startDate|sourceName`), stable across reruns. The cutover keeps them from overlapping with Health Auto Export's ids.
@@ -65,7 +65,7 @@
 
 No code.
 
-- [ ] **Step 1 (Itzli):** confirm the cutover above (XML up to 2026-12-17, Health Auto Export from 2026-12-18), or name another day.
+- [x] **Step 1 (Itzli):** confirm the cutover above. **Confirmed 2026-12-20:** XML up to 2026-12-17, Health Auto Export from 2026-12-18.
 - [ ] **Step 2 (Itzli, iPhone):** check that the three automations exist (Health Metrics aggregated by day, Health Metrics non-aggregated with weight, body fat and lean mass, Workouts without routes), all JSON, energy in **kcal**, all with the same URL and `Authorization: Bearer` header. Leave them **off** until Task 8.
 - [ ] **Step 3:** mark open questions 3 (answered in M3: custom header works; no retry on manual exports; automations run only with the iPhone unlocked) and 4 in the tech spec, in Task 8's docs PR.
 
