@@ -184,6 +184,10 @@ The service runs on Railway's 30-day trial, which already allows one custom doma
 
 Railway's file-based config (`railway.json`) is deprecated and new services do not read it. Its replacement, infrastructure as code in `.railway/railway.ts`, is a candidate for M3.
 
+## Backups
+
+Railway's volume backups are a Pro feature, so Tonalli's backup is a weekly `pg_dump` made from the Mac and encrypted with age (`scripts/backup-db.sh`). Setup, the backup itself, the restore drill and how to restore production are in [`docs/runbooks/backups.md`](docs/runbooks/backups.md).
+
 ## Language
 
 Everything in this repository is in English. Only the app's user-facing text is in Spanish (Mexico), and it lives in `tonalli-web`.
