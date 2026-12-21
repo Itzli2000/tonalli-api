@@ -28,11 +28,17 @@ export function compareDays(ours: Values, theirs: Values, decimals = 0): Compari
     else if (Math.abs(our - their) <= tolerance) result.equal++;
     else {
       result.differ++;
-      result.worst.push({ day, diffPct: their === 0 ? 100 : (Math.abs(our - their) / Math.abs(their)) * 100 });
+      result.worst.push({ day, diffPct: diffPct(our, their) });
     }
   }
   result.worst = result.worst.sort((a, b) => b.diffPct - a.diffPct).slice(0, 5);
   return result;
+}
+
+/** The gap as a percentage of the dashboard's value. Against a 0, any other number is 100%. */
+export function diffPct(our: number, their: number): number {
+  if (our === their) return 0;
+  return their === 0 ? 100 : (Math.abs(our - their) / Math.abs(their)) * 100;
 }
 
 /** One column of a simple CSV (no quoted cells), by its key column. An empty cell is null. */
