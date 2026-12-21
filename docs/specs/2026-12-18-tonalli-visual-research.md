@@ -63,7 +63,7 @@ What ui-ux-pro-max proposed on its own for a "health and fitness app" was energe
 | View | Form | Why |
 |---|---|---|
 | Home indicators | Figure block: value, change and a minimal trend line | It is a current number with its trend, not a chart |
-| Weekly weight and body fat | Line with a **range band** and the weight limit line labeled with text; stages as background bands | A trend against a limit; Bevel's pattern |
+| Weekly weight and body fat | Line with a **range band** and the weight limit line labeled with text; stages as a row of bands under the axis *(changed 2026-12-21 in M7, before: background bands)* | A trend against a limit; Bevel's pattern. Under the axis, the bands never cover the line |
 | Daily energy | Bars (active) plus line (7-day average of the total) **on the same axis** (both are kcal) | Never two axes |
 | Steps and sleep against a goal | Bars with a goal line; on Home, a meter against the goal | A ratio against a limit = meter, not a donut |
 | Fitness (VO2max, HR, HRV) | **Small multiples**, one per metric | Different scales: never in a single chart |
@@ -133,8 +133,8 @@ In the same canvas, page "Wireframes móvil". No color on purpose; the bottom ba
 
 - **Six screens:** Home, Body, Activity, Workouts, Exercise (detail, reached from a workout) and Settings.
 - **Home:** the curve no longer crosses the figure. It goes below it; the distance between its peak and the dashed limit line is the margin, labeled (UI text: "1.7 kg de margen", "1.7 kg of margin"). At the top, only when they apply: the stale-source mark (links to Settings) and the weight limit alert. Below the sentence, a two-column card with the last 12 weeks of weight, taken from Logbook (line, shaded usual range, weight limit line and current point); the whole card links to Body (Itzli's request, 2026-12-18). Then five panels: body fat, energy, sleep and steps with a meter, strength sessions full width.
-- **Period:** the same control on Body, Activity, Workouts and Exercise: 7 d, 30 d, 90 d, Year, All, a calendar button for a custom range and "Compare with…" below.
-- **Body:** period figures against the previous one, weekly weight with usual range, limit and named stages, weekly body fat and the scale list with the date of the last upload.
+- **Period:** the same control on Body, Activity, Workouts and Exercise: 7 d, 30 d, 90 d, Year, All and a calendar button for a custom range. *(Changed 2026-12-21 in M7, before: "Compare with…" below.)* A "Comparar" switch compares the period with the one before it, and "Ver informe" opens the report of all the indicators, by periods or by stages.
+- **Body:** period figures against the previous one, weekly weight with usual range, limit and the stages in a row under the axis, weekly body fat and the scale list with the date of the last upload.
 - **Activity:** energy (bars plus line, one axis), steps with a reference, sleep with a goal, fitness in three small charts and the 14-day table that scrolls inside its box.
 - **Workouts:** workouts per month, stacked with a total, volume per muscle group in horizontal bars, and a workout list with the label "Hevy y reloj" ("Hevy and watch") when they were merged; opening one shows its exercises.
 - **Settings:** sources with status, editable goals, stages, theme System/Light/Dark, data deletion with a typed confirmation and sign out.
