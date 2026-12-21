@@ -460,7 +460,7 @@ It can run twice without duplicating (rule 10) and starts with `--dry-run`, whic
 - **One run at a time:** a session advisory lock (`pg_try_advisory_lock(hashtext('hevy-sync:' || user_id))`) on a dedicated connection. If the lock is taken, `POST /sync/hevy` answers 409 `SYNC_IN_PROGRESS` and the cron skips that user.
 - **Inside the API, not a separate service:** a single always-on instance is enough. A Railway cron service would be another deployment to maintain.
 - **Not used yet:** Hevy's per-workout webhooks. They only cover new workouts, so events are still needed for edits and deletions.
-- Real numbers (2026-12-20): the backfill of 78 workouts took 13 pages and about 2 seconds.
+- Measured on 2026-12-20: the backfill of the whole history took about 2 seconds.
 
 ### 9.4 Renpho CSV
 

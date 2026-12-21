@@ -26,7 +26,7 @@ My health and training data live in three apps that do not talk to each other (H
 - **Backend on autopilot.** At work the backend is written by Claude Code and I do not understand it well. Tonalli is the pretext to learn it end to end.
 
 ### Evidence (M1, 2026-12-18)
-- History since September 3, 2025 (Apple Watch start): 924 watch workouts and 80 from Hevy. Hevy has 78 sessions, 1,457 sets and 47 exercises since April 18, 2026.
+- History since September 2025 from the watch, and since April 2026 from Hevy.
 - The full Health export weighs 1 GB; doing it by hand every time is not viable.
 - Strength workouts arrive twice (Hevy writes them into Health) and there are up to two weigh-ins per day: without explicit rules, the numbers do not add up.
 
