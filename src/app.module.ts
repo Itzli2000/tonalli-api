@@ -7,6 +7,7 @@ import { ApiExceptionFilter } from './common/api-exception.filter';
 import { CryptoModule } from './crypto/crypto.module';
 import { defaultJsonParser, ingestJsonParser } from './common/body-parser.middleware';
 import { validateEnv } from './config/env.validation';
+import { DailyModule } from './daily/daily.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
 import { IngestModule } from './ingest/ingest.module';
@@ -28,6 +29,7 @@ import { HealthDataModule } from './health-data/health-data.module';
     SettingsModule,
     WorkoutsModule,
     HealthDataModule,
+    DailyModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
 })

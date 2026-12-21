@@ -400,9 +400,9 @@ CREATE TABLE daily_summary (
   -- workouts (rule 7 and the PRD's strength session definition)
   workouts          int NOT NULL DEFAULT 0,
   strength_sessions int NOT NULL DEFAULT 0,
-  -- gaps: was there data or not?
+  -- gaps: was the watch worn? true with a resting heart rate or HRV value (only the watch measures them)
   has_watch_data    boolean NOT NULL DEFAULT false,
-  stage_id          uuid REFERENCES stages(id) ON DELETE SET NULL,
+  stage_id          uuid REFERENCES stages(id) ON DELETE SET NULL,  -- added with stages (M7)
   rebuilt_at        timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, day)
 );

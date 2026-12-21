@@ -61,7 +61,7 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 - [x] `HealthRepository` picks the owner by day; `HealthIngestService` leaves out Health Auto Export workouts from before the cutover; a data migration restores the days from `raw_payloads` and deletes the duplicated workouts.
 - [x] After the merge (checked 2026-12-21): in production, no `hae_aggregate` row before 2026-12-18 except `resting_hr`, and no duplicated workouts.
 - [x] **Follow-up, own PR:** the history script dropped every resting heart rate record and most VO2max ones, because the export leaves `device` out of them. It accepts them now.
-- [ ] Import the history again in production (runbook, step 3) and check `resting_hr` and `vo2max` by month.
+- [x] History imported again in production 2026-12-21: 16 months stored, `resting_hr` 470 days, `vo2max` 168.
 
 ### Task 2: `daily_summary` and `rebuildDays` for body and activity
 
@@ -72,11 +72,13 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 - Consumes: `daily_metric_values`, `body_measurements` (M5).
 - Produces: table `daily_summary` exactly as tech spec 8.6 **without** `stage_id`. `yesterdayInMexicoCity(now: Date): string` (YYYY-MM-DD). `DailyRepository.rebuildDays(userId: string, from: string, to: string): Promise<number>` (days written); `to` is clamped to yesterday.
 
-- [ ] **Step 1: Failing tests:** `yesterdayInMexicoCity(new Date('2026-12-21T05:30:00Z'))` → `'2026-12-19'` (Review Focus 5). E2e with made-up rows: two weigh-ins on one day at 07:10 and 09:00 local plus one at 13:00 → `weight_kg` is the 07:10 one (rule 1); a day with only a 13:00 weigh-in → `weight_kg` null; `total_kcal` = active + basal, null if either is missing; a day with no activity rows → `steps` null and `has_watch_data` false; rebuilding the same range twice gives the same rows; `to` = today is clamped and today has no row.
-- [ ] **Step 2:** watch them fail.
-- [ ] **Step 3:** one transaction: `DELETE` the range, `INSERT … SELECT` from `generate_series(from, to)` left-joined to one subquery per block. Weight: `DISTINCT ON (local_day) … WHERE (measured_at AT TIME ZONE 'America/Mexico_City')::time < '12:00' ORDER BY local_day, measured_at`. Activity: pivot `daily_metric_values`.
-- [ ] **Step 4:** mutation checks (use `<=` 12:00), tests pass, full checks, migration revert + run.
-- [ ] **Step 5: Commit and PR** `feat: rebuild the daily table for body and activity`.
+- [x] **Step 1: Failing tests:** `yesterdayInMexicoCity(new Date('2026-12-21T05:30:00Z'))` → `'2026-12-19'` (Review Focus 5). E2e with made-up rows: two weigh-ins on one day at 07:10 and 09:00 local plus one at 13:00 → `weight_kg` is the 07:10 one (rule 1); a day with only a 13:00 weigh-in → `weight_kg` null; `total_kcal` = active + basal, null if either is missing; a day with no activity rows → `steps` null and `has_watch_data` false; rebuilding the same range twice gives the same rows; `to` = today is clamped and today has no row.
+- [x] **Step 2:** watch them fail.
+- [x] **Step 3:** one transaction: `DELETE` the range, `INSERT … SELECT` from `generate_series(from, to)` left-joined to one subquery per block. Weight: `DISTINCT ON (local_day) … WHERE (measured_at AT TIME ZONE 'America/Mexico_City')::time < '12:00' ORDER BY local_day, measured_at`. Activity: pivot `daily_metric_values`.
+- [x] **Step 4:** mutation checks (use `<=` 12:00), tests pass, full checks, migration revert + run.
+- [x] **Step 5: Commit and PR** `feat: rebuild the daily table for body and activity`.
+
+*Built with two additions: `has_watch_data` looks for a heart metric, because steps and energy can come from the iPhone; and a lock per user, because Health Auto Export sends its three automations at almost the same time.*
 
 ### Task 3: sleep, fitness and workouts in the rebuild; who calls it
 
