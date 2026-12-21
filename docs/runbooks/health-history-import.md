@@ -13,7 +13,8 @@ How to load the Apple Health XML export into Tonalli, once, for the days before 
 ## Before you start
 
 - The export: in the Health app, profile → *Export All Health Data*. Unzip it; the file is `apple_health_export/exportar.xml` (`export.xml` in English).
-- The cutover: the XML covers up to the day before Health Auto Export starts. For Tonalli that is `--from 2025-09-03 --until 2026-12-17`.
+- The dates: the XML covers up to the day before Health Auto Export starts, and from the watch's first day. For Tonalli that is `--from 2025-09-03 --until 2026-12-17`.
+- Weigh-ins come from the scale, not the watch, and the scale started earlier: `--weigh-ins-from 2025-08-29`. It only moves weight, body fat and lean mass; it defaults to `--from` and cannot be later.
 - The token comes **only** from the `TONALLI_INGEST_TOKEN` environment variable, never from an argument (arguments show up in `ps` and in the shell history). Read it without echo:
 
   ```bash
@@ -25,7 +26,7 @@ How to load the Apple Health XML export into Tonalli, once, for the days before 
 ## 1. Dry run
 
 ```bash
-pnpm history:import ~/Desktop/muestras-salud/apple_health_export/exportar.xml --from 2025-09-03 --until 2026-12-17 --dry-run
+pnpm history:import ~/Desktop/muestras-salud/apple_health_export/exportar.xml --weigh-ins-from 2025-08-29 --from 2025-09-03 --until 2026-12-17 --dry-run
 ```
 
 Compare a few months with a source you trust (the Health app, a spreadsheet). It takes about 30 s for a 1 GB export. Read the `ignored:` lines at the end: each one is a kind of record that was left out, with its count.
@@ -43,7 +44,7 @@ With the made-up local token from the README (`local-ingest-token-not-real`):
 
 ```bash
 export TONALLI_INGEST_TOKEN=local-ingest-token-not-real
-pnpm history:import ~/Desktop/muestras-salud/apple_health_export/exportar.xml --from 2025-09-03 --until 2026-12-17 --api http://localhost:3000
+pnpm history:import ~/Desktop/muestras-salud/apple_health_export/exportar.xml --weigh-ins-from 2025-08-29 --from 2025-09-03 --until 2026-12-17 --api http://localhost:3000
 ```
 
 Expect `N months sent: N stored, 0 duplicate`. **Run it again**: every month must say `duplicate` (`0 stored, N duplicate`). Then check that the rows per table (`daily_metric_values`, `body_measurements`, `sleep_nights`, `workouts`) equal what the summarizer produced, and clean up with `docker compose down -v`.
@@ -55,11 +56,38 @@ Only after the local run passed, and with a fresh backup:
 ```bash
 pnpm backup:prod
 read -rs TONALLI_INGEST_TOKEN && export TONALLI_INGEST_TOKEN
-pnpm history:import ~/Desktop/muestras-salud/apple_health_export/exportar.xml --from 2025-09-03 --until 2026-12-17 --api https://api.tonalli.codigo-obsidiana.dev
+pnpm history:import ~/Desktop/muestras-salud/apple_health_export/exportar.xml --weigh-ins-from 2025-08-29 --from 2025-09-03 --until 2026-12-17 --api https://api.tonalli.codigo-obsidiana.dev
 unset TONALLI_INGEST_TOKEN
 ```
 
 Then check the counts (counts only, no values) with Railway's `railql-query`, and that `raw_payloads` has one processed `health_history` row per month with no error.
+
+## Adding the early weigh-ins (2026-12-21)
+
+The first production import used `--from 2025-09-03` for everything, so the weigh-ins from 2025-08-29 to 2025-09-02 are missing. To add only them, send August and September again; the other months are not touched:
+
+```bash
+pnpm backup:prod
+pnpm history:import ~/Desktop/muestras-salud/apple_health_export/exportar.xml --weigh-ins-from 2025-08-29 --from 2025-09-03 --until 2025-09-30 --dry-run
+read -rs TONALLI_INGEST_TOKEN && export TONALLI_INGEST_TOKEN
+pnpm history:import ~/Desktop/muestras-salud/apple_health_export/exportar.xml --weigh-ins-from 2025-08-29 --from 2025-09-03 --until 2025-09-30 --api https://api.tonalli.codigo-obsidiana.dev
+unset TONALLI_INGEST_TOKEN
+railway ssh --service tonalli-api -- npm run daily:rebuild:prod -- --all
+```
+
+- The dry run must show `2025-08` with weigh-ins and `days with steps 0`, `nights 0`, `workouts none`: only the scale before the watch.
+- Run it from `tonalli-api` with this change checked out (the API itself does not change, so it does not wait for a deploy). Expect `2 months sent to …: 2 stored, 0 duplicate`. August is new; September is a different body (it now has the weigh-ins of September 1 and 2), so it is stored and its rows are upserted. Daily values, nights and workouts keep the same keys and values, so nothing is duplicated. A second run answers `0 stored, 2 duplicate`.
+- Each ingestion already rebuilds `daily_summary`; the explicit rebuild is a cheap check that it ends with no error.
+- Check with counts only, never values, in `psql` over `railway ssh --service Postgres -- sh -c 'psql -U "$PGUSER" -d "$PGDATABASE"'`:
+
+  ```sql
+  SELECT local_day, count(*) FROM body_measurements WHERE local_day < '2025-09-03' GROUP BY 1 ORDER BY 1;
+  SELECT min(day) FROM daily_summary WHERE weight_kg IS NOT NULL OR body_fat_pct IS NOT NULL;
+  SELECT body->>'month', processed_at IS NOT NULL AS processed, error FROM raw_payloads
+   WHERE source = 'health_history' AND body->>'month' IN ('2025-08', '2025-09') ORDER BY received_at;
+  ```
+
+  `daily_summary` keeps the first weigh-in **before 12:00** of each day (rule 1). A day whose only weigh-ins are in the afternoon has rows in `body_measurements` but no weight in `daily_summary`, so the Body screen starts on the first day with a morning weigh-in.
 
 ## When it fails
 

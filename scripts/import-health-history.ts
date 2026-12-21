@@ -5,14 +5,16 @@ import { readExport } from './health-history/read-export';
 import { sendBatches } from './health-history/send';
 import { HistorySummarizer } from './health-history/summarize';
 
-// pnpm history:import <path/to/exportar.xml> --from 2025-09-03 --until 2026-12-17 --dry-run
-// pnpm history:import <path/to/exportar.xml> --from 2025-09-03 --until 2026-12-17 --api http://localhost:3000
+// pnpm history:import <path/to/exportar.xml> --weigh-ins-from 2025-08-29 --from 2025-09-03 --until 2026-12-17 --dry-run
+// pnpm history:import <path/to/exportar.xml> --weigh-ins-from 2025-08-29 --from 2025-09-03 --until 2026-12-17 --api http://localhost:3000
+// --from is the watch's first day; weigh-ins come from the scale, so --weigh-ins-from (optional, default
+// --from, never later) lets them start earlier.
 // Summarizes the Apple Health XML export by month (M5 plan, Task 6) and, with --api, sends each month
 // to POST /ingest/health-history (Task 7). The token comes only from TONALLI_INGEST_TOKEN.
 // The numbers it prints are health data: they stay in this terminal, never in the repo or a PR.
 // Steps: docs/runbooks/health-history-import.md.
 const USAGE =
-  'usage: pnpm history:import <exportar.xml> --from YYYY-MM-DD --until YYYY-MM-DD (--dry-run | --api <url>)';
+  'usage: pnpm history:import <exportar.xml> [--weigh-ins-from YYYY-MM-DD] --from YYYY-MM-DD --until YYYY-MM-DD (--dry-run | --api <url>)';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 function describeMonth(batch: HistoryBatchDto): string {
@@ -40,6 +42,7 @@ async function main(): Promise<void> {
     options: {
       from: { type: 'string' },
       until: { type: 'string' },
+      'weigh-ins-from': { type: 'string' },
       'dry-run': { type: 'boolean' },
       api: { type: 'string' },
     },
@@ -47,13 +50,15 @@ async function main(): Promise<void> {
   const [path] = positionals;
   const { from, until } = values;
   if (!path || !from || !until || !DAY.test(from) || !DAY.test(until) || from > until) throw new Error(USAGE);
+  const weighInsFrom = values['weigh-ins-from'] ?? from;
+  if (!DAY.test(weighInsFrom) || weighInsFrom > from) throw new Error(USAGE);
   const dryRun = values['dry-run'] === true;
   if (dryRun === Boolean(values.api)) throw new Error(USAGE);
   const token = process.env.TONALLI_INGEST_TOKEN ?? '';
   if (!dryRun && !token) throw new Error('set TONALLI_INGEST_TOKEN first (read -rs TONALLI_INGEST_TOKEN; export it)');
 
   const started = Date.now();
-  const summarizer = new HistorySummarizer({ from, until });
+  const summarizer = new HistorySummarizer({ from, until, weighInsFrom });
   await readExport(createReadStream(path), summarizer);
   const batches = summarizer.batches();
 

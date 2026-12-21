@@ -6,8 +6,8 @@ import { HistorySummarizer } from './summarize';
 
 const FIXTURE = join(__dirname, 'fixtures', 'mini-export.xml');
 
-async function summarize(from = '2025-09-03', until = '2026-12-17') {
-  const summarizer = new HistorySummarizer({ from, until });
+async function summarize(from = '2025-09-03', until = '2026-12-17', weighInsFrom?: string) {
+  const summarizer = new HistorySummarizer({ from, until, weighInsFrom });
   await readExport(createReadStream(FIXTURE), summarizer);
   return summarizer;
 }
@@ -122,6 +122,26 @@ describe('HistorySummarizer over the XML export', () => {
 
     expect(summarizer.batches().map((b) => b.month)).toEqual(['2026-02']);
     // 2026-01-10, -11, -12, -31 before `from`; 2026-12-18 after `until`.
+    expect(summarizer.skippedDays()).toBe(5);
+  });
+
+  it('leaves out weigh-ins before `from` when weighInsFrom is not given', async () => {
+    const batch = (await summarize('2026-02-03')).batches().find((b) => b.month === '2026-02');
+
+    expect(batch?.bodyMeasurements).toEqual([]);
+  });
+
+  it('takes weigh-ins from weighInsFrom, earlier than the watch metrics', async () => {
+    const batch = (await summarize('2026-02-03', '2026-12-17', '2026-02-01')).batches().find((b) => b.month === '2026-02');
+
+    expect(batch?.bodyMeasurements.map((m) => m.metric)).toEqual(['weight_kg', 'body_fat_pct']);
+  });
+
+  it('keeps watch metrics, sleep and workouts at `from` when weighInsFrom is earlier', async () => {
+    // January has steps, sleep and a workout but no weigh-in: with `from` in February it stays out.
+    const summarizer = await summarize('2026-02-01', '2026-12-17', '2026-01-01');
+
+    expect(summarizer.batches().map((b) => b.month)).toEqual(['2026-02']);
     expect(summarizer.skippedDays()).toBe(5);
   });
 });

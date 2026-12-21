@@ -4,6 +4,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { firstDay } from '../src/reports/first-day';
 import { UsersService } from '../src/users/users.service';
 import { historyBatch } from './fixtures/history-batch';
 import { TEST_INGEST_TOKEN } from './setup-env';
@@ -65,6 +66,23 @@ describe('POST /ingest/health-history', () => {
     expect(res.status).toBe(422);
     expect(res.body.error).toBe('INVALID_PAYLOAD');
     expect((await db.query('SELECT error FROM raw_payloads'))[0].error).toMatch(/outside 2025-09/);
+  });
+
+  it('stores a month with only weigh-ins, before the watch, and the body screen starts there', async () => {
+    const weighInsOnly = {
+      month: '2025-08',
+      dailyValues: [],
+      bodyMeasurements: [{ metric: 'weight_kg', measuredAt: '2025-08-29T13:00:00.000Z', value: 82, sourceName: 'Made-up Scale' }],
+      sleepNights: [],
+      workouts: [],
+    };
+
+    expect((await send(weighInsOnly)).body).toEqual({ stored: true, duplicate: false });
+    await send(historyBatch);
+
+    const [{ id: userId }] = await db.query('SELECT id FROM users');
+    expect(await firstDay(db, userId, 'body', '2026-12-17')).toBe('2025-08-29');
+    expect(await firstDay(db, userId, 'activity', '2026-12-17')).toBe('2025-09-03');
   });
 
   it('answers 401 without the ingestion token', async () => {
