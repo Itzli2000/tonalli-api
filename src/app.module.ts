@@ -11,6 +11,7 @@ import { DailyModule } from './daily/daily.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
 import { IngestModule } from './ingest/ingest.module';
+import { ReportsModule } from './reports/reports.module';
 import { SettingsModule } from './settings/settings.module';
 import { UsersModule } from './users/users.module';
 import { WorkoutsModule } from './workouts/workouts.module';
@@ -30,6 +31,7 @@ import { HealthDataModule } from './health-data/health-data.module';
     WorkoutsModule,
     HealthDataModule,
     DailyModule,
+    ReportsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
 })
