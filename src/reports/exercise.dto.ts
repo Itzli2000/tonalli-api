@@ -17,7 +17,7 @@ export class HeaviestDto {
 }
 
 export class OneRepMaxDto {
-  @ApiProperty({ description: 'Estimated with Epley, from sets of 1 to 10 repetitions.' })
+  @ApiProperty({ description: 'Estimated with Epley, from sets of 1 to 15 repetitions.' })
   kg!: number;
 
   @ApiProperty({ format: 'date' })
@@ -40,7 +40,7 @@ export class ExerciseRecordsDto {
   @ApiProperty({ type: HeaviestDto, nullable: true })
   heaviest!: HeaviestDto | null;
 
-  @ApiProperty({ type: OneRepMaxDto, nullable: true, description: 'null when no set has 1 to 10 repetitions.' })
+  @ApiProperty({ type: OneRepMaxDto, nullable: true, description: 'null when no set has 1 to 15 repetitions.' })
   oneRepMax!: OneRepMaxDto | null;
 
   @ApiProperty({ type: RecordSetDto, nullable: true, description: 'Highest weight × repetitions.' })
@@ -54,7 +54,7 @@ export class ExerciseSessionDto {
   @ApiProperty({ format: 'date', description: 'The day it started in Mexico City.' })
   day!: string;
 
-  @ApiProperty({ type: Number, nullable: true, description: 'The best of the session; null when no set has 1 to 10 repetitions.' })
+  @ApiProperty({ type: Number, nullable: true, description: 'The best of the session; null when no set has 1 to 15 repetitions.' })
   oneRepMaxKg!: number | null;
 
   @ApiProperty({ type: Number, nullable: true, description: 'Without warm-ups.' })

@@ -2417,7 +2417,7 @@
         "properties": {
           "kg": {
             "type": "number",
-            "description": "Estimated with Epley, from sets of 1 to 10 repetitions."
+            "description": "Estimated with Epley, from sets of 1 to 15 repetitions."
           },
           "day": {
             "type": "string",
@@ -2463,7 +2463,7 @@
           },
           "oneRepMax": {
             "nullable": true,
-            "description": "null when no set has 1 to 10 repetitions.",
+            "description": "null when no set has 1 to 15 repetitions.",
             "type": "object",
             "allOf": [
               {
@@ -2503,7 +2503,7 @@
           "oneRepMaxKg": {
             "type": "number",
             "nullable": true,
-            "description": "The best of the session; null when no set has 1 to 10 repetitions."
+            "description": "The best of the session; null when no set has 1 to 15 repetitions."
           },
           "heaviestKg": {
             "type": "number",

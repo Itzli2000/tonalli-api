@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
-| **Version** | v1.5 |
+| **Version** | v1.6 |
 | **Updated** | 2026-12-21 |
 | **Reviewer** | Itzli Molina (product, frontend and backend) |
 
@@ -125,7 +125,7 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 **Workouts**
 - [ ] Workouts per month and type, in three rows with one scale *(changed 2026-12-21, before: stacked)*, and a list of workouts with their detail. A Hevy workout and its copy in Health show as one.
 - [ ] Weekly volume per muscle group, counted in sets: 1 for the group of the exercise's primary muscle and 0.5 for each other group with a secondary one *(changed 2026-12-21, before: 0.5 for each secondary muscle)*.
-- [ ] Exercise detail: weight and estimated 1RM progression, tonnage (kg × reps) per session and records. The 1RM uses the Epley formula (weight × (1 + reps / 30)) and only sets of 10 reps or fewer. Records are heaviest weight, highest estimated 1RM and best set (weight × reps).
+- [ ] Exercise detail: weight and estimated 1RM progression, tonnage (kg × reps) per session and records. The 1RM uses the Epley formula (weight × (1 + reps / 30)) and only sets of 15 reps or fewer *(changed 2026-12-21, before: 10)*. Records are heaviest weight, highest estimated 1RM and best set (weight × reps).
 
 **Settings**
 - [ ] Stages: name, kind (deficit, transition, maintenance or other), start, optional end and note. Only one at a time: they do not overlap, and there can be days without a stage.
@@ -237,6 +237,7 @@ By sessions, not by dates (detail in `docs/roadmap.md`): PRD approved; wireframe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.6 | 2026-12-21 | Itzli with Claude | The 1RM takes sets of up to 15 reps, not 10: with 10, exercises trained with 12 to 15 had no estimate |
 | v1.5 | 2026-12-21 | Itzli with Claude | Two decisions of M6b: a set counts once per muscle group, and workouts per month are three rows instead of a stacked bar |
 | v1.4 | 2026-12-19 | Itzli with Claude | Translated to English: everything in the repositories is in English; only the app's user-facing text stays in Spanish |
 | v1.3 | 2026-12-18 | Itzli with Claude | Text generalized so the repo can be public: stages use generic kinds (deficit, transition, maintenance, other), the weight limit alert has generic text, the limit is set by the user, and there are no medication names or personal data |
