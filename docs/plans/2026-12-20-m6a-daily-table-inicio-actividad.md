@@ -124,18 +124,20 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 ### Task 5: pure rules for Inicio
 
 **Files:**
-- Create: `src/rules/rules.module.ts`, `src/rules/weekly.ts`, `src/rules/weekly.spec.ts`, `src/rules/moving-average.ts`, `src/rules/moving-average.spec.ts`, `src/rules/summary-sentence.ts`, `src/rules/summary-sentence.spec.ts`
+- Create: `src/rules/weekly.ts`, `src/rules/weekly.spec.ts`, `src/rules/moving-average.ts`, `src/rules/moving-average.spec.ts`, `src/rules/summary-sentence.ts`, `src/rules/summary-sentence.spec.ts`
 
 **Interfaces:**
 - Produces:
   - `weeklyAverages(days: { day: string; value: number | null }[], lastDay: string): { weekStart: string; value: number | null; count: number; lowConfidence: boolean; complete: boolean }[]` (Monday to Sunday; `lowConfidence` when `count < 3`; `complete` false for the week that contains `lastDay` unless `lastDay` is a Sunday).
   - `usualRange(weeks: { value: number | null; complete: boolean }[]): { low: number; high: number } | null` (min and max of the complete weeks' values; null with fewer than 2).
   - `movingAverage7(days: { day: string; value: number | null }[]): { day: string; value: number | null }[]` (null with fewer than 4 values in the 7-day window ending that day).
-  - `summarySentence(input: { weightDeltaKg4w: number | null; shortSleepNights7: number | null; strengthThisMonth: number | null }): string` (fixed es-MX templates; reviewed by Itzli in the PR).
+  - `summarySentence(input: { weightDeltaKg4w: number | null; shortSleepNights7: number | null; sleepGoalMin: number; strengthThisMonth: number | null }): string` (fixed es-MX templates; reviewed by Itzli in the PR).
 
-- [ ] **Step 1: Failing tests:** a week with 2 weigh-ins → `lowConfidence: true`; a week with none → `value: null` (Review Focus 4); the current partial week is `complete: false`; `movingAverage7` with 3 values in the window → null, with 4 → their average; `summarySentence({ weightDeltaKg4w: -0.4, shortSleepNights7: 4, strengthThisMonth: null })` → `'Bajaste 0.4 kg en cuatro semanas. Dormiste menos de 7 horas cuatro de las últimas siete noches.'`; all nulls → a neutral sentence, never "null" or "NaN".
-- [ ] **Step 2:** watch them fail; **Step 3:** implement; **Step 4:** mutation checks; full checks.
-- [ ] **Step 5: Commit and PR** `feat: add weekly, moving average and summary rules`.
+- [x] **Step 1: Failing tests:** a week with 2 weigh-ins → `lowConfidence: true`; a week with none → `value: null` (Review Focus 4); the current partial week is `complete: false`; `movingAverage7` with 3 values in the window → null, with 4 → their average; `summarySentence({ weightDeltaKg4w: -0.4, shortSleepNights7: 4, strengthThisMonth: null })` → `'Bajaste 0.4 kg en cuatro semanas. Dormiste menos de 7 horas cuatro de las últimas siete noches.'`; all nulls → a neutral sentence, never "null" or "NaN".
+- [x] **Step 2:** watch them fail; **Step 3:** implement; **Step 4:** mutation checks; full checks.
+- [x] **Step 5: Commit and PR** `feat: add weekly, moving average and summary rules`.
+
+*Changed while building it: no `rules.module.ts`, because pure functions are imported and need no Nest module; and `summarySentence` receives the sleep goal, which the user can change in Ajustes.*
 
 ### Task 6: `GET /home`
 
