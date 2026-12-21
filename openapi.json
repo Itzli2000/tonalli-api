@@ -574,6 +574,37 @@
           "reports"
         ]
       }
+    },
+    "/body": {
+      "get": {
+        "operationId": "BodyController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "What Cuerpo shows. Without data, 200 with nulls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
     }
   },
   "info": {
@@ -1325,21 +1356,6 @@
           "gaps"
         ]
       },
-      "UsualRangeDto": {
-        "type": "object",
-        "properties": {
-          "low": {
-            "type": "number"
-          },
-          "high": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "low",
-          "high"
-        ]
-      },
       "WeightAlertDto": {
         "type": "object",
         "properties": {
@@ -1409,16 +1425,6 @@
               }
             ]
           },
-          "usualRange": {
-            "nullable": true,
-            "description": "Lowest and highest week of the series.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsualRangeDto"
-              }
-            ]
-          },
           "summary": {
             "type": "string",
             "description": "Text for the user, in Spanish."
@@ -1446,7 +1452,6 @@
           "marginToLimitKg",
           "weightLimitKg",
           "weightSeries",
-          "usualRange",
           "summary",
           "weightAlert",
           "staleSources"
@@ -1680,6 +1685,174 @@
           "sleepGoalNights",
           "fitnessMonthly",
           "last14"
+        ]
+      },
+      "LatestWeekDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number"
+          },
+          "weekStart": {
+            "type": "string",
+            "format": "date",
+            "description": "Its Monday."
+          },
+          "lowConfidence": {
+            "type": "boolean",
+            "description": "Fewer than 3 days with data."
+          }
+        },
+        "required": [
+          "value",
+          "weekStart",
+          "lowConfidence"
+        ]
+      },
+      "UsualRangeDto": {
+        "type": "object",
+        "properties": {
+          "low": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ]
+      },
+      "BodyWeightDto": {
+        "type": "object",
+        "properties": {
+          "latest": {
+            "nullable": true,
+            "description": "The last complete week with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LatestWeekDto"
+              }
+            ]
+          },
+          "average": {
+            "type": "number",
+            "nullable": true,
+            "description": "Average of the days with data in the series."
+          },
+          "series": {
+            "description": "The last 13 complete weeks.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "limitKg": {
+            "type": "number",
+            "nullable": true
+          },
+          "usualRange": {
+            "nullable": true,
+            "description": "Middle half of the weeks; null with fewer than 4 with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsualRangeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "latest",
+          "average",
+          "series",
+          "limitKg",
+          "usualRange"
+        ]
+      },
+      "BodyFatChangeDto": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "description": "Last week with data minus the first one, as both are shown."
+          },
+          "weeks": {
+            "type": "integer",
+            "description": "Weeks between the two."
+          }
+        },
+        "required": [
+          "delta",
+          "weeks"
+        ]
+      },
+      "BodyFatDto": {
+        "type": "object",
+        "properties": {
+          "latest": {
+            "nullable": true,
+            "description": "The last complete week with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LatestWeekDto"
+              }
+            ]
+          },
+          "average": {
+            "type": "number",
+            "nullable": true,
+            "description": "Average of the days with data in the series."
+          },
+          "series": {
+            "description": "The last 13 complete weeks.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "change": {
+            "nullable": true,
+            "description": "null with fewer than 2 weeks with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BodyFatChangeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "latest",
+          "average",
+          "series",
+          "change"
+        ]
+      },
+      "BodyDto": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date",
+            "description": "The last complete day in Mexico City; nothing after it counts."
+          },
+          "weight": {
+            "$ref": "#/components/schemas/BodyWeightDto"
+          },
+          "bodyFat": {
+            "$ref": "#/components/schemas/BodyFatDto"
+          }
+        },
+        "required": [
+          "asOf",
+          "weight",
+          "bodyFat"
         ]
       }
     }
