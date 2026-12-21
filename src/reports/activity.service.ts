@@ -105,7 +105,7 @@ function series(days: DayValue[], missing?: typeof WATCH): SeriesDto {
 
 /** The same 90 days as the series, as the bars of the chart. */
 function bars(days: DayValue[]): ActivityBarDto[] {
-  return activityBars(days.slice(-SERIES_DAYS)).map((bar) => ({ ...bar, value: rounded(bar.value) }));
+  return activityBars(days.slice(-SERIES_DAYS), true).map((bar) => ({ ...bar, value: rounded(bar.value) }));
 }
 
 function gapsOf(days: DayValue[], { label, one, many }: typeof WATCH): GapDto[] {

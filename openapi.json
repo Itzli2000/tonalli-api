@@ -1732,13 +1732,23 @@
           "value": {
             "type": "number",
             "nullable": true,
-            "description": "The day, or the average of the days with data of the week."
+            "description": "The day, or the average of the days with data of the bar."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "description": "How the bar is grouped: the dates of a cut week can be those of one day."
           }
         },
         "required": [
           "from",
           "to",
-          "value"
+          "value",
+          "unit"
         ]
       },
       "GoalCountDto": {
