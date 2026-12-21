@@ -81,7 +81,11 @@ export class HistorySummarizer {
   private readonly skipped = new Set<string>();
   private readonly ignoredRecords = new Map<string, number>();
 
-  constructor(private readonly opts: { from: string; until: string }) {}
+  /**
+   * `from` is the first day of the watch metrics, sleep and workouts. Weigh-ins come from the scale,
+   * not the watch, so they can start earlier: `weighInsFrom`, which defaults to `from`.
+   */
+  constructor(private readonly opts: { from: string; until: string; weighInsFrom?: string }) {}
 
   record(attrs: XmlAttributes): void {
     if (attrs.type === 'HKCategoryTypeIdentifierSleepAnalysis') return this.sleep(attrs);
@@ -94,7 +98,7 @@ export class HistorySummarizer {
     if (body) {
       if (attrs.unit !== body.unit) return this.ignoreUnit(name, attrs.unit);
       const day = toLocalDay(start);
-      if (!this.inRange(day)) return;
+      if (!this.inRange(day, this.opts.weighInsFrom ?? this.opts.from)) return;
       this.body.push({
         day,
         metric: body.metric,
@@ -161,7 +165,7 @@ export class HistorySummarizer {
     return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
   }
 
-  /** Distinct local days that fell outside [from, until] and were left out. */
+  /** Distinct local days that fell outside [from, until] (or [weighInsFrom, until] for weigh-ins) and were left out. */
   skippedDays(): number {
     return this.skipped.size;
   }
@@ -201,8 +205,8 @@ export class HistorySummarizer {
     };
   }
 
-  private inRange(day: string): boolean {
-    if (day >= this.opts.from && day <= this.opts.until) return true;
+  private inRange(day: string, from = this.opts.from): boolean {
+    if (day >= from && day <= this.opts.until) return true;
     this.skipped.add(day);
     return false;
   }

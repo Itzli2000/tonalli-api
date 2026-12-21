@@ -64,7 +64,7 @@ I am in a maintenance stage after losing weight and I need to see the trend agai
 ## Scope
 
 ### In
-- Automatic intake from Health and Hevy, manual upload of the Renpho CSV, and a one-time import of the Health history since September 3, 2025.
+- Automatic intake from Health and Hevy, manual upload of the Renpho CSV, and a one-time import of the Health history since September 3, 2025 (weigh-ins since August 29, 2025).
 - Everything the manual dashboard shows today (design, section 6).
 - Period selector with comparison, stages, exercise detail, volume per muscle group, source status and weight limit alert.
 - Single-user login, app installable on the iPhone home screen, and full data deletion.
@@ -97,7 +97,7 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 **Access and data**
 - [ ] Only the signed-in user sees data; there is no public sign-up and the user is created outside the app.
 - [ ] Health data arrives on its own from the iPhone and Hevy data syncs on its own, including workouts edited or deleted in Hevy.
-- [ ] The Health history since September 3, 2025 is imported once.
+- [ ] The Health history since September 3, 2025 (weigh-ins since August 29, 2025) is imported once.
 - [ ] The Renpho CSV is uploaded from Settings; uploading the same file twice duplicates nothing.
 - [ ] Every rule in section 7 of the design is applied on the server, not on the screen.
 - [ ] Goals (sleep 7 h, steps 10,000, weight limit, alert weeks) are edited in Settings.

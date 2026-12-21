@@ -30,7 +30,7 @@ The design already decided that the original file stays on the Mac, not in Postg
 **Chosen option**: A.
 **Reason**: the large file and the clinical documents never leave the Mac, and the data enters through the same API, with the same token and the same upserts as Health Auto Export.
 
-**Details:** `scripts/import-health-history.ts` in `tonalli-api`, using `sax`; it filters from September 3, 2025 and only the metrics in section 7; steps and energy only from the Apple Watch; `--dry-run` prints monthly totals to compare against the manual dashboard before sending anything.
+**Details:** `scripts/import-health-history.ts` in `tonalli-api`, using `sax`; it filters from September 3, 2025 (weigh-ins from August 29, 2025; see the update below) and only the metrics in section 7; steps and energy only from the Apple Watch; `--dry-run` prints monthly totals to compare against the manual dashboard before sending anything.
 
 ### Consequences
 
@@ -59,6 +59,10 @@ The design already decided that the original file stays on the Mac, not in Postg
 ### C. Direct database connection
 **Pros:** the quickest to write.
 **Cons:** requires exposing Postgres to the internet; bypasses the API's rules and validations.
+
+## Update 2026-12-21: weigh-ins start before the watch
+
+September 3, 2025 is the watch's first day, but weigh-ins come from the scale and count from any source, and the scale started on August 29, 2025. Cutting them at the watch's date left the first days of weigh-ins out, and the Body screen's "all" period started late. The script now takes `--weigh-ins-from` (default `--from`, never later) for weight, body fat and lean mass; every other metric keeps `--from`. An option was chosen over a date fixed in the code so the script stays generic and the dates live in the runbook, like `--from`. Taking every weigh-in with no lower bound was discarded: an export can hold isolated weigh-ins from long before (another app, another scale), which are not part of this history. The decision above does not change.
 
 ## Links
 
