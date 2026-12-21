@@ -2,10 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { addDays } from '../common/local-day';
 import { yesterdayInMexicoCity } from '../daily/yesterday';
+import { activityBars, goalCount } from '../rules/activity-bars';
 import { movingAverage7 } from '../rules/moving-average';
 import type { DayValue } from '../rules/weekly';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
-import type { ActivityDayDto, ActivityDto, FitnessMonthDto } from './activity.dto';
+import type { ActivityBarDto, ActivityDayDto, ActivityDto, FitnessMonthDto } from './activity.dto';
 import type { GapDto, SeriesDto } from './series.dto';
 
 interface DailyRow {
@@ -46,13 +47,18 @@ export class ActivityService {
     return {
       asOf,
       activeKcal: series(daily('activeKcal'), WATCH),
+      activeKcalBars: bars(daily('activeKcal')),
       totalKcalAvg7: series(movingAverage7(daily('totalKcal'))),
       steps: series(daily('steps'), WATCH),
+      stepsBars: bars(daily('steps')),
       stepsAvg7: series(movingAverage7(daily('steps'))),
       stepsGoal,
+      stepsGoalDays: goalCount(daily('steps').slice(-SERIES_DAYS), stepsGoal),
       sleep: series(daily('sleepMin'), SLEEP),
+      sleepBars: bars(daily('sleepMin')),
       sleepAvg7: series(movingAverage7(daily('sleepMin'))),
       sleepGoalMin,
+      sleepGoalNights: goalCount(daily('sleepMin').slice(-SERIES_DAYS), sleepGoalMin),
       fitnessMonthly,
       last14: days.slice(-TABLE_DAYS).map(tableDay),
     };
@@ -95,6 +101,11 @@ function series(days: DayValue[], missing?: typeof WATCH): SeriesDto {
     points: shown.map(({ day, value }) => ({ date: day, value: rounded(value) })),
     gaps: missing ? gapsOf(shown, missing) : [],
   };
+}
+
+/** The same 90 days as the series, as the bars of the chart. */
+function bars(days: DayValue[]): ActivityBarDto[] {
+  return activityBars(days.slice(-SERIES_DAYS)).map((bar) => ({ ...bar, value: rounded(bar.value) }));
 }
 
 function gapsOf(days: DayValue[], { label, one, many }: typeof WATCH): GapDto[] {

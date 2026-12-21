@@ -1452,6 +1452,45 @@
           "staleSources"
         ]
       },
+      "ActivityBarDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "value": {
+            "type": "number",
+            "nullable": true,
+            "description": "The day, or the average of the days with data of the week."
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "value"
+        ]
+      },
+      "GoalCountDto": {
+        "type": "object",
+        "properties": {
+          "reached": {
+            "type": "number"
+          },
+          "withData": {
+            "type": "number",
+            "description": "Days with data in the 90 days."
+          }
+        },
+        "required": [
+          "reached",
+          "withData"
+        ]
+      },
       "FitnessMonthDto": {
         "type": "object",
         "properties": {
@@ -1541,6 +1580,13 @@
           "activeKcal": {
             "$ref": "#/components/schemas/SeriesDto"
           },
+          "activeKcalBars": {
+            "description": "Oldest first: 9 bars of 7 days, then 27 of one day. A week with fewer than 4 days with data is null.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityBarDto"
+            }
+          },
           "totalKcalAvg7": {
             "description": "Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps.",
             "allOf": [
@@ -1551,6 +1597,13 @@
           },
           "steps": {
             "$ref": "#/components/schemas/SeriesDto"
+          },
+          "stepsBars": {
+            "description": "Oldest first: 9 bars of 7 days, then 27 of one day. A week with fewer than 4 days with data is null.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityBarDto"
+            }
           },
           "stepsAvg7": {
             "description": "Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps.",
@@ -1563,6 +1616,9 @@
           "stepsGoal": {
             "type": "number"
           },
+          "stepsGoalDays": {
+            "$ref": "#/components/schemas/GoalCountDto"
+          },
           "sleep": {
             "description": "Minutes asleep; each night belongs to the day it ends.",
             "allOf": [
@@ -1570,6 +1626,13 @@
                 "$ref": "#/components/schemas/SeriesDto"
               }
             ]
+          },
+          "sleepBars": {
+            "description": "Oldest first: 9 bars of 7 days, then 27 of one day. A week with fewer than 4 days with data is null.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityBarDto"
+            }
           },
           "sleepAvg7": {
             "description": "Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps.",
@@ -1581,6 +1644,9 @@
           },
           "sleepGoalMin": {
             "type": "number"
+          },
+          "sleepGoalNights": {
+            "$ref": "#/components/schemas/GoalCountDto"
           },
           "fitnessMonthly": {
             "description": "The last 12 months, oldest first; the current one up to asOf.",
@@ -1600,13 +1666,18 @@
         "required": [
           "asOf",
           "activeKcal",
+          "activeKcalBars",
           "totalKcalAvg7",
           "steps",
+          "stepsBars",
           "stepsAvg7",
           "stepsGoal",
+          "stepsGoalDays",
           "sleep",
+          "sleepBars",
           "sleepAvg7",
           "sleepGoalMin",
+          "sleepGoalNights",
           "fitnessMonthly",
           "last14"
         ]
