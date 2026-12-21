@@ -636,6 +636,58 @@
           "reports"
         ]
       }
+    },
+    "/workouts": {
+      "get": {
+        "operationId": "WorkoutsController_list",
+        "parameters": [
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The last row received."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list of Entrenos. Without workouts, an empty one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`after` is not a workout of the user (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
     }
   },
   "info": {
@@ -735,6 +787,7 @@
               "INVALID_CREDENTIALS",
               "INVALID_INGEST_TOKEN",
               "FORBIDDEN_ORIGIN",
+              "NOT_FOUND",
               "RATE_LIMITED",
               "PAYLOAD_TOO_LARGE",
               "INVALID_PAYLOAD",
@@ -2024,6 +2077,82 @@
           "months",
           "muscles",
           "hevy"
+        ]
+      },
+      "WorkoutRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "hevy",
+              "hevy_and_watch",
+              "watch"
+            ],
+            "description": "hevy_and_watch when the copy in Health has a heart rate. watch is any workout that is not from Hevy."
+          },
+          "activityType": {
+            "type": "string",
+            "example": "walking"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only Hevy workouts have one."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "The day it started in Mexico City."
+          },
+          "durationMin": {
+            "type": "integer"
+          },
+          "sets": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Without warm-ups; null for watch."
+          },
+          "activeKcal": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "activityType",
+          "title",
+          "day",
+          "durationMin",
+          "sets",
+          "activeKcal"
+        ]
+      },
+      "WorkoutPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Newest first, 20 at most, today included.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkoutRowDto"
+            }
+          },
+          "nextAfter": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Send it as `after` for the next page; null on the last one."
+          }
+        },
+        "required": [
+          "items",
+          "nextAfter"
         ]
       }
     }
