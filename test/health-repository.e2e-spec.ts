@@ -76,7 +76,9 @@ describe('HealthRepository', () => {
   it.each([
     { origin: 'xml_watch', day: LAST_XML_DAY },
     { origin: 'hae_aggregate', day: FIRST_HAE_DAY },
-  ] as const)('$origin replaces its own days, so a corrected value is kept', async ({ origin, day }) => {
+    // Not its day, but nobody else has it: a gap it filled can still be corrected.
+    { origin: 'hae_aggregate', day: LAST_XML_DAY },
+  ] as const)('$origin replaces its own value for $day, so a correction is kept', async ({ origin, day }) => {
     await repo.upsertDailyValues(userId, origin, steps(day, 1000), null);
     await repo.upsertDailyValues(userId, origin, steps(day, 1005), null);
     expect(await dailySteps()).toEqual([{ value: 1005, origin }]);
