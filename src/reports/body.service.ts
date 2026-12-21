@@ -6,6 +6,7 @@ import { compareDays, comparisonOf, scopeOf, type Scope } from '../rules/compari
 import { type DayRange, type Period, type PeriodQuery, resolvePeriod } from '../rules/period';
 import { average, type DayValue, round, usualRange, type Week } from '../rules/weekly';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
+import { StagesRepository } from '../stages/stages.repository';
 import type { BodyDto, BodyFatChangeDto, LatestWeekDto } from './body.dto';
 import { firstDay } from './first-day';
 import { DEFAULT_PERIOD } from './period-query';
@@ -26,6 +27,7 @@ export class BodyService {
   constructor(
     private readonly db: DataSource,
     private readonly settings: UserSettingsRepository,
+    private readonly stages: StagesRepository,
   ) {}
 
   async body(userId: string, query: PeriodQuery = DEFAULT_PERIOD, now = new Date()): Promise<BodyDto> {
@@ -34,7 +36,12 @@ export class BodyService {
     const period = resolvePeriod(query, asOf, first);
     const scope = query.compare ? scopeOf(period) : null;
     const read = rangeRead(period, scope);
-    const days = read === null ? [] : await this.days(userId, read);
+    // 7d draws no bands, as its approved image.
+    const bands = period.key === '7d' ? null : period.weeks;
+    const [days, stages] = await Promise.all([
+      read === null ? [] : this.days(userId, read),
+      bands === null ? [] : this.stages.touching(userId, bands),
+    ]);
     const weightDays = days.map(({ day, weight }) => ({ day, value: weight }));
     const bodyFatDays = days.map(({ day, bodyFat }) => ({ day, value: bodyFat }));
     const weight = metric(weightDays, period, 'Sin pesajes');
@@ -46,6 +53,7 @@ export class BodyService {
       comparison: scope && comparisons && comparisonOf(scope, [comparisons.weight, comparisons.bodyFat]),
       weight: { ...weight.shown, limitKg: weightLimitKg, usualRange: usualRange(weight.weeks), comparison: comparisons?.weight ?? null },
       bodyFat: { ...bodyFat.shown, change: change(bodyFat.weeks), comparison: comparisons?.bodyFat ?? null },
+      stages: stages.map(({ id, name, kind, startsOn, endsOn }) => ({ id, name, kind, startsOn, endsOn })),
     };
   }
 

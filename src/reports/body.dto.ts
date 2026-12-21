@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { MetricComparisonDto, PeriodComparisonDto, PeriodDto } from './period.dto';
 import { SeriesDto } from './series.dto';
+import { StageSummaryDto } from '../stages/stages.dto';
 
 export class LatestWeekDto {
   @ApiProperty()
@@ -74,4 +75,10 @@ export class BodyDto {
 
   @ApiProperty()
   bodyFat!: BodyFatDto;
+
+  @ApiProperty({
+    type: [StageSummaryDto],
+    description: 'The stages that touch the weeks of the period, oldest first, with their real dates. Empty in 7d and without a complete week.',
+  })
+  stages!: StageSummaryDto[];
 }

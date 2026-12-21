@@ -22,6 +22,9 @@ export class StageDto implements Stage {
   note!: string | null;
 }
 
+/** A stage without its note, as the screens and the report show it. */
+export class StageSummaryDto extends OmitType(StageDto, ['note']) {}
+
 /** Body of PATCH /stages/:id: any subset of the fields. */
 export class PatchStageDto extends PartialType(OmitType(StageDto, ['id'])) {}
 
