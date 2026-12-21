@@ -26,7 +26,8 @@
     "daily:rebuild:prod": "node dist/cli/rebuild-daily.js",
     "backup:test": "bash scripts/backup-db.test.sh && bash scripts/backup-prod.test.sh",
     "backup:prod": "bash scripts/backup-prod.sh",
-    "history:import": "ts-node scripts/import-health-history.ts"
+    "history:import": "ts-node scripts/import-health-history.ts",
+    "dashboard:compare": "ts-node scripts/compare-dashboard.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
