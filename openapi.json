@@ -547,7 +547,37 @@
     "/activity": {
       "get": {
         "operationId": "ActivityController_get",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "90d by default.",
+            "schema": {
+              "enum": [
+                "7d",
+                "30d",
+                "90d",
+                "ytd",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "compare",
+            "required": false,
+            "in": "query",
+            "description": "none by default. previous compares with the period before, or the first week with the last one.",
+            "schema": {
+              "enum": [
+                "previous",
+                "none"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "What Actividad shows. Without data, 200 with nulls.",
@@ -555,6 +585,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ActivityDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed or repeated parameter (INVALID_PERIOD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
                 }
               }
             }
@@ -1943,6 +1983,167 @@
           "staleSources"
         ]
       },
+      "PeriodDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "90d",
+              "ytd",
+              "all"
+            ]
+          },
+          "range": {
+            "nullable": true,
+            "description": "What the charts cover; null when they are by weeks and none is complete.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "firstDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "First day with data of the screen, whatever the period; null without any."
+          }
+        },
+        "required": [
+          "key",
+          "range",
+          "firstDay"
+        ]
+      },
+      "PeriodComparisonDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "average",
+              "first_last"
+            ],
+            "description": "Average against average, or the first week with data against the last one."
+          },
+          "beforeRange": {
+            "nullable": true,
+            "description": "In first_last, the earliest week of the metrics that compare.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "nowRange": {
+            "nullable": true,
+            "description": "In first_last, the latest week of the metrics that compare.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "beforeRange",
+          "nowRange"
+        ]
+      },
+      "MetricComparisonDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "no_data_to_compare"
+            ]
+          },
+          "beforeRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "nowRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "before": {
+            "type": "number",
+            "nullable": true
+          },
+          "now": {
+            "type": "number",
+            "nullable": true
+          },
+          "change": {
+            "type": "number",
+            "nullable": true,
+            "description": "Now minus before, as both are shown."
+          }
+        },
+        "required": [
+          "status",
+          "beforeRange",
+          "nowRange",
+          "before",
+          "now",
+          "change"
+        ]
+      },
+      "ActivityComparisonsDto": {
+        "type": "object",
+        "properties": {
+          "totalKcal": {
+            "description": "Of total_kcal, active plus basal.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetricComparisonDto"
+              }
+            ]
+          },
+          "steps": {
+            "$ref": "#/components/schemas/MetricComparisonDto"
+          },
+          "sleepMin": {
+            "$ref": "#/components/schemas/MetricComparisonDto"
+          },
+          "vo2max": {
+            "$ref": "#/components/schemas/MetricComparisonDto"
+          },
+          "restingHr": {
+            "$ref": "#/components/schemas/MetricComparisonDto"
+          },
+          "hrvSdnn": {
+            "$ref": "#/components/schemas/MetricComparisonDto"
+          }
+        },
+        "required": [
+          "totalKcal",
+          "steps",
+          "sleepMin",
+          "vo2max",
+          "restingHr",
+          "hrvSdnn"
+        ]
+      },
       "ActivityBarDto": {
         "type": "object",
         "properties": {
@@ -1984,7 +2185,7 @@
           },
           "withData": {
             "type": "number",
-            "description": "Days with data in the 90 days."
+            "description": "Days with data in the days of the period."
           }
         },
         "required": [
@@ -2076,13 +2277,41 @@
           "asOf": {
             "type": "string",
             "format": "date",
-            "description": "The last complete day in Mexico City. Every series covers the 90 days that end on it."
+            "description": "The last complete day in Mexico City. Every series covers the days of the period, which end on it."
+          },
+          "period": {
+            "description": "range is the days of the charts.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodDto"
+              }
+            ]
+          },
+          "comparison": {
+            "nullable": true,
+            "description": "null without compare=previous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodComparisonDto"
+              }
+            ]
+          },
+          "comparisons": {
+            "nullable": true,
+            "description": "null without compare=previous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActivityComparisonsDto"
+              }
+            ]
           },
           "activeKcal": {
             "$ref": "#/components/schemas/SeriesDto"
           },
           "activeKcalBars": {
-            "description": "Oldest first: 9 bars of 7 days, then 27 of one day. A week with fewer than 4 days with data is null.",
+            "description": "Oldest first. In 90d, 9 bars of 7 days and then 27 of one day. Otherwise one per day up to 31 days, one per week up to 26 weeks, and one per calendar month after that. A bar with data in fewer than half of its days is null.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ActivityBarDto"
@@ -2100,7 +2329,7 @@
             "$ref": "#/components/schemas/SeriesDto"
           },
           "stepsBars": {
-            "description": "Oldest first: 9 bars of 7 days, then 27 of one day. A week with fewer than 4 days with data is null.",
+            "description": "Oldest first. In 90d, 9 bars of 7 days and then 27 of one day. Otherwise one per day up to 31 days, one per week up to 26 weeks, and one per calendar month after that. A bar with data in fewer than half of its days is null.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ActivityBarDto"
@@ -2129,7 +2358,7 @@
             ]
           },
           "sleepBars": {
-            "description": "Oldest first: 9 bars of 7 days, then 27 of one day. A week with fewer than 4 days with data is null.",
+            "description": "Oldest first. In 90d, 9 bars of 7 days and then 27 of one day. Otherwise one per day up to 31 days, one per week up to 26 weeks, and one per calendar month after that. A bar with data in fewer than half of its days is null.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ActivityBarDto"
@@ -2166,6 +2395,9 @@
         },
         "required": [
           "asOf",
+          "period",
+          "comparison",
+          "comparisons",
           "activeKcal",
           "activeKcalBars",
           "totalKcalAvg7",
@@ -2181,80 +2413,6 @@
           "sleepGoalNights",
           "fitnessMonthly",
           "last14"
-        ]
-      },
-      "PeriodDto": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "enum": [
-              "7d",
-              "30d",
-              "90d",
-              "ytd",
-              "all"
-            ]
-          },
-          "range": {
-            "nullable": true,
-            "description": "What the charts cover; null when they are by weeks and none is complete.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RangeDto"
-              }
-            ]
-          },
-          "firstDay": {
-            "type": "string",
-            "format": "date",
-            "nullable": true,
-            "description": "First day with data of the screen, whatever the period; null without any."
-          }
-        },
-        "required": [
-          "key",
-          "range",
-          "firstDay"
-        ]
-      },
-      "PeriodComparisonDto": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "average",
-              "first_last"
-            ],
-            "description": "Average against average, or the first week with data against the last one."
-          },
-          "beforeRange": {
-            "nullable": true,
-            "description": "In first_last, the earliest week of the metrics that compare.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RangeDto"
-              }
-            ]
-          },
-          "nowRange": {
-            "nullable": true,
-            "description": "In first_last, the latest week of the metrics that compare.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RangeDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "kind",
-          "beforeRange",
-          "nowRange"
         ]
       },
       "LatestWeekDto": {
@@ -2277,57 +2435,6 @@
           "value",
           "weekStart",
           "lowConfidence"
-        ]
-      },
-      "MetricComparisonDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "ok",
-              "no_data_to_compare"
-            ]
-          },
-          "beforeRange": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RangeDto"
-              }
-            ]
-          },
-          "nowRange": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RangeDto"
-              }
-            ]
-          },
-          "before": {
-            "type": "number",
-            "nullable": true
-          },
-          "now": {
-            "type": "number",
-            "nullable": true
-          },
-          "change": {
-            "type": "number",
-            "nullable": true,
-            "description": "Now minus before, as both are shown."
-          }
-        },
-        "required": [
-          "status",
-          "beforeRange",
-          "nowRange",
-          "before",
-          "now",
-          "change"
         ]
       },
       "UsualRangeDto": {
