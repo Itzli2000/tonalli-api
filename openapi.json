@@ -512,6 +512,37 @@
           "sync"
         ]
       }
+    },
+    "/home": {
+      "get": {
+        "operationId": "HomeController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "What Inicio shows. Without data, 200 with nulls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
     }
   },
   "info": {
@@ -971,6 +1002,422 @@
           "workoutsUpserted",
           "workoutsDeleted",
           "pages"
+        ]
+      },
+      "ComparisonDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "no_data_to_compare"
+            ]
+          },
+          "previous": {
+            "type": "number",
+            "nullable": true
+          },
+          "delta": {
+            "type": "number",
+            "nullable": true,
+            "description": "Current minus previous, as both are shown."
+          },
+          "window": {
+            "type": "string",
+            "enum": [
+              "4w",
+              "30d",
+              "month"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "previous",
+          "delta",
+          "window"
+        ]
+      },
+      "WeeklyIndicatorDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "nullable": true,
+            "description": "null means no data; 0 is a value."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "kg",
+              "%",
+              "kcal",
+              "min",
+              "steps",
+              "sessions"
+            ]
+          },
+          "comparison": {
+            "$ref": "#/components/schemas/ComparisonDto"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day with data in the week shown."
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "The week shown ended more than 7 days ago."
+          }
+        },
+        "required": [
+          "value",
+          "unit",
+          "comparison",
+          "asOf",
+          "stale"
+        ]
+      },
+      "ComparedIndicatorDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "nullable": true,
+            "description": "null means no data; 0 is a value."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "kg",
+              "%",
+              "kcal",
+              "min",
+              "steps",
+              "sessions"
+            ]
+          },
+          "comparison": {
+            "$ref": "#/components/schemas/ComparisonDto"
+          }
+        },
+        "required": [
+          "value",
+          "unit",
+          "comparison"
+        ]
+      },
+      "GoalIndicatorDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "nullable": true,
+            "description": "null means no data; 0 is a value."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "kg",
+              "%",
+              "kcal",
+              "min",
+              "steps",
+              "sessions"
+            ]
+          },
+          "goal": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "unit",
+          "goal"
+        ]
+      },
+      "HomeIndicatorsDto": {
+        "type": "object",
+        "properties": {
+          "weight": {
+            "description": "Average of the latest week with weigh-ins, against 4 weeks earlier.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WeeklyIndicatorDto"
+              }
+            ]
+          },
+          "bodyFat": {
+            "description": "The same, for body fat.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WeeklyIndicatorDto"
+              }
+            ]
+          },
+          "energy": {
+            "description": "Average total energy of 30 days, against the 30 before.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ComparedIndicatorDto"
+              }
+            ]
+          },
+          "sleep": {
+            "description": "Average of 14 nights.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoalIndicatorDto"
+              }
+            ]
+          },
+          "steps": {
+            "description": "Average of 30 days.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoalIndicatorDto"
+              }
+            ]
+          },
+          "strength": {
+            "description": "This calendar month up to asOf, against all of last month.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ComparedIndicatorDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "weight",
+          "bodyFat",
+          "energy",
+          "sleep",
+          "steps",
+          "strength"
+        ]
+      },
+      "RangeDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "PointDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The day, or the Monday of the week."
+          },
+          "value": {
+            "type": "number",
+            "nullable": true,
+            "description": "null means no data: never draw a line through it."
+          },
+          "lowConfidence": {
+            "type": "boolean",
+            "description": "Few days with data behind this value."
+          }
+        },
+        "required": [
+          "date",
+          "value"
+        ]
+      },
+      "GapDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "no_weigh_ins"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "description": "Text for the user, in Spanish."
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "kind",
+          "label"
+        ]
+      },
+      "SeriesDto": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/RangeDto"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointDto"
+            }
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GapDto"
+            }
+          }
+        },
+        "required": [
+          "range",
+          "points",
+          "gaps"
+        ]
+      },
+      "UsualRangeDto": {
+        "type": "object",
+        "properties": {
+          "low": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ]
+      },
+      "WeightAlertDto": {
+        "type": "object",
+        "properties": {
+          "weeksAbove": {
+            "type": "integer"
+          },
+          "limitKg": {
+            "type": "number"
+          },
+          "since": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "weeksAbove",
+          "limitKg",
+          "since"
+        ]
+      },
+      "StaleSourceDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "health",
+              "hevy"
+            ]
+          },
+          "lastDataAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "source",
+          "lastDataAt"
+        ]
+      },
+      "HomeDto": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date",
+            "description": "The last complete day in Mexico City; nothing after it counts."
+          },
+          "indicators": {
+            "$ref": "#/components/schemas/HomeIndicatorsDto"
+          },
+          "marginToLimitKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "Negative above the limit; null without a limit or a weight."
+          },
+          "weightLimitKg": {
+            "type": "number",
+            "nullable": true
+          },
+          "weightSeries": {
+            "description": "The last 12 complete weeks.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "usualRange": {
+            "nullable": true,
+            "description": "Lowest and highest week of the series.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsualRangeDto"
+              }
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "description": "Text for the user, in Spanish."
+          },
+          "weightAlert": {
+            "nullable": true,
+            "description": "Always null until the alert exists (M8).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WeightAlertDto"
+              }
+            ]
+          },
+          "staleSources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaleSourceDto"
+            }
+          }
+        },
+        "required": [
+          "asOf",
+          "indicators",
+          "marginToLimitKg",
+          "weightLimitKg",
+          "weightSeries",
+          "usualRange",
+          "summary",
+          "weightAlert",
+          "staleSources"
         ]
       }
     }

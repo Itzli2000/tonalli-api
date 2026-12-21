@@ -562,7 +562,7 @@ Every chart uses the same shape, so the web app draws gaps the same way everywhe
   "indicators": {
     "weight":   { "value": 72.1, "unit": "kg", "asOf": "2026-12-15", "stale": false,
                   "comparison": { "status": "ok", "previous": 72.6, "delta": -0.5, "window": "4w" } },
-    "bodyFat":  { "value": 24.3, "unit": "%",  "comparison": { "status": "no_data_to_compare" } },
+    "bodyFat":  { "value": 24.3, "unit": "%",  "comparison": { "status": "no_data_to_compare", "previous": null, "delta": null, "window": "4w" } },
     "energy":   { "value": 2410, "unit": "kcal", "comparison": { "status": "ok", "previous": 2350, "delta": 60, "window": "30d" } },
     "sleep":    { "value": 412, "unit": "min", "goal": 420 },
     "steps":    { "value": 11840, "unit": "steps", "goal": 10000 },
@@ -574,6 +574,8 @@ Every chart uses the same shape, so the web app draws gaps the same way everywhe
   "staleSources": []
 }
 ```
+
+The response also has `weightLimitKg`, `weightSeries` (the last 12 complete weeks, shape of 11.2) and `usualRange` (`{ low, high }` or `null`) *(M6a)*.
 
 The numbers are made up. `summary` is user-facing text, so it is in Spanish. `weightAlert`, when it applies: `{ "weeksAbove": 3, "limitKg": 80.0, "since": "2026-11-24" }`; the web app writes the text.
 
