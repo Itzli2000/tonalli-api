@@ -666,6 +666,7 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - **Task 22 was split** into tonalli-web#53 (the period) and #55 (the tables), as the task allowed.
 - **Ejercicio groups its points (B3).** With board B3 approved, Task 7 also sends `points`: one per session up to 40, then one per week, then one per month (design 7.5). #86 added `isRecord`, true when any session of the group is a record.
 - **The months of a period of two dates.** Task 29 left `/training` with 6 months in `custom`. #91 shows the months that the two dates touch, at least 6 and at most 12 (design 7.5).
+- **The sets card of a period without sets.** The API still sends the six groups at 0 (P11), and the comparison table shows 0 in "Ahora". When every group is 0, the card says "Sin series de Hevy en estas semanas" in place of six bars at 0 (tonalli-web#63).
 - **The close documents went first.** Step 8 of Task 32 was written into `feat/m7` before the final PRs to `main`, so each final PR carries its documents. Task 32 stays open until the deploy and Itzli's check on the iPhone.
 
 In all, 16 feature PRs in the API and 22 in the web (one of them a fix and one the end-to-end test), plus 4 of documents in the API.
