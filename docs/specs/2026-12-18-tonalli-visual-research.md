@@ -127,7 +127,7 @@ Canvas with the directions: https://claude.ai/artifact/BLThx2e3xTXCaop8LrXavy (p
 
 ## 9. Mobile wireframes (2026-12-18, approved)
 
-> **Superseded in part (2026-12-21):** the layout of Home and Activity is now in `2026-12-21-horizonte-2-design.md`. The other screens stay as described here until they have a new reference.
+> **Superseded in part (2026-12-21):** the layout of Home and Activity is now in `2026-12-21-horizonte-2-design.md`. Body, Workouts, Exercise, Settings and Login also have an approved Horizonte 2 reference (section 10 of that document).
 
 In the same canvas, page "Wireframes móvil". No color on purpose; the bottom bar and workout links work in prototype mode.
 
