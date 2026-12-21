@@ -110,7 +110,7 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 
 **Home**
 - [ ] The manual dashboard's 6 indicators, with their change and the same calculation window (design, section 6), and the summary sentence. The sentence is built from fixed rules, without AI.
-- [ ] A "strength session" is a Hevy workout or an Apple Watch strength workout from before Hevy was used (before April 18, 2026). A Hevy workout and its copy in Health count once.
+- [ ] A "strength session" is a Hevy workout or an Apple Watch strength workout on a day without a Hevy one *(changed 2026-12-21, before: only until April 18, 2026)*. Cardio is never one. A Hevy workout and its copy in Health count once.
 - [ ] The weight limit alert, when it applies, at the very top.
 - [ ] A visible mark if any source is behind.
 
@@ -221,7 +221,7 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 | # | Question | Owner | Date | Status |
 |---|---|---|---|---|
 | 1 | Does Railway's free plan allow a custom domain, so login works on the iPhone from M3? | Claude (research), Itzli (decide) | Before the tech spec | Answered: no. The Free plan does not give container services a custom domain; the 30-day trial and Hobby do. Decided in the tech spec: move to Hobby at the start of M3, or have Vercel forward API calls from the app's own domain |
-| 2 | What counts as a "strength session" in the Home indicator? | Itzli | Before the tech spec | Closed: Hevy and the watch's strength workouts from before Hevy (see Home) |
+| 2 | What counts as a "strength session" in the Home indicator? | Itzli | Before the tech spec | Closed: Hevy, and the watch's strength workouts on days without Hevy (see Home) |
 | 3 | Do Health Auto Export's REST automations require a paid plan? | Itzli | Before M5 | Closed: yes; trial until 2026-12-25 and then a lifetime license |
 | 4 | Do posts show real or made-up numbers? | Itzli | When writing each post | Closed: made up, or decided per post. No personal medical data appears in a post |
 
