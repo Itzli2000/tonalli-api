@@ -4,7 +4,7 @@ import type { Response } from 'express';
 import { ApiError, type ApiErrorDto } from './api-error';
 
 /**
- * ApiError → { error, message } with its status. Other HttpExceptions keep their
+ * ApiError → { error, message }, and `stage` if it has one, with its status. Other HttpExceptions keep their
  * own body (the 503 of /health, Nest's 404). Anything else is a bug: logged with
  * its details, answered as a 500 that reveals nothing.
  */
@@ -16,7 +16,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const res = host.switchToHttp().getResponse<Response>();
 
     if (exception instanceof ApiError) {
-      const body: ApiErrorDto = { error: exception.code, message: exception.message };
+      const body: ApiErrorDto = { error: exception.code, message: exception.message, stage: exception.stage };
       res.status(exception.getStatus()).json(body);
       return;
     }
