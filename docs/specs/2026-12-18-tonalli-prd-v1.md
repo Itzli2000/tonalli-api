@@ -4,8 +4,8 @@
 |---|---|
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
-| **Version** | v1.4 |
-| **Updated** | 2026-12-19 |
+| **Version** | v1.5 |
+| **Updated** | 2026-12-21 |
 | **Reviewer** | Itzli Molina (product, frontend and backend) |
 
 Related documents: design `docs/specs/2026-12-18-tonalli-design.md` (the data rules in section 7 are part of this PRD and are not repeated here), roadmap `docs/roadmap.md`. The how (tables, endpoints, authentication, deployment) goes in the tech spec, not here.
@@ -123,8 +123,8 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 - [ ] The table of the last 14 days: active, basal, total, steps, exercise minutes and sleep.
 
 **Workouts**
-- [ ] Workouts per month and type, stacked, and a list of workouts with their detail. A Hevy workout and its copy in Health show as one.
-- [ ] Weekly volume per muscle group, counted in sets: 1 for the exercise's primary muscle and 0.5 for each secondary.
+- [ ] Workouts per month and type, in three rows with one scale *(changed 2026-12-21, before: stacked)*, and a list of workouts with their detail. A Hevy workout and its copy in Health show as one.
+- [ ] Weekly volume per muscle group, counted in sets: 1 for the group of the exercise's primary muscle and 0.5 for each other group with a secondary one *(changed 2026-12-21, before: 0.5 for each secondary muscle)*.
 - [ ] Exercise detail: weight and estimated 1RM progression, tonnage (kg × reps) per session and records. The 1RM uses the Epley formula (weight × (1 + reps / 30)) and only sets of 10 reps or fewer. Records are heaviest weight, highest estimated 1RM and best set (weight × reps).
 
 **Settings**
@@ -237,6 +237,7 @@ By sessions, not by dates (detail in `docs/roadmap.md`): PRD approved; wireframe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.5 | 2026-12-21 | Itzli with Claude | Two decisions of M6b: a set counts once per muscle group, and workouts per month are three rows instead of a stacked bar |
 | v1.4 | 2026-12-19 | Itzli with Claude | Translated to English: everything in the repositories is in English; only the app's user-facing text stays in Spanish |
 | v1.3 | 2026-12-18 | Itzli with Claude | Text generalized so the repo can be public: stages use generic kinds (deficit, transition, maintenance, other), the weight limit alert has generic text, the limit is set by the user, and there are no medication names or personal data |
 | v1.2 | 2026-12-18 | Itzli with Claude | Rules for data gaps (vacations, days without the scale or the watch): never invent, no data is different from zero, weight limit alert without counting empty weeks. Approved; to be revisited with real data |

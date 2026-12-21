@@ -123,7 +123,7 @@ The sync runs inside the API:
 
 - **First run (backfill):** the exercise catalog, then every workout page. Hevy pages hold 10 workouts and 100 templates.
 - **Then, every hour at minute 23** (`@Cron('23 * * * *')`): Hevy's workout events since the cursor. Edits replace a workout's exercises and sets, and deletions fill `deleted_at`. The `effective_workouts` view hides deleted workouts.
-- **By hand:** `POST /sync/hevy` with a session. It answers `409 SYNC_IN_PROGRESS` while another run holds the lock.
+- **By hand:** `POST /sync/hevy` with a session, which is what "Sincronizar ahora" in Entrenos calls. It answers `409 SYNC_IN_PROGRESS` while another run holds the lock.
 
 Every Hevy page is stored raw in `raw_payloads` before the clean tables are written. `source_status` keeps the cursor and the last error (`INVALID_HEVY_KEY`, `RATE_LIMITED` or `HEVY_UNAVAILABLE`). The logs show counts only, never workout content or the key:
 

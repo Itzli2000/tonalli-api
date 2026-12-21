@@ -67,7 +67,7 @@ What ui-ux-pro-max proposed on its own for a "health and fitness app" was energe
 | Daily energy | Bars (active) plus line (7-day average of the total) **on the same axis** (both are kcal) | Never two axes |
 | Steps and sleep against a goal | Bars with a goal line; on Home, a meter against the goal | A ratio against a limit = meter, not a donut |
 | Fitness (VO2max, HR, HRV) | **Small multiples**, one per metric | Different scales: never in a single chart |
-| Workouts per month and type | Stacked bars with the palette in a fixed order | Parts that change over time |
+| Workouts per month and type | Three rows of bars with one scale *(changed 2026-12-21, before: stacked bars)* | Each type can be compared between months |
 | Volume per muscle group | Sorted horizontal bars, a single hue | Comparing magnitudes, not identities |
 | Comparing periods | Before-and-after pairs per indicator (dumbbell), or the figure with its change | Before against after, per thing |
 | Exercise progression | Estimated 1RM line with records marked | A trend with events |

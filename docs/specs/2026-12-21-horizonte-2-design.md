@@ -1,6 +1,6 @@
 # Horizonte 2: the design of Inicio and Actividad
 
-Date: 2026-12-21. Status: approved by Itzli; Inicio, Actividad and the navigation are live since 2026-12-21, the other screens are not built yet. Parent documents: visual research (`2026-12-18-tonalli-visual-research.md`), M6a design (`2026-12-20-m6a-design.md`), tech spec (section 12). Build order: M6a plan, Task 10.
+Date: 2026-12-21. Status: approved by Itzli; Inicio, Actividad, the navigation, Cuerpo, Entrenos and Ejercicio are live since 2026-12-21; Ajustes and Login are not built in this design yet. Parent documents: visual research (`2026-12-18-tonalli-visual-research.md`), M6a design (`2026-12-20-m6a-design.md`), tech spec (section 12). Build order: M6a plan, Task 10.
 
 **All data in the images is made up**, the weight limit included. The images show the final state, without motion, at twice their size in pixels. UI text is quoted in Spanish, as it appears in the app.
 
@@ -40,7 +40,7 @@ When the screen was built, that fault was "fixed" with a gradient in pixels, and
 - **Reading a week:** hover or touch shows a vertical guide and a label with the week and its value.
 - **Indicators:** rows separated by thin rules, in this order: Sueño, Pasos, Grasa, Gasto diario, Fuerza este mes. Sleep and steps have a meter where the full bar is the goal. At 1280 px the five sit in one row, separated by vertical rules.
 - **Desktop:** the figure on the left and the summary sentence on the right; the horizon takes the full width below them.
-- **Navigation:** sections that do not exist yet are dimmed, without "Próximamente".
+- **Navigation:** sections that do not exist yet are dimmed, without "Próximamente". *Since M6b every section exists, so none is dimmed.*
 
 ### Edge cases
 
@@ -126,7 +126,7 @@ One curve for everything: `cubic-bezier(.22, 1, .36, 1)`, with no bounce.
 | A value that changes on reload | The mark goes from the old value to the new one | 250 ms | on arrival |
 | Reading a point | Guide and label | none | on hover or touch |
 
-The approved spec also gives times for a separate weight line (700 ms, from 150 ms) and its last point (150 ms, from 800 ms). Inicio no longer has that chart; they are kept for Cuerpo.
+The approved spec also gives times for a separate weight line (700 ms, from 150 ms) and its last point (150 ms, from 800 ms). Inicio no longer has that chart; Cuerpo uses them.
 
 **The sequence does not run:**
 
@@ -154,16 +154,16 @@ They are in the approved Actividad images. Do not copy them.
 
 ## 10. The other screens
 
-Itzli approved the images of Cuerpo, Entrenos, Ejercicio, Ajustes and Login on 2026-12-21. With them, Horizonte 2 is the reference for the whole app. They are **not part of this round**, which covers Inicio, Actividad and the navigation; each one is built in its own milestone. The images are not in this repo yet.
+Itzli approved the images of Cuerpo, Entrenos, Ejercicio, Ajustes and Login on 2026-12-21. With them, Horizonte 2 is the reference for the whole app. They are **not part of this round**, which covers Inicio, Actividad and the navigation; each one is built in its own milestone. Cuerpo, Entrenos and Ejercicio were built in M6b (`2026-12-21-m6b-design.md`). The images are not in this repo yet.
 
 What they add:
 
 - **New shadcn components:** `Badge`, `Field`, `ToggleGroup`, `Switch` and `Accordion`.
-- **Data the API does not have yet:** the list of sources, stages, the number of weeks before the alert, the theme choice in the web, deleting the data, and almost everything in Cuerpo, Entrenos and Ejercicio.
+- **Data the API does not have yet:** the list of sources, stages, the number of weeks before the alert, the theme choice in the web, deleting the data, and the scale data of Cuerpo.
 
 Still without a reference, so not to be coded without one:
 
-- The loading, error and empty states of those five screens, the "Comparar" switch turned on, and the dialog that deletes the data.
+- The loading, error and empty states of Ajustes and Login (the ones of the other three are in the M6b design, section 6), the "Comparar" switch turned on, and the dialog that deletes the data.
 - **States of Inicio and Actividad:** stale source, no limit set, loading, error, and Actividad without data have no image. They are built with the shadcn components and shown in the pull requests of tonalli-web.
 - The edge cases of Inicio are drawn in light only, and only "above the limit" at 1280 px.
 
@@ -178,4 +178,4 @@ Itzli decided these on 2026-12-21.
 5. **`Skeleton` does not pulse.** This is an exception to the rule of keeping shadcn's default classes: the motion spec wins.
 6. **Weeks with fewer than 3 weigh-ins** (`lowConfidence`) keep a hollow dot in the horizon, as in the old weight card. The approved images do not show it.
 
-**Still open:** the usual range. Today it goes from the lowest to the highest of the 12 weeks, so the band always covers the whole line. The proposal is the middle half of the weeks. It waits for Cuerpo, the only screen that will draw it.
+7. **The usual range is the middle half of the weeks** *(decided with M6b)*. Before, it went from the lowest to the highest week, so the band always covered the whole line. Only Cuerpo draws it (`2026-12-21-m6b-design.md`, decision 4).

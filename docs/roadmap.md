@@ -10,7 +10,7 @@ Design: `docs/specs/2026-12-18-tonalli-design.md`. Sessions of 1 to 2 hours, one
 | **M4. Hevy** | Full workout history in Postgres and scheduled change-based sync | 3 | HTTP clients, pagination, idempotency, scheduled jobs | "Syncing with a third-party API" |
 | **M5. Apple Health** | Endpoint that receives Health Auto Export, raw data stored, XML history import | 3 to 4 | Ingestion, raw vs. clean data, large imports | — |
 | **M6. Rules and dashboard replica** | The data rules applied in the API with tests; the manual dashboard views working with real data | 3 to 4 | Business rules, aggregation SQL | "The hidden rules of my data" |
-| **M7. Explorable app** | Periods, comparison, stages, exercise detail, volume per muscle group | 3 to 4 | Endpoint design with filters, SQL by period | — |
+| **M7. Explorable app** | Periods, comparison and stages *(exercise detail and volume per muscle group moved to M6b)* | 3 to 4 | Endpoint design with filters, SQL by period | — |
 | **M8. Version 1 wrap-up** | Renpho CSV, source status, weight limit alert, extras if time allows | 3 | File uploads, monitoring, rules | Series retrospective |
 
 **Approximate total:** 23 to 28 sessions, about 5 to 7 months at one session per week.
@@ -23,7 +23,9 @@ Design: `docs/specs/2026-12-18-tonalli-design.md`. Sessions of 1 to 2 hours, one
 
 **M4 closed 2026-12-20:** backfill and hourly events (edits and deletions) checked in production. Next: M5 (`docs/plans/2026-12-20-m5-apple-health.md`).
 
-**M6a closed 2026-12-21:** M6 was split in two. M6a is live: the daily table, Inicio, Actividad and the goals in Ajustes (`docs/plans/2026-12-20-m6a-daily-table-inicio-actividad.md`). The PRD metric is met: the 6 indicators are within 1% of the manual dashboard (`docs/runbooks/compare-dashboard.md`). Next: M6b, Cuerpo and Entrenos with the exercise detail. Its design (`docs/specs/2026-12-21-m6b-design.md`) and plan (`docs/plans/2026-12-21-m6b-cuerpo-entrenos.md`) wait for Itzli's decisions.
+**M6a closed 2026-12-21:** M6 was split in two. M6a is live: the daily table, Inicio, Actividad and the goals in Ajustes (`docs/plans/2026-12-20-m6a-daily-table-inicio-actividad.md`). The PRD metric is met: the 6 indicators are within 1% of the manual dashboard (`docs/runbooks/compare-dashboard.md`).
+
+**M6b closed 2026-12-21:** Cuerpo, Entrenos and Ejercicio are live, with "Sincronizar ahora" (`docs/specs/2026-12-21-m6b-design.md`, `docs/plans/2026-12-21-m6b-cuerpo-entrenos.md`). Two pieces came from M7: sets per muscle group and the exercise detail. Still to confirm: a sync after a workout, and one session and one record compared with Hevy. With M6b, M6 is done. Next: M7. M5 stays open until iOS runs the Health export by itself.
 
 **Change 2026-12-20:** M4 went live while the workspace is still on Railway's 30-day trial, which does not sleep services, so the hourly sync runs. The move to Hobby with a 10 USD limit is still due before the trial ends (mid-January 2027). Backups are a weekly encrypted `pg_dump` from the Mac (`docs/runbooks/backups.md`), because Railway's backups are a Pro feature.
 
