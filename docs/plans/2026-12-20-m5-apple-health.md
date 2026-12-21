@@ -41,7 +41,7 @@
 
 ## Changes to the tech spec
 
-- **Cutover (open question 4, confirmed by Itzli 2026-12-20):** the XML covers days **up to 2026-12-17**, the day before the export was made; Health Auto Export covers **from 2026-12-18**. The script refuses days after `--until`. Health Auto Export still wins if a day arrives both ways.
+- **Cutover (open question 4, confirmed by Itzli 2026-12-20):** the XML covers days **up to 2026-12-17**, the day before the export was made; Health Auto Export covers **from 2026-12-18**. The script refuses days after `--until`. Health Auto Export still wins if a day arrives both ways. *Changed 2026-12-21 (#43): the day decides, not the source. Health Auto Export resends its last 7 days, and that replaced history days.*
 - **Which user:** the ingestion token is not tied to a user. Ingestion writes for the only row in `users`; if there are zero or several, it answers 500 `INGEST_USER_UNRESOLVED` and stores nothing. A per-user token is left for the day Tonalli has a second user.
 - **`sleep_nights` gains `origin`** (`'hae_aggregate' | 'xml_watch'`), so a history night never overwrites a Health Auto Export night, the same rule as `daily_metric_values`.
 - **Health workouts from the XML have no Health id.** Their `external_id` is `xml:` + the first 32 hex characters of SHA-256(`activityType|startDate|sourceName`), stable across reruns. The cutover keeps them from overlapping with Health Auto Export's ids.
@@ -69,7 +69,7 @@ No code.
 - [x] **Step 2 (Itzli, iPhone):** check that the three automations exist (Health Metrics aggregated by day, Health Metrics non-aggregated with weight, body fat and lean mass, Workouts without routes), all JSON, energy in **kcal**, all with the same URL and `Authorization: Bearer` header. Leave them **off** until Task 8.
 
   *Done 2026-12-20: all three point to `https://api.tonalli.codigo-obsidiana.dev/ingest/health-auto-export`, JSON v2, last 7 days, once a day with a 9:30 reminder (the app must be opened for them to run). The workouts one includes workout metrics grouped by minute: Task 8 checks the payload size against the 5 MB limit. Energy units were checked against the XML for the same days: the earlier sample really was kJ (ratio 4.18), but reports online describe workout exports labeling kcal values as "kJ", so Task 8 compares one day and one workout against the Health app before trusting the unit.*
-- [ ] **Step 3:** mark open questions 3 (answered in M3: custom header works; no retry on manual exports; automations run only with the iPhone unlocked) and 4 in the tech spec, in Task 8's docs PR.
+- [x] **Step 3:** mark open questions 3 (answered in M3: custom header works; no retry on manual exports; automations run only with the iPhone unlocked) and 4 in the tech spec, in Task 8's docs PR.
 
 ### Task 2: Health tables, `HealthRepository` and workout merging
 
@@ -90,14 +90,14 @@ No code.
 - `HealthRepository.upsertDailyValues(userId, origin, rows, rawId)`, `upsertBodyMeasurements(userId, rows, rawId)`, `upsertSleepNights(userId, origin, rows, rawId)`; all `Promise<void>`, one statement each with `jsonb_to_recordset`, as M4 did.
 - `WorkoutsRepository.storeRaw(userId, source: 'hevy'|'health_auto_export'|'health_history', kind, body)` (existing Hevy callers pass `'hevy'`), `upsertHealthWorkouts(userId, rows, rawId)`, `mergeHealthCopies(userId): Promise<number>` (rows changed).
 
-- [ ] **Step 1: Write the failing e2e tests** in `test/health-repository.e2e-spec.ts`:
+- [x] **Step 1: Write the failing e2e tests** in `test/health-repository.e2e-spec.ts`:
   - `xml_watch` value for a day, then `hae_aggregate` for the same day → value and origin are Health Auto Export's; the reverse order → still Health Auto Export's.
   - the same for `sleep_nights` by `wake_day`.
   - two weigh-ins on the same day at different times → two rows; the same `measuredAt` twice → one row.
   - a Health strength workout from `'Hevy'` overlapping a Hevy workout → `merged_into_id` set, whether the Health row was inserted before or after the Hevy one (`mergeHealthCopies` called after both); mark the Hevy workout deleted and merge again → `merged_into_id` null; a Health `walking` workout overlapping it → never merged.
-- [ ] **Step 2:** run `pnpm test:e2e -- health-repository` and watch them fail (tables do not exist).
-- [ ] **Step 3: Migration** with tech spec 8.3's `daily_metric_values`, `body_measurements`, `sleep_nights` plus `origin text NOT NULL CHECK (origin IN ('hae_aggregate','xml_watch'))` on `sleep_nights`. `down` drops them. `renpho_measurements` waits for M8.
-- [ ] **Step 4: Repository.** "Health Auto Export wins" is one clause: `ON CONFLICT … DO UPDATE SET … WHERE <table>.origin = 'xml_watch' OR EXCLUDED.origin = 'hae_aggregate'`. `mergeHealthCopies`:
+- [x] **Step 2:** run `pnpm test:e2e -- health-repository` and watch them fail (tables do not exist).
+- [x] **Step 3: Migration** with tech spec 8.3's `daily_metric_values`, `body_measurements`, `sleep_nights` plus `origin text NOT NULL CHECK (origin IN ('hae_aggregate','xml_watch'))` on `sleep_nights`. `down` drops them. `renpho_measurements` waits for M8.
+- [x] **Step 4: Repository.** "Health Auto Export wins" is one clause: `ON CONFLICT … DO UPDATE SET … WHERE <table>.origin = 'xml_watch' OR EXCLUDED.origin = 'hae_aggregate'`. `mergeHealthCopies`:
 
   ```sql
   UPDATE workouts h SET merged_into_id = (
@@ -109,8 +109,10 @@ No code.
     AND h.source_name = 'Hevy' AND h.activity_type = 'strength'
     AND merged_into_id IS DISTINCT FROM (…same subquery…)
   ```
-- [ ] **Step 5:** e2e tests pass; `pnpm migration:revert && pnpm migration:run` works; full `pnpm test`, lint, typecheck, build.
-- [ ] **Step 6: Commit and PR** `feat: add health tables and workout merging`.
+- [x] **Step 5:** e2e tests pass; `pnpm migration:revert && pnpm migration:run` works; full `pnpm test`, lint, typecheck, build.
+- [x] **Step 6: Commit and PR** `feat: add health tables and workout merging`.
+
+*Done 2026-12-20 in #34 (tables, repository) and #35 (raw per source, merging). The "Health Auto Export wins" clause of Step 4 was replaced in #43 by the cutover date.*
 
 ### Task 3: Health Auto Export JSON → rows (pure)
 
@@ -126,11 +128,13 @@ Shapes, from the real export (structure only):
 - `Metric { name, units, data: Point[] }`, `Point { date, qty, source }`; for `sleep_analysis`, `Point { date, sleepStart, sleepEnd, totalSleep, core, deep, rem, awake, source }` in **hours**. `wakeDay` = the local day of `date`.
 - `Workout { id, name, start, end, source: { name }, activities: [{ activityType }], activeEnergyBurned: { qty, units }, avgHeartRate: { qty }, maxHeartRate: { qty } }`; any of the last three may be missing or null.
 
-- [ ] **Step 1: Failing tests:** `parseHaeDate` with U+202F and with a normal space; `12:00:00 am` → 00:00, `12:30:00 pm` → 12:30, `11:59:59 pm -0600` and the next `12:00:00 am -0600` give different `toLocalDay`; garbage throws. `toKcal(4184, 'kJ') === 1000`, `toKcal(10, 'kcal') === 10`, `toKcal(1, 'Cal/s') === null`. `mapHaeBody` on fixtures: aggregated body → 7 daily metrics + one sleep night (minutes = hours × 60, rounded); samples body → body measurements; workouts body → one `strength` from `Hevy` and one `cardio_dance`; unknown metric names appear in `ignored`; `{}` throws; `{ data: {} }` → empty rows.
-- [ ] **Step 2:** `pnpm test -- health-data` fails.
-- [ ] **Step 3:** implement. `parseHaeDate` normalizes U+202F to a space, then parses with one regex (no date library).
-- [ ] **Step 4:** tests pass; lint, typecheck.
-- [ ] **Step 5: Commit and PR** `feat: map health auto export json to rows`.
+- [x] **Step 1: Failing tests:** `parseHaeDate` with U+202F and with a normal space; `12:00:00 am` → 00:00, `12:30:00 pm` → 12:30, `11:59:59 pm -0600` and the next `12:00:00 am -0600` give different `toLocalDay`; garbage throws. `toKcal(4184, 'kJ') === 1000`, `toKcal(10, 'kcal') === 10`, `toKcal(1, 'Cal/s') === null`. `mapHaeBody` on fixtures: aggregated body → 7 daily metrics + one sleep night (minutes = hours × 60, rounded); samples body → body measurements; workouts body → one `strength` from `Hevy` and one `cardio_dance`; unknown metric names appear in `ignored`; `{}` throws; `{ data: {} }` → empty rows.
+- [x] **Step 2:** `pnpm test -- health-data` fails.
+- [x] **Step 3:** implement. `parseHaeDate` normalizes U+202F to a space, then parses with one regex (no date library).
+- [x] **Step 4:** tests pass; lint, typecheck.
+- [x] **Step 5: Commit and PR** `feat: map health auto export json to rows`.
+
+*Done 2026-12-20 in #36. `toKcal` and `normalizeActivityType` share `hae-units.ts`, and the fixtures are TypeScript.*
 
 ### Task 4: `POST /ingest/health-auto-export` stores for real
 
@@ -142,11 +146,13 @@ Shapes, from the real export (structure only):
 - Consumes: Tasks 2 and 3.
 - Produces: `HealthIngestService.ingest(source: 'health_auto_export'|'health_history', kind: 'aggregated'|'samples'|'workout'|'day_batch', body: unknown, map: (body) => HealthRows): Promise<{ stored: boolean; duplicate: boolean }>`; `resolveIngestUser(db): Promise<string>`; `IngestReceiptDto { stored: boolean; duplicate: boolean }`.
 
-- [ ] **Step 1: Failing e2e tests:** valid token + aggregated fixture → 200 `{ stored: true, duplicate: false }` and rows in `daily_metric_values`; same body again → `{ stored: false, duplicate: true }` and no new rows; malformed body (`{ data: { metrics: [{ name: 'step_count', data: 'x' }] } }`) → 422 `INVALID_PAYLOAD`, a `raw_payloads` row with `error`, `source_status('health').last_error` set; two users in `users` → 500 `INGEST_USER_UNRESOLVED`; a Hevy-sourced strength workout ends merged; `source_status('health').last_data_at` updated on success.
-- [ ] **Step 2:** watch them fail.
-- [ ] **Step 3:** implement the pipeline. `kind` comes from the body: `workouts` present → `workout`; a body measurement metric present → `samples`; else `aggregated`. Raw is stored first, outside the cleaning transaction; cleaning, merging and `source_status` run in one transaction; on `InvalidHealthPayloadError`, update `raw_payloads.error` and `source_status.last_error`/`last_error_at`, then 422. Log only counts.
-- [ ] **Step 4:** tests pass; `pnpm openapi:export` and commit `openapi.json`; full checks; `node dist/main` and a `curl` with a made-up body against the compiled API.
-- [ ] **Step 5: Commit and PR** `feat: store health auto export data`.
+- [x] **Step 1: Failing e2e tests:** valid token + aggregated fixture → 200 `{ stored: true, duplicate: false }` and rows in `daily_metric_values`; same body again → `{ stored: false, duplicate: true }` and no new rows; malformed body (`{ data: { metrics: [{ name: 'step_count', data: 'x' }] } }`) → 422 `INVALID_PAYLOAD`, a `raw_payloads` row with `error`, `source_status('health').last_error` set; two users in `users` → 500 `INGEST_USER_UNRESOLVED`; a Hevy-sourced strength workout ends merged; `source_status('health').last_data_at` updated on success.
+- [x] **Step 2:** watch them fail.
+- [x] **Step 3:** implement the pipeline. `kind` comes from the body: `workouts` present → `workout`; a body measurement metric present → `samples`; else `aggregated`. Raw is stored first, outside the cleaning transaction; cleaning, merging and `source_status` run in one transaction; on `InvalidHealthPayloadError`, update `raw_payloads.error` and `source_status.last_error`/`last_error_at`, then 422. Log only counts.
+- [x] **Step 4:** tests pass; `pnpm openapi:export` and commit `openapi.json`; full checks; `node dist/main` and a `curl` with a made-up body against the compiled API.
+- [x] **Step 5: Commit and PR** `feat: store health auto export data`.
+
+*Done 2026-12-20 in #37, without the transaction of Step 3: each upsert can run twice, and a body counts as duplicate only when its raw row has `processed_at`.*
 
 ### Task 5: `POST /ingest/health-history`
 
@@ -158,11 +164,13 @@ Shapes, from the real export (structure only):
 - Consumes: `HealthIngestService.ingest` (Task 4).
 - Produces: `HistoryBatchDto { month: string /* YYYY-MM */; dailyValues: DailyValueRow[]; bodyMeasurements: BodyMeasurementRow[]; sleepNights: SleepNightRow[]; workouts: HealthWorkoutRow[] }` with dates as ISO strings and `class-validator` rules (metric names from the table above, `day`/`wakeDay` inside `month`); `mapHistoryBatch(dto): HealthRows`. The script in Task 6 sends exactly this shape.
 
-- [ ] **Step 1: Failing e2e tests:** a batch → 200 and rows with origin `xml_watch`; the same batch again → `duplicate: true`; a day already sent by Health Auto Export keeps its value; a `day` outside `month` → 422; no token → 401.
-- [ ] **Step 2:** watch them fail.
-- [ ] **Step 3:** implement; same pipeline, `source = 'health_history'`, `kind = 'day_batch'`.
-- [ ] **Step 4:** tests pass; `openapi:export`; full checks.
-- [ ] **Step 5: Commit and PR** `feat: receive health history batches`.
+- [x] **Step 1: Failing e2e tests:** a batch → 200 and rows with origin `xml_watch`; the same batch again → `duplicate: true`; a day already sent by Health Auto Export keeps its value; a `day` outside `month` → 422; no token → 401.
+- [x] **Step 2:** watch them fail.
+- [x] **Step 3:** implement; same pipeline, `source = 'health_history'`, `kind = 'day_batch'`.
+- [x] **Step 4:** tests pass; `openapi:export`; full checks.
+- [x] **Step 5: Commit and PR** `feat: receive health history batches`.
+
+*Done 2026-12-20 in #38. A pure mapper validates the batch instead of `class-validator`, so a bad one is also kept raw. Since #43, a history day before the cutover replaces one from Health Auto Export.*
 
 ### Task 6: History script, dry run
 
@@ -182,11 +190,13 @@ Rules the summarizer applies:
 - Days outside `[from, until]` are skipped and counted.
 - `--dry-run` prints one line per month: days with steps, total steps, average active kcal, weigh-ins, nights, workouts by type. Numbers stay in the terminal, never in the repo.
 
-- [ ] **Step 1: Failing tests** over `mini-export.xml`: an iPhone step record is ignored; two watch records on one day sum; a record at `2026-01-31 23:30:00 -0600` lands on January; a sleep sample ending 06:10 goes to that day and one ending 23:50 to the next; `InBed` is ignored; a strength workout from `Hevy` gives `activityType: 'strength'`, the same `externalId` on a second run; a day after `until` is skipped; batches are split by month.
-- [ ] **Step 2:** watch them fail.
-- [ ] **Step 3:** implement; the CLI streams with `sax.createStream(true)` and never holds the file.
-- [ ] **Step 4:** tests pass. **Itzli runs** `pnpm history:import ~/Desktop/muestras-salud/apple_health_export/exportar.xml --from 2025-09-03 --until 2026-12-17 --dry-run` and compares a few months against the manual dashboard (PRD metric: difference ≤ 1%). Note time and memory (`/usr/bin/time -l`) in the PR, not the values.
-- [ ] **Step 5: Commit and PR** `feat: summarize the health xml export by month`.
+- [x] **Step 1: Failing tests** over `mini-export.xml`: an iPhone step record is ignored; two watch records on one day sum; a record at `2026-01-31 23:30:00 -0600` lands on January; a sleep sample ending 06:10 goes to that day and one ending 23:50 to the next; `InBed` is ignored; a strength workout from `Hevy` gives `activityType: 'strength'`, the same `externalId` on a second run; a day after `until` is skipped; batches are split by month.
+- [x] **Step 2:** watch them fail.
+- [x] **Step 3:** implement; the CLI streams with `sax.createStream(true)` and never holds the file.
+- [x] **Step 4:** tests pass. **Itzli runs** `pnpm history:import ~/Desktop/muestras-salud/apple_health_export/exportar.xml --from 2025-09-03 --until 2026-12-17 --dry-run` and compares a few months against the manual dashboard (PRD metric: difference ≤ 1%). Note time and memory (`/usr/bin/time -l`) in the PR, not the values.
+- [x] **Step 5: Commit and PR** `feat: summarize the health xml export by month`.
+
+*Done 2026-12-20 in #39, with the time, the memory and the comparison with the dashboard in the PR. #44 later accepted resting heart rate and VO2max without a device.*
 
 ### Task 7: History import, local then production
 
@@ -199,12 +209,20 @@ Rules the summarizer applies:
 - [x] **Step 1: Failing test:** the sender posts each batch in month order to `<api>/ingest/health-history` with `Authorization: Bearer`, stops at the first non-200 and prints the month and error code (fake `fetch`).
 - [x] **Step 2:** implement; no retries (a rerun is safe: upserts and the raw hash).
 - [x] **Step 3: Local:** `docker compose up -d --wait db`, migrations, local user, run against `http://localhost:3000`, run it again and check every batch says `duplicate`. Count rows per table; compare months with the dry run.
-- [ ] **Step 4: Production (Itzli OKs first):** `pnpm backup:prod`, then run against `https://api.tonalli.codigo-obsidiana.dev`. Check counts with `railql-query` (counts only).
+- [x] **Step 4: Production (Itzli OKs first):** `pnpm backup:prod`, then run against `https://api.tonalli.codigo-obsidiana.dev`. Check counts with `railql-query` (counts only).
+
+  *Done 2026-12-20, after a backup: every month was stored, with no error in `raw_payloads`, and the rows per table matched the local run. The counts were read with `psql` over `railway ssh`, because `railql-query` does not read tables. Imported again on 2026-12-21 after #44.*
 - [x] **Step 5:** runbook with the exact commands. **PR** `feat: send health history batches to the api`.
 
 ### Task 8: Turn on Health Auto Export in production and close M5
 
-- [ ] **Step 1 (Itzli, iPhone):** turn the three automations on; run a manual export of each from 2026-12-18 to today.
-- [ ] **Step 2:** Railway logs show three ingestions with counts and no errors; `source_status('health')` has `last_data_at` and no `last_error`; the Hevy-sourced strength workouts since 2026-12-18 are merged (count of `apple_health` rows with `source_name = 'Hevy'` and null `merged_into_id` is 0).
-- [ ] **Step 3:** after a day with automations on, an automatic (not manual) run arrived. Note how often iOS ran them.
-- [ ] **Step 4: Docs PR** `docs: close m5`: tech spec 8.3, 9.1, 9.2 and open questions 3 and 4 with "Changes to the tech spec" above, roadmap, tick this plan with real log lines (counts only), M5 learning note draft for Itzli to correct.
+- [x] **Step 1 (Itzli, iPhone):** turn the three automations on; run a manual export of each from 2026-12-18 to today.
+
+  *Done 2026-12-20. One day of active energy and the workouts checked match the Health app, so the kJ conversion is right. The payloads are far below the 5 MB limit.*
+- [x] **Step 2:** Railway logs show three ingestions with counts and no errors; `source_status('health')` has `last_data_at` and no `last_error`; the Hevy-sourced strength workouts since 2026-12-18 are merged (count of `apple_health` rows with `source_name = 'Hevy'` and null `merged_into_id` is 0).
+
+  *Done: the three bodies are in `raw_payloads`, processed and without errors, and `source_status` has no error. No Hevy copy is left unmerged; the first real pairs from Health Auto Export arrived on 2026-12-21.*
+- [x] **Step 3:** after a day with automations on, an automatic (not manual) run arrived. Note how often iOS ran them.
+
+  *Done 2026-12-21: Itzli confirmed that the run received at 11:48 (Mexico City) was made by the app on its own. The three automations arrived, without errors. One automatic run is confirmed; how regularly iOS runs them over several days is not known.*
+- [x] **Step 4: Docs PR** `docs: close m5`: tech spec 8.3, 9.1, 9.2 and open questions 3 and 4 with "Changes to the tech spec" above, roadmap, tick this plan, M5 learning note draft for Itzli to correct. *No log lines or counts: they left the documents in #71.*

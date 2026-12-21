@@ -39,4 +39,4 @@ The tests of each route passed, because each one checked its own route. It came 
 
 - Sync from Entrenos after a workout, and compare one session and one record with Hevy.
 - Assisted exercises add the help of the machine as kilos, to match Hevy. Not checked against a real session.
-- Next: M7, with periods, comparison and stages. M5 is still open.
+- Next: M7, with periods, comparison and stages.
