@@ -321,5 +321,21 @@ describe('GET /activity', () => {
         nowRange: { from: '2026-09-28', to: LAST_DAY },
       });
     });
+
+    it('custom that ends in the past keeps everything inside its dates', async () => {
+      // Days with data before, inside and after the period, which ends a year before yesterday.
+      await everyDay('2025-11-10', '2025-12-20', (date) => ({ steps: date <= '2025-12-02' ? 9000 : 12000, sleep_min: 480 }));
+      await app.get(UserSettingsRepository).update(userId, { stepsGoal: 10000, sleepGoalMin: 450 });
+      const result = await activity({ key: 'custom', compare: false, from: '2025-11-21', to: '2025-12-02' });
+      expect(result.stepsBars).toHaveLength(12);
+      expect(result.stepsBars.every(({ unit }) => unit === 'day')).toBe(true);
+      expect(result.stepsBars.at(-1)).toMatchObject({ from: '2025-12-02', to: '2025-12-02', value: 9000 });
+      for (const series of [result.steps, result.stepsAvg7, result.sleep, result.activeKcal, result.totalKcalAvg7]) {
+        expect(series.points.filter(({ date }) => date < '2025-11-21' || date > '2025-12-02')).toEqual([]);
+      }
+      expect(result.stepsAvg7.points).toHaveLength(12);
+      expect(result.stepsGoalDays).toEqual({ reached: 0, withData: 12 });
+      expect(result.sleepGoalNights).toEqual({ reached: 12, withData: 12 });
+    });
   });
 });
