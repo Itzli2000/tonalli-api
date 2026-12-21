@@ -649,7 +649,37 @@
     "/training": {
       "get": {
         "operationId": "TrainingController_get",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "90d by default.",
+            "schema": {
+              "enum": [
+                "7d",
+                "30d",
+                "90d",
+                "ytd",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "compare",
+            "required": false,
+            "in": "query",
+            "description": "none by default. previous compares with the period before, or the first week with the last one.",
+            "schema": {
+              "enum": [
+                "previous",
+                "none"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The two cards of Entrenos and the state of Hevy. Without data, 200 with nulls.",
@@ -657,6 +687,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TrainingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed or repeated parameter (INVALID_PERIOD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
                 }
               }
             }
@@ -2604,7 +2644,7 @@
         "properties": {
           "weeks": {
             "type": "integer",
-            "description": "Complete weeks behind the average: 13, or fewer since the first Hevy workout."
+            "description": "Complete weeks of the period behind the average, from the week of the first Hevy workout on."
           },
           "groups": {
             "description": "Most sets first. Always the six groups; other only above 0.",
@@ -2643,6 +2683,73 @@
           "failing"
         ]
       },
+      "ComparisonRowDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "before": {
+            "type": "number"
+          },
+          "now": {
+            "type": "number"
+          },
+          "change": {
+            "type": "number",
+            "description": "Now minus before, as both are shown."
+          }
+        },
+        "required": [
+          "key",
+          "before",
+          "now",
+          "change"
+        ]
+      },
+      "RowsComparisonDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "no_data_to_compare"
+            ]
+          },
+          "beforeRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "nowRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "rows": {
+            "description": "Empty with no_data_to_compare.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComparisonRowDto"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "beforeRange",
+          "nowRange",
+          "rows"
+        ]
+      },
       "TrainingDto": {
         "type": "object",
         "properties": {
@@ -2652,7 +2759,7 @@
             "description": "The last complete day in Mexico City; nothing after it counts."
           },
           "months": {
-            "description": "Six months, oldest first, up to asOf. null before the first day with data; 0 is a month without workouts.",
+            "description": "Oldest first, up to asOf: 6 months, the months of the year in ytd and 12 in all. null before the first day with data; 0 is a month without workouts.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TrainingMonthDto"
@@ -2660,7 +2767,7 @@
           },
           "muscles": {
             "nullable": true,
-            "description": "null without Hevy workouts in those weeks.",
+            "description": "null without a Hevy workout up to the end of the period, or without a complete week in it. A week without sets is 0.",
             "type": "object",
             "allOf": [
               {
@@ -2670,13 +2777,55 @@
           },
           "hevy": {
             "$ref": "#/components/schemas/HevyStateDto"
+          },
+          "period": {
+            "description": "range is whole weeks: those of muscles and of the comparison.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodDto"
+              }
+            ]
+          },
+          "comparison": {
+            "nullable": true,
+            "description": "null without compare.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodComparisonDto"
+              }
+            ]
+          },
+          "workoutsComparison": {
+            "nullable": true,
+            "description": "strength, cardio and other per week. null without compare.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RowsComparisonDto"
+              }
+            ]
+          },
+          "setsComparison": {
+            "nullable": true,
+            "description": "Sets per week: all first, then the groups in the order of muscles; other only above 0 on a side. null without compare.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RowsComparisonDto"
+              }
+            ]
           }
         },
         "required": [
           "asOf",
           "months",
           "muscles",
-          "hevy"
+          "hevy",
+          "period",
+          "comparison",
+          "workoutsComparison",
+          "setsComparison"
         ]
       },
       "WorkoutRowDto": {
