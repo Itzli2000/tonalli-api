@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { MuscleGroup } from '../rules/muscle-groups';
+import { PeriodComparisonDto, PeriodDto, RowsComparisonDto } from './period.dto';
 
 export class TrainingMonthDto {
   @ApiProperty({ example: '2026-01', description: 'YYYY-MM.' })
@@ -27,7 +28,7 @@ export class MuscleGroupSetsDto {
 }
 
 export class MuscleSetsDto {
-  @ApiProperty({ type: 'integer', description: 'Complete weeks behind the average: 13, or fewer since the first Hevy workout.' })
+  @ApiProperty({ type: 'integer', description: 'Complete weeks of the period behind the average, from the week of the first Hevy workout on.' })
   weeks!: number;
 
   @ApiProperty({ type: [MuscleGroupSetsDto], description: 'Most sets first. Always the six groups; other only above 0.' })
@@ -51,13 +52,34 @@ export class TrainingDto {
 
   @ApiProperty({
     type: [TrainingMonthDto],
-    description: 'Six months, oldest first, up to asOf. null before the first day with data; 0 is a month without workouts.',
+    description:
+      'Oldest first, up to asOf: 6 months, the months of the year in ytd and 12 in all. null before the first day with data; 0 is a month without workouts.',
   })
   months!: TrainingMonthDto[];
 
-  @ApiProperty({ type: MuscleSetsDto, nullable: true, description: 'null without Hevy workouts in those weeks.' })
+  @ApiProperty({
+    type: MuscleSetsDto,
+    nullable: true,
+    description: 'null without a Hevy workout up to the end of the period, or without a complete week in it. A week without sets is 0.',
+  })
   muscles!: MuscleSetsDto | null;
 
   @ApiProperty()
   hevy!: HevyStateDto;
+
+  @ApiProperty({ type: PeriodDto, description: 'range is whole weeks: those of muscles and of the comparison.' })
+  period!: PeriodDto;
+
+  @ApiProperty({ type: PeriodComparisonDto, nullable: true, description: 'null without compare.' })
+  comparison!: PeriodComparisonDto | null;
+
+  @ApiProperty({ type: RowsComparisonDto, nullable: true, description: 'strength, cardio and other per week. null without compare.' })
+  workoutsComparison!: RowsComparisonDto | null;
+
+  @ApiProperty({
+    type: RowsComparisonDto,
+    nullable: true,
+    description: 'Sets per week: all first, then the groups in the order of muscles; other only above 0 on a side. null without compare.',
+  })
+  setsComparison!: RowsComparisonDto | null;
 }
