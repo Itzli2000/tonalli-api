@@ -226,6 +226,51 @@ describe('GET /body', () => {
       }
     });
 
+    describe('stages', () => {
+      const stage = (name: string, startsOn: string, endsOn: string | null, user = userId) =>
+        db.query(`INSERT INTO stages (user_id, name, kind, starts_on, ends_on) VALUES ($1, $2, 'other', $3, $4)`, [user, name, startsOn, endsOn]);
+      const named = (name: string, startsOn: string, endsOn: string | null) => ({ id: expect.any(String), name, kind: 'other', startsOn, endsOn });
+
+      it('has the stages that touch the weeks of the period, oldest first, with their real dates and no note', async () => {
+        const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
+        await stage('Etapa C', '2026-12-20', '2026-12-20'); // its only day is the last day of the period
+        await stage('Etapa A', '2026-08-03', FIRST_WEEK); // its last day is the first day of the period
+        await stage('Etapa B', '2026-10-05', '2026-11-01');
+        await stage('Etapa futura', '2027-01-04', null);
+        await stage('Etapa ajena', '2026-10-01', null, other);
+        await db.query(`UPDATE stages SET note = 'Nota inventada' WHERE name = 'Etapa B'`);
+        expect((await body()).stages).toEqual([
+          named('Etapa A', '2026-08-03', FIRST_WEEK),
+          named('Etapa B', '2026-10-05', '2026-11-01'),
+          named('Etapa C', '2026-12-20', '2026-12-20'),
+        ]);
+      });
+
+      it('leaves out one that ends the day before the period and one that starts after it', async () => {
+        await stage('Etapa antes', '2026-06-01', '2026-09-20');
+        await stage('Etapa futura', '2026-12-21', null);
+        expect((await body()).stages).toEqual([]);
+      });
+
+      it('has an open stage that started before the period', async () => {
+        await stage('Etapa A', '2026-01-05', null);
+        expect((await body({ key: '30d', compare: false })).stages).toEqual([named('Etapa A', '2026-01-05', null)]);
+      });
+
+      it('has none in 7d, or in a period without a complete week', async () => {
+        await stage('Etapa A', '2025-12-01', null);
+        expect((await body({ key: '7d', compare: false })).stages).toEqual([]);
+        expect((await body({ key: 'ytd', compare: false }, new Date('2026-01-04T18:00:00Z'))).stages).toEqual([]);
+        expect((await body({ key: '90d', compare: false })).stages).toHaveLength(1);
+      });
+
+      it('answers them over HTTP', async () => {
+        await stage('Etapa A', '2026-10-05', null);
+        const res = await (await login()).get('/body');
+        expect(res.body.stages).toEqual([named('Etapa A', '2026-10-05', null)]);
+      });
+    });
+
     it('answers 400 to a malformed period', async () => {
       const agent = await login();
       for (const query of ['period=x', 'compare=yes', 'period=7d&period=30d', 'period=30d&from=2026-01-01']) {

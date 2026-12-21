@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
 import { ApiError } from '../common/api-error';
+import type { DayRange } from '../rules/period';
 import { checkDates, type Stage, type StageInput } from './stage';
 
 // text because pg returns date columns as Date objects.
@@ -14,6 +15,16 @@ export class StagesRepository {
   /** The stages of the user, newest first. */
   list(userId: string): Promise<Stage[]> {
     return this.db.query<Stage[]>(`SELECT ${STAGE_COLUMNS} FROM stages WHERE user_id = $1 ORDER BY starts_on DESC`, [userId]);
+  }
+
+  /** The stages that share at least one day with the range, oldest first. */
+  touching(userId: string, { from, to }: DayRange): Promise<Stage[]> {
+    return this.db.query<Stage[]>(
+      `SELECT ${STAGE_COLUMNS} FROM stages
+        WHERE user_id = $1 AND daterange(starts_on, ends_on, '[]') && daterange($2, $3, '[]')
+        ORDER BY starts_on`,
+      [userId, from, to],
+    );
   }
 
   /** null for an unknown id, a malformed one and one of another user: the three look the same from outside. */

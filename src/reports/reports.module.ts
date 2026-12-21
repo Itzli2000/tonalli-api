@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SettingsModule } from '../settings/settings.module';
+import { StagesModule } from '../stages/stages.module';
 import { ActivityController } from './activity.controller';
 import { ActivityService } from './activity.service';
 import { BodyController } from './body.controller';
@@ -15,7 +16,7 @@ import { WorkoutsService } from './workouts.service';
 
 /** The routes that serve one screen each, read from daily_summary and the workout tables. */
 @Module({
-  imports: [SettingsModule],
+  imports: [SettingsModule, StagesModule],
   controllers: [HomeController, ActivityController, BodyController, TrainingController, WorkoutsController, ExerciseController],
   providers: [HomeService, ActivityService, BodyService, TrainingService, WorkoutsService, ExerciseService],
 })

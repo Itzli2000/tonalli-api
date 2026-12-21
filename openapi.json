@@ -2543,6 +2543,47 @@
           "change"
         ]
       },
+      "StageSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "deficit",
+              "transition",
+              "maintenance",
+              "other"
+            ]
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the stage."
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day of the stage; null while it is open."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "startsOn",
+          "endsOn"
+        ]
+      },
       "BodyDto": {
         "type": "object",
         "properties": {
@@ -2569,6 +2610,13 @@
           },
           "bodyFat": {
             "$ref": "#/components/schemas/BodyFatDto"
+          },
+          "stages": {
+            "description": "The stages that touch the weeks of the period, oldest first, with their real dates. Empty in 7d and without a complete week.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageSummaryDto"
+            }
           }
         },
         "required": [
@@ -2576,7 +2624,8 @@
           "period",
           "comparison",
           "weight",
-          "bodyFat"
+          "bodyFat",
+          "stages"
         ]
       },
       "TrainingMonthDto": {
