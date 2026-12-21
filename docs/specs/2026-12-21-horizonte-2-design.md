@@ -131,8 +131,8 @@ The approved spec also gives times for a separate weight line (700 ms, from 150 
 **The sequence does not run:**
 
 - with `prefers-reduced-motion: reduce`: everything is in its final state, and the section change has no fade;
-- when returning to a screen already seen in the session;
-- when the data reloads;
+- when returning to a screen already seen since the page loaded. Reloading the page plays it again (decided by Itzli on 2026-12-21);
+- when the data reloads without reloading the page;
 - in charts below the fold on arrival, which are already drawn (on mobile, only the first Actividad card moves);
 - in the empty and error states. The loading skeleton does not pulse.
 
@@ -145,12 +145,12 @@ The approved spec also gives times for a separate weight line (700 ms, from 150 
 
 The built screenshots use made-up data. A screen without an approved reference is not coded.
 
-## 9. Known defects to fix while building
+## 9. Known defects of the images, solved in the build
 
 They are in the approved Actividad images. Do not copy them.
 
-- **Pasos and Sueño:** the goal and scale labels ("Meta 10,000", "5,000", "Meta 7 h", "4 h") sit on top of the bars, and in Pasos the average line crosses the goal label.
-- **Last 14 days on mobile:** the table is cut at the right edge, in the middle of the "Ejercicio" column.
+- **Pasos and Sueño:** the goal and scale labels ("Meta 10,000", "5,000", "Meta 7 h", "4 h") sit on top of the bars, and in Pasos the average line crosses the goal label. *Built:* the scale and the goal have their own column at the left of the chart.
+- **Last 14 days on mobile:** the table is cut at the right edge, in the middle of the "Ejercicio" column. *Built:* the day column stays in place and the edges fade while there is more to see.
 
 ## 10. The other screens
 
@@ -164,7 +164,7 @@ What they add:
 Still without a reference, so not to be coded without one:
 
 - The loading, error and empty states of those five screens, the "Comparar" switch turned on, and the dialog that deletes the data.
-- **States of Inicio and Actividad:** stale source, no limit set, loading, error, and Actividad without data have no image.
+- **States of Inicio and Actividad:** stale source, no limit set, loading, error, and Actividad without data have no image. They are built with the shadcn components and shown in the pull requests of tonalli-web.
 - The edge cases of Inicio are drawn in light only, and only "above the limit" at 1280 px.
 
 ## 11. Decisions on the open points

@@ -228,14 +228,14 @@ Done:
 - [x] **Navigation:** bottom bar and sidebar, tonalli-web#15.
 - [x] **`sleepAvg7`** in `GET /activity`, tonalli-api#52.
 
-Remaining, one PR at a time in each repo and in this order:
+Horizonte 2, in this order:
 
-- [ ] **Step 1: the horizon in shadcn `Chart`.** First prove the hatched gaps, the margin text and the left-to-right draw (spec, section 6). If one fails, stop and ask Itzli.
-- [ ] **Step 2: Inicio.** Indicator rows, edge cases and states; remove the weight card and visx.
-- [ ] **Step 3: navigation with shadcn `Sidebar`.** The bottom bar stays custom, with `Button` `ghost`. Sections that do not exist yet are dimmed, without "Próximamente", and are not links.
+- [x] **Step 1: the horizon in shadcn `Chart`**, tonalli-web#16. The three proofs passed: hatched gaps, margin text and left-to-right draw (spec, section 6).
+- [x] **Step 2: Inicio**, tonalli-web#17. Indicator rows, edge cases and states; the weight card and visx are gone. tonalli-web#19 replays the motion on a page reload.
+- [x] **Step 3: navigation with shadcn `Sidebar`**, tonalli-web#18. The bottom bar stays custom, with `Button` `ghost`. Sections that do not exist yet are dimmed, without "Próximamente", and are not links.
 - [x] **Step 3b (tonalli-api): weekly bars and counts** in `GET /activity` (spec, section 11, points 2 and 3): `activeKcalBars`, `stepsBars`, `sleepBars`, `stepsGoalDays` and `sleepGoalNights`. A week with fewer than 4 days with data is null.
-- [ ] **Step 4: Actividad, daily charts.** Copy the contract and add `/activity` to the Vite proxy. A null point breaks the line. Fix the labels over the bars (spec, section 9).
-- [ ] **Step 5: Actividad, fitness, table and link.** Fix the table cut on mobile, show "Sin datos" for null cells, and turn on the Actividad link in the navigation.
+- [x] **Step 4: Actividad, daily charts**, tonalli-web#20. A null point breaks the line, and the labels are no longer over the bars (spec, section 9).
+- [x] **Step 5: Actividad, fitness, table and link**, tonalli-web#21. The table is no longer cut on mobile, null cells say "Sin datos", the Actividad link is on, and a screen that breaks shows an error in Spanish.
 
 The open points these steps needed are decided (spec, section 11).
 
