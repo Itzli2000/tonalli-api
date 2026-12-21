@@ -19,7 +19,7 @@ And the local database with a full daily table, made from a copy of production's
 1. Start an empty local database:
 
    ```bash
-   docker compose up -d --wait && pnpm migration:run
+   docker compose up -d --wait db && pnpm migration:run
    ```
 
 2. Copy the clean tables to a private file. `pg_dump` warns that `workouts` has a circular foreign key; the next step handles it:
@@ -67,4 +67,4 @@ Two values are equal when rounding alone explains the gap. `only dashboard` and 
 | Sleep by month | 5 of 16 months differ, up to 4.3% | The same split, averaged. |
 | Weight by week | 63 of 66 weeks equal, the rest under 1% | The first week starts two days before Tonalli's history. In the last two weeks the dashboard used a later weigh-in on mornings with several; Tonalli always uses the first one before noon (rule 1). |
 | Resting heart rate, HRV and VO2max by month | up to 0.7% | The dashboard averages every sample of the month; Tonalli averages the days, so a day with many samples does not count more. Averaging the samples gives the dashboard's number in every month. |
-| Strength sessions by month (compared by hand, the script does not cover them) | 15 of 16 months equal | In October 2026 the dashboard counts 5 more: 2 are duplicate copies of a Hevy workout, and 3 were recorded only on the watch, which Tonalli leaves out since 2026-04-18 (tech spec, section 10). Whether those 3 should count is an open question. |
+| Strength sessions by month (compared by hand, the script does not cover them) | 15 of 16 months equal | In October 2026 the dashboard counts 5 more: 2 are duplicate copies of a Hevy workout, and 3 were recorded only on the watch, which the rule left out since 2026-04-18. Those 3 were real strength workouts, so the rule changes to count them (tech spec, section 10). |
