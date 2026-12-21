@@ -3395,6 +3395,10 @@
             "type": "number",
             "nullable": true,
             "description": "Per session: the average of its sessions with tonnage."
+          },
+          "isRecord": {
+            "type": "boolean",
+            "description": "Whether any of its sessions is a record, against the whole history."
           }
         },
         "required": [
@@ -3403,7 +3407,8 @@
           "unit",
           "oneRepMaxKg",
           "heaviestKg",
-          "volumeKg"
+          "volumeKg",
+          "isRecord"
         ]
       },
       "ExerciseDto": {
