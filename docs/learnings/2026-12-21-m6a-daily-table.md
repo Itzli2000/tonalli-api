@@ -16,9 +16,9 @@ All the example numbers below are made up.
 
 **The simplest correct update can be to redo everything.** The plan was to rebuild only the days that arrived. It had two holes. A workout moved to another date changes two days, and the sync only sees the new one. And a workout synced on its own day was never written, because today is left out and Hevy does not send it again tomorrow. Now any change rebuilds the whole history ([`daily-refresh.service.ts`](../../src/daily/daily-refresh.service.ts)): about 20 ms for three made-up years on the Mac. With millions of rows this would be the wrong choice.
 
-**When two sources bring the same day, someone has to own it.** The history came from Apple's XML, and Health Auto Export sends its last 7 days again on every run. With the rule "Health Auto Export always wins", that resend replaced five days of history. Now a date decides, not the order of arrival: the XML owns the days up to 2026-12-17, Health Auto Export the rest, and the other source only fills what is missing ([`cutover.ts`](../../src/health-data/cutover.ts)). The rule is applied **on write**, in the upsert ([`health.repository.ts`](../../src/health-data/health.repository.ts)). Applied on read, every query would have to remember it.
+**When two sources bring the same day, someone has to own it.** The history came from Apple's XML, and Health Auto Export sends its last 7 days again on every run. With the rule "Health Auto Export always wins", that resend replaced days of history that were already right. Now a date decides, not the order of arrival: the XML owns the days up to 2026-12-17, Health Auto Export the rest, and the other source only fills what is missing ([`cutover.ts`](../../src/health-data/cutover.ts)). The rule is applied **on write**, in the upsert ([`health.repository.ts`](../../src/health-data/health.repository.ts)). Applied on read, every query would have to remember it.
 
-**An upsert only recognizes the same key.** It avoided duplicated days, because a day is its own key. It could not avoid 13 duplicated workouts, because each source gives the same workout a different id.
+**An upsert only recognizes the same key.** It avoided duplicated days, because a day is its own key. It could not avoid duplicated workouts, because each source gives the same workout a different id.
 
 **`null` is not 0.** No steps recorded is `null`; a day without training is 0 workouts. The difference shows in averages. With 8,000 steps on 4 days and no data on 3, the average is 8,000, not 4,571. So averages divide by the days with data ([`weekly.ts`](../../src/rules/weekly.ts)), and the 7-day average is `null` with fewer than 4 of them ([`moving-average.ts`](../../src/rules/moving-average.ts)): with so few, the number would say more than the data does.
 
@@ -30,9 +30,9 @@ All the example numbers below are made up.
 
 Tests check that the code does what we meant. They do not check that what we meant is right. The manual dashboard is a second calculation, made in another way, so it can. The steps are in [`compare-dashboard.md`](../runbooks/compare-dashboard.md).
 
-- **It found a wrong rule.** Three real strength workouts, recorded only on the watch, were not counted. The code did what the rule said; the rule was wrong (#48).
+- **It found a wrong rule.** Strength workouts recorded only on the watch were not counted. The code did what the rule said; the rule was wrong (#48).
 - **It has to call the real code.** The script uses `HomeService.indicators`, the same function that serves Inicio. A copy of the queries would only prove that the copy is right.
-- **An average can hide a difference.** Sleep differs on 426 of 465 days, because the dashboard split each night at midnight. The 14-night average as of December 13 is only 0.50% off: what one day loses, the next one gains.
+- **An average can hide a difference.** Sleep differs on almost every day, because the dashboard split each night at midnight. The 14-night average as of December 13 is only 0.50% off: what one day loses, the next one gains.
 - **What does not cancel is at the edges.** As of December 20, sleep is 1.79% off. The dashboard had changed its rule on December 14, inside the window. One piece of a night is left out at the start, and another is counted twice where the rule changes. Those edges predict 1.75%.
 - **An explanation that predicts the number is better than one that sounds right.** "The dashboard counts sleep differently" was true, but it would fit any difference. Computing how much the edges add up to is what closed the question.
 - **A difference does not say who is wrong.** Here Tonalli keeps its rule: a night belongs to the day you wake up.
@@ -47,15 +47,14 @@ Tests check that the code does what we meant. They do not check that what we mea
 ## Numbers for the post
 
 - 18 PRs in the API and 11 in the web.
-- 474 days in the table after the first full rebuild in production.
-- Steps, energy and exercise equal to the dashboard on all 466 days compared.
+- Steps, energy and exercise equal to the dashboard on every day compared.
 - 6 of 6 indicators within 1%.
 
 ## Questions to check yourself
 
 1. Why is it safe to delete `daily_summary`, but not `raw_payloads`?
 2. What would break if the cutover were applied on read, and one query forgot it?
-3. Why can 426 different days give an average that is only 0.50% off?
+3. Why can sleep differ on almost every day and still give an average that is only 0.50% off?
 
 ## Open
 

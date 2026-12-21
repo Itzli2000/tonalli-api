@@ -4,10 +4,10 @@
 |---|---|
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
-| **Version** | v1.6 |
+| **Version** | v1.7 |
 | **Updated** | 2026-12-21 |
 | **Reviewer** | Itzli Molina (backend, frontend and infra) |
-| **PRD** | `docs/specs/2026-12-18-tonalli-prd-v1.md` (v1.6, approved) |
+| **PRD** | `docs/specs/2026-12-18-tonalli-prd-v1.md` (v1.7) |
 | **Design** | `docs/specs/2026-12-18-tonalli-design.md` (data rules in section 7) |
 | **Visual design** | `docs/specs/2026-12-18-tonalli-visual-research.md` and the mockups canvas |
 | **ADRs** | `docs/adr/0001` to `0005` (section 20) |
@@ -210,13 +210,15 @@ CREATE TABLE stages (
   starts_on  date NOT NULL,
   ends_on    date,                        -- null = still open
   note       text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK (ends_on IS NULL OR ends_on >= starts_on),
   -- "one at a time": Postgres prevents two stages from overlapping
-  EXCLUDE USING gist (user_id WITH =, daterange(starts_on, ends_on, '[]') WITH &&)
+  CONSTRAINT stages_no_overlap EXCLUDE USING gist (user_id WITH =, daterange(starts_on, ends_on, '[]') WITH &&)
 );
 ```
 
-`kind` is a generic category that only decides the color of the band; the name of each stage is written by the user in the app and lives only in the database, never in the repo.
+`kind` is a generic category. All the bands have the same color, so in M7 it changes nothing on screen *(changed 2026-12-21, before: it decided the color)*. Every write takes a lock per user first, so two at once give an overlap error and not a deadlock. The name of each stage is written by the user in the app and lives only in the database, never in the repo.
 
 ### 8.2 Raw
 
@@ -408,7 +410,7 @@ CREATE TABLE daily_summary (
 );
 ```
 
-There is no `stage_id` yet: M7 adds it with the `stages` table.
+There is no `stage_id` *(decided in the M7 design; before: M7 added it)*: stages are few and never overlap, so their dates find the stage of a day when it is asked for, and editing a stage rebuilds nothing.
 
 Fill rules:
 - **Null means "no data", 0 is a value.** `steps` stays null if the watch sent nothing that day; `workouts` is 0 if you did not train. That meets the PRD ("no data and zero are different things").
@@ -505,19 +507,22 @@ Each rule is a pure function in `src/rules/`, tested on its own with made-up dat
 | Tonnage | `volumeKg()` | Weight × reps of every set, warm-ups included; `null` when no set has both. Assisted exercises add their weight too, although it is the help of the machine **(decided by Itzli 2026-12-21)**: the totals must match Hevy's |
 | 1RM | `epley()` | `weight × (1 + reps / 30)`, only sets with 1 to 15 reps *(changed 2026-12-21, before: 10)* |
 | Exercise records | `ExerciseService` | Heaviest weight, 1RM and best set of the whole history, without warm-ups; each keeps the first day it was reached. In the chart, a session is a record when its 1RM is above every earlier one; the first is not. Exact weights decide within a session, weights rounded to one decimal between sessions |
+| Comparison (M7) | One function for the screens and the report | Average of the days with data; workouts and sets, per week. The change is the difference of the two rounded figures |
+| Enough data (M7) | Same place | `min(4, ceil(N / 2))` of the `N` weeks of each side. A week has data with 1 day of weight, body fat or VO2max, and with 4 of the other metrics of the watch; for workouts and sets, from the start of their history on, 0 included |
+| Total sets (M7) | Same place | `normal` and `failure` sets, each one once |
 | Summary sentence | `summarySentence()` | Fixed Spanish templates (user-facing text), no AI |
 
-**Periods (M7):** a single DTO (`PeriodQuery`) used by every report route. Until then each route has fixed windows (11.3).
+**Periods (M7):** one `PeriodQuery`, used by `/body`, `/activity`, `/training`, `/exercises/:templateId` and `/report`. Until M7 each route has the fixed windows of 11.3, which are what they answer without parameters.
 
 ```
-?period=7d|30d|90d|ytd|all|custom
-&from=YYYY-MM-DD&to=YYYY-MM-DD           (only with custom)
-&compare=previous|custom|stage|none      (previous by default)
-&compareFrom=…&compareTo=…               (only with compare=custom)
-&compareStageId=uuid                     (only with compare=stage)
+?period=7d|30d|90d|ytd|all|custom         (90d by default)
+&from=YYYY-MM-DD&to=YYYY-MM-DD            (only with custom)
+&compare=previous|none                    (none by default; only /body, /activity and /training)
 ```
 
-The API turns that into two closed day ranges (`current`, `comparison`) and returns both, so the web app can display them as they are. "Previous period" is the range of the same length that ends the day before `current.from`.
+*(Changed 2026-12-21. Before: `previous` by default, and also `compare=custom` and `compare=stage`. Stages are compared in `GET /report`.)*
+
+One function turns the query and `asOf` into closed ranges, and the API returns them. Comparisons and weekly charts use complete weeks, Monday to Sunday: 7, 30 and 90 days are the last 1, 4 and 13. The previous period is the same number of weeks right before. `ytd` and `all` compare their first week with data with their last one, metric by metric. The daily charts reach yesterday. Exact ranges and examples: [M7 design](2026-12-21-m7-design.md), sections 5 and 6.
 
 ---
 
@@ -543,6 +548,7 @@ Every route except `/health`, `/auth/login` and the ingestion routes requires a 
 | `GET /exercises/:templateId` | Progression, 1RM, tonnage and records | M6b |
 | `GET /settings` · `PUT /settings` | Goals, weight limit and theme | M6a |
 | `GET/POST /stages` · `PATCH/DELETE /stages/:id` | Stages | M7 |
+| `GET /report` | 10 metrics before, now and their change: by period, two stages, or a stage with its first week | M7 |
 | `GET /sources` | Status of each source | M8 |
 | `DELETE /data` | Full deletion | M8 |
 
@@ -618,6 +624,8 @@ The routes of M6b *(examples in the [M6b design](2026-12-21-m6b-design.md), sect
 | `GET /workouts/:id` | One session | Its exercises in order, each with `sets`, `best`, `volumeKg` and `hasDetail` (true only for exercises of weight and repetitions) |
 | `GET /exercises/:templateId` | 90 days, today included; the records, the whole history | `records`, `lastDay` and `sessions`, oldest first. Not a series of 11.2: a day without a session is not a gap |
 
+**In M7** *(examples in the [M7 design](2026-12-21-m7-design.md), section 8)* these windows are the ones without parameters, and `PeriodQuery` changes them, except the 14-day table, the 12 months of fitness, the list of workouts and the records. `/body`, `/activity`, `/training` and `/exercises` add `period`. The first three add the comparison: `status`, `before`, `now`, `change`, `beforeRange` and `nowRange` for each metric. `/body` adds the `stages` that touch the period, and its `series` are `null` when the period has no complete week. `muscles` is `null` only before the first Hevy workout or without a complete week: a window without training is 0.
+
 ### 11.4 Errors
 
 A global filter turns every exception into `{ "error": "CODE", "message": "English text for logs and developers" }`. The web app maps each `error` code to its own Spanish text for the user.
@@ -629,12 +637,12 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 | `INVALID_INGEST_TOKEN` | 401 | Ingestion token missing or wrong |
 | `FORBIDDEN_ORIGIN` | 403 | `Origin` different from the web app's on a request that changes data |
 | `RATE_LIMITED` | 429 | Too many login attempts |
-| `INVALID_PERIOD` | 400 | Malformed period or `from > to` |
+| `INVALID_PERIOD` | 400 | Malformed period, `from > to`, dates after yesterday or too far apart, or parameters that do not go together |
 | `INVALID_PAYLOAD` | 422 | Health Auto Export, history or CSV with an unexpected format, or a setting out of range |
 | `PAYLOAD_TOO_LARGE` | 413 | Body over the route's limit |
-| `STAGE_OVERLAP` | 409 | The stage overlaps another one (comes from the `EXCLUDE` constraint) |
+| `STAGE_OVERLAP` | 409 | The stage overlaps another one. The only error with a third field, `stage`: the id, name and dates of the other one. Checked under a lock, with the `EXCLUDE` constraint behind |
 | `CONFIRMATION_REQUIRED` | 400 | `DELETE /data` without the exact text |
-| `NOT_FOUND` | 404 | Unknown or malformed id, a workout of another user, or an exercise that the user has never done or that is not of weight and repetitions *(M6b)*. Stages, in M7 |
+| `NOT_FOUND` | 404 | Unknown or malformed id, a workout of another user, or an exercise that the user has never done or that is not of weight and repetitions *(M6b)*. In M7, also a stage |
 | `SYNC_IN_PROGRESS` | 409 | `POST /sync/hevy` while another run holds the lock |
 | `HEVY_NOT_CONFIGURED` | 409 | `POST /sync/hevy` without a saved key |
 | `INVALID_HEVY_KEY` | 422 | Hevy rejects the key |
@@ -652,7 +660,7 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 | Routing | React Router 7 in library mode **(default)** | Familiar; five screens do not need more |
 | Data | Native `fetch` with types from `openapi-typescript` *(changed in M6a; before: TanStack Query + `openapi-fetch`)* | One request per screen, or a few in Entrenos, does not need a library. If loading, error or caching logic starts to repeat, TanStack Query gets its own PR |
 | Charts | shadcn `Chart`, on Recharts **(decided by Itzli 2026-12-21; before: visx)** | Same rule as every other component: shadcn with the Obsidiana preset. See 13.4 |
-| Period | In the URL (`?period=90d&compare=previous`), and the bar's links keep it **(default)** | Meets "the period is kept when switching screens" and can be shared or reloaded |
+| Period | In the URL, in Spanish as `?sesion=` (`?periodo=30d&comparar=si`). The defaults, 90 days without comparison, are left out; an invalid value is read as the default; every internal link keeps it *(detailed in the M7 design, 5.4)* | Meets "the period is kept when switching screens" and can be shared or reloaded |
 | PWA | `vite-plugin-pwa` with manifest and icons; the service worker does not cache data **(default)** | Install from Chrome or Safari without promising offline use |
 | Format | `Intl.NumberFormat('es-MX')` and `Intl.DateTimeFormat('es-MX')` | No date libraries: days already arrive as `YYYY-MM-DD` |
 | Theme | `prefers-color-scheme` with the `user_settings.theme` preference | Light and dark are both required. Today the web only follows the system; the API stores the preference, but no screen changes it yet |
@@ -743,7 +751,7 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 - **Contract:** CI generates `openapi.json` and fails if it differs from the one in the repo.
 - **Comparison with the manual dashboard (M6):** a script loads data and compares the indicators with the dashboard of Dec 14, 2026, which had data up to Dec 13; difference ≤ 1% or explained in writing (PRD metric). **Met 2026-12-21:** 6 of 6 within 1% ([runbook](../runbooks/compare-dashboard.md)). Runs locally, never in CI, because it uses real data.
 - **Web (Vitest + Testing Library, with a fake `fetch`):** loading, empty and error states; gaps in the charts; the period is kept when navigating.
-- **E2E (Playwright, local, few):** login → Home with made-up data; change the period; upload a made-up Renpho CSV. Added in M7 **(default)**.
+- **E2E (Playwright, local, few):** login → Home with made-up data; change the period. Added in M7 **(default)**. Uploading a made-up Renpho CSV joins in M8.
 - **Coverage:** `src/rules/` with 100% branch coverage; no numeric target for the rest.
 
 ---
@@ -758,7 +766,7 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 | M5 | Health Auto Export and history ingestion; Health tables; workout merging |
 | M6a | `user_settings`; `daily_summary` and its rebuild; `/home`, `/activity` and their screens; comparison with the manual dashboard |
 | M6b | `/body` (weight and body fat), `/training`, `/workouts`, `/exercises` and their screens: Cuerpo, Entrenos and Ejercicio, with sets per muscle group, the exercise detail (both moved from M7) and "Sincronizar ahora" |
-| M7 | `PeriodQuery` with comparison; `stages` |
+| M7 | `PeriodQuery` with comparison; `stages`; `/report` and its screen |
 | M8 | Renpho CSV; `/sources`; weight limit alert; full deletion |
 
 No feature flags: there is a single user and each milestone ships complete. Rolling back means redeploying the previous version; if a rule comes out wrong, it is fixed and `daily:rebuild --all` is run.
@@ -773,7 +781,7 @@ No feature flags: there is a single user and each milestone ships complete. Roll
 | 2 | Exact shape of the Hevy API: pagination, events endpoint, muscle fields and set types | Itzli (key), Claude (test call) | Start of M4 | **Answered 2026-12-19:** matches Hevy's OpenAPI; empty fields are omitted, `is_custom` is absent, errors are plain text (M4 plan, Task 1). **2026-12-20:** `/v1/user/info` is the one endpoint that wraps its answer in `data`; found in production |
 | 3 | Does Health Auto Export allow a custom `Authorization` header, and does it retry when the API answers with an error? | Itzli | **Before 2026-12-25** (end of the trial) | **Answered 2026-12-21:** the header works, in all three automations. A manual export that fails is not retried (M3). Automations run only with the iPhone unlocked. One automatic run is confirmed; how regularly iOS runs them over several days is not known. Not tested: whether an automatic run retries after an error |
 | 4 | From which day the history (XML) hands over to Health Auto Export, so the same week does not mix origins | Itzli with Claude | Start of M5 | **Answered 2026-12-20:** the XML up to 2026-12-17, Health Auto Export from 2026-12-18. Since 2026-12-21 that date also decides which source wins a day (8.3) |
-| 5 | Stage names in the UI and whether `kind` needs more values | Itzli | Start of M7 | Open |
+| 5 | Stage names in the UI and whether `kind` needs more values | Itzli | Start of M7 | **Answered 2026-12-21:** the user writes the name; the four kinds are enough (Déficit, Transición, Mantenimiento, Otra) |
 
 ---
 
@@ -807,6 +815,7 @@ Decisions worth keeping separately, because someone will ask "why this way?" whe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.7 | 2026-12-21 | Itzli with Claude | M7 design, approved by Itzli: comparison off by default and only with the previous period, with complete weeks; `GET /report`; `STAGE_OVERLAP` names the other stage; no `stage_id` in `daily_summary`; one color for the stages; the period in the address, in Spanish |
 | v1.6 | 2026-12-21 | Itzli with Claude | The 1RM takes sets of 1 to 15 reps |
 | v1.5 | 2026-12-21 | Itzli with Claude | M6b closed. `GET /training` replaces two planned routes; `/body`, `/workouts` and `/exercises` described; the usual range is the middle half of the weeks and leaves `/home`; a set counts once per muscle group; rules for best set, tonnage and records; the Hevy sync errors are in 11.4; sets per muscle and the exercise detail move from M7 to M6b |
 | v1.4 | 2026-12-21 | Itzli with Claude | M6a closed. `daily_summary` without `stage_id` until M7; the rebuild covers the whole table; rules are plain functions in `src/rules/`; `GET /activity` described, with weekly bars and goal counts; web data stays on native `fetch`; Recharts proven and visx removed; M6 split into M6a and M6b |
