@@ -1,38 +1,60 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { addDays } from '../common/local-day';
 import { yesterdayInMexicoCity } from '../daily/yesterday';
-import { activityKind } from '../rules/activity-kind';
-import { type MuscleGroup, setShares } from '../rules/muscle-groups';
-import { mondayOf, round } from '../rules/weekly';
+import { type ActivityKind, activityKind } from '../rules/activity-kind';
+import { compareCounts, comparisonOf, type RowsComparison, scopeOf, type Scope, type WeekCounts } from '../rules/comparison';
+import type { MuscleGroup } from '../rules/muscle-groups';
+import { type DayRange, type Period, type PeriodKey, type PeriodQuery, resolvePeriod } from '../rules/period';
+import { round } from '../rules/weekly';
 import { NOT_ORPHAN_COPY } from '../workouts/orphan-copies';
 import { HEVY_FAILING } from './hevy-failing';
+import { firstDay } from './first-day';
+import { DEFAULT_PERIOD } from './period-query';
+import { MUSCLE_GROUPS, setWeeks, workoutWeeks } from './training-weeks';
 import type { HevyStateDto, MuscleSetsDto, TrainingDto, TrainingMonthDto } from './training.dto';
 
+/** The months of the card in 7d, 30d and 90d, and in all (P8). In ytd, those of the year. */
 const MONTHS = 6;
-const MUSCLE_WEEKS = 13;
-const ALWAYS_SHOWN: MuscleGroup[] = ['legs', 'back', 'chest', 'shoulders', 'arms', 'core'];
+const MONTHS_IN_ALL = 12;
+const WORKOUT_KEYS: ActivityKind[] = ['strength', 'cardio', 'other'];
 
-/** The two cards of Entrenos and the state of Hevy. */
+/** The two cards of Entrenos, their comparison and the state of Hevy. */
 @Injectable()
 export class TrainingService {
   constructor(private readonly db: DataSource) {}
 
-  async training(userId: string, now = new Date()): Promise<TrainingDto> {
+  async training(userId: string, query: PeriodQuery = DEFAULT_PERIOD, now = new Date()): Promise<TrainingDto> {
     const asOf = yesterdayInMexicoCity(now);
-    const [months, muscles, hevy] = await Promise.all([
-      this.months(userId, asOf),
-      this.muscles(userId, asOf),
+    const first = await firstDay(this.db, userId, 'training', asOf);
+    const period = resolvePeriod(query, asOf, first);
+    const scope = query.compare ? scopeOf(period) : null;
+    const read = rangeRead(period, scope);
+    const [months, sets, workouts, hevy] = await Promise.all([
+      this.months(userId, asOf, monthCount(period.key, asOf)),
+      read ? setWeeks(this.db, userId, read) : [],
+      read && scope ? workoutWeeks(this.db, userId, read) : [],
       this.hevy(userId, now),
     ]);
-    return { asOf, months, muscles, hevy };
+    const muscles = musclesOf(sets, period.weeks);
+    const workoutsComparison = scope && compareCounts(workouts, WORKOUT_KEYS, scope);
+    const setsComparison = scope && compareSets(sets, muscles, scope);
+    return {
+      asOf,
+      period: { key: period.key, range: period.weeks, firstDay: first },
+      comparison: scope && comparisonOf(scope, [workoutsComparison!, setsComparison!]),
+      months,
+      muscles,
+      workoutsComparison,
+      setsComparison,
+      hevy,
+    };
   }
 
   /**
    * Strength comes from daily_summary, as in Inicio, so both screens agree. The table has every day
    * since the first one with data: a month without rows is from before it, and its counts are null.
    */
-  private async months(userId: string, asOf: string): Promise<TrainingMonthDto[]> {
+  private async months(userId: string, asOf: string, count: number): Promise<TrainingMonthDto[]> {
     const [months, workouts] = await Promise.all([
       this.db.query<{ month: string; strength: number | null }[]>(
         `SELECT to_char(m.month, 'YYYY-MM') AS month, sum(s.strength_sessions)::int AS strength
@@ -42,7 +64,7 @@ export class TrainingService {
              ON s.user_id = $1 AND s.day >= m.month AND s.day < m.month + interval '1 month' AND s.day <= $2::date
           GROUP BY m.month
           ORDER BY m.month`,
-        [userId, asOf, MONTHS],
+        [userId, asOf, count],
       ),
       this.db.query<{ month: string; activityType: string; count: number }[]>(
         `SELECT to_char(local_day, 'YYYY-MM') AS month, activity_type AS "activityType", count(*)::int AS count
@@ -50,7 +72,7 @@ export class TrainingService {
           WHERE user_id = $1 AND ${NOT_ORPHAN_COPY}
             AND local_day > $2::date - $3::int * interval '1 month' AND local_day <= $2::date
           GROUP BY 1, 2`,
-        [userId, asOf, MONTHS],
+        [userId, asOf, count],
       ),
     ]);
     return months.map(({ month, strength }) => {
@@ -65,45 +87,6 @@ export class TrainingService {
     });
   }
 
-  /** Sets per week in the last 13 complete weeks, or since the week of the first Hevy workout if it is later. */
-  private async muscles(userId: string, asOf: string): Promise<MuscleSetsDto | null> {
-    const to = addDays(mondayOf(addDays(asOf, 1)), -1);
-    const from = addDays(to, 1 - MUSCLE_WEEKS * 7);
-    const [[{ last, weeksSinceFirst }], rows] = await Promise.all([
-      this.db.query<{ last: string | null; weeksSinceFirst: number }[]>(
-        // From the Monday of the first workout, so the difference is always whole weeks.
-        `SELECT max(local_day)::text AS last,
-                ($2::date + 1 - date_trunc('week', min(local_day)::timestamp)::date) / 7 AS "weeksSinceFirst"
-           FROM effective_workouts WHERE user_id = $1 AND origin = 'hevy' AND local_day <= $2`,
-        [userId, to],
-      ),
-      this.db.query<{ primary: string; secondary: string[]; sets: number }[]>(
-        `SELECT t.primary_muscle AS primary, t.secondary_muscles AS secondary, count(*)::int AS sets
-           FROM effective_workouts w
-           JOIN workout_exercises e ON e.workout_id = w.id
-           JOIN exercise_templates t ON t.id = e.template_id
-           JOIN workout_sets s ON s.workout_exercise_id = e.id
-          WHERE w.user_id = $1 AND w.local_day BETWEEN $2 AND $3 AND s.set_type IN ('normal', 'failure')
-          GROUP BY 1, 2`,
-        [userId, from, to],
-      ),
-    ]);
-    if (last === null || last < from) return null;
-
-    const weeks = Math.min(MUSCLE_WEEKS, weeksSinceFirst);
-    const setsByGroup = new Map<MuscleGroup, number>(ALWAYS_SHOWN.map((group) => [group, 0]));
-    for (const { primary, secondary, sets } of rows) {
-      for (const [group, share] of setShares(primary, secondary)) {
-        setsByGroup.set(group, (setsByGroup.get(group) ?? 0) + sets * share);
-      }
-    }
-    const groups = [...setsByGroup]
-      .map(([group, sets]) => ({ group, setsPerWeek: round(sets / weeks, 1) }))
-      .filter(({ group, setsPerWeek }) => group !== 'other' || setsPerWeek > 0)
-      .sort((a, b) => b.setsPerWeek - a.setsPerWeek);
-    return { weeks, groups };
-  }
-
   private async hevy(userId: string, now: Date): Promise<HevyStateDto> {
     const [state]: HevyStateDto[] = await this.db.query(
       `SELECT EXISTS (SELECT 1 FROM hevy_connections WHERE user_id = $1) AS connected,
@@ -113,4 +96,36 @@ export class TrainingService {
     );
     return state;
   }
+}
+
+function monthCount(key: PeriodKey, asOf: string): number {
+  if (key === 'ytd') return Number(asOf.slice(5, 7));
+  return key === 'all' ? MONTHS_IN_ALL : MONTHS;
+}
+
+/** The weeks of the period, and the previous ones when they are compared. null without a complete week. */
+function rangeRead({ weeks, previous }: Period, scope: Scope | null): DayRange | null {
+  if (weeks === null) return null;
+  return { from: scope?.kind === 'average' && previous !== null ? previous.from : weeks.from, to: weeks.to };
+}
+
+/** Sets per week of the period, divided by its weeks from the first Hevy workout on. null without any of those weeks. */
+function musclesOf(sets: WeekCounts<'all' | MuscleGroup>[], range: DayRange | null): MuscleSetsDto | null {
+  const weeks = range === null ? [] : sets.filter(({ weekStart }) => weekStart >= range.from);
+  if (weeks.length === 0) return null;
+  const groups = MUSCLE_GROUPS.map((group) => ({
+    group,
+    setsPerWeek: round(weeks.reduce((sum, { counts }) => sum + counts[group], 0) / weeks.length, 1),
+  }))
+    .filter(({ group, setsPerWeek }) => group !== 'other' || setsPerWeek > 0)
+    .sort((a, b) => b.setsPerWeek - a.setsPerWeek);
+  return { weeks: weeks.length, groups };
+}
+
+/** all first, then the groups in the order of muscles; other only when a side is above 0. */
+function compareSets(sets: WeekCounts<'all' | MuscleGroup>[], muscles: MuscleSetsDto | null, scope: Scope): RowsComparison<'all' | MuscleGroup> {
+  const order = muscles?.groups.map(({ group }) => group) ?? [];
+  const groups = [...order, ...MUSCLE_GROUPS.filter((group) => !order.includes(group))];
+  const compared = compareCounts(sets, ['all', ...groups], scope);
+  return { ...compared, rows: compared.rows.filter((row) => row.key !== 'other' || row.before > 0 || row.now > 0) };
 }
