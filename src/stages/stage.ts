@@ -41,14 +41,36 @@ const RULES: Record<keyof StageInput, { valid: (value: unknown) => boolean; expe
 
 const invalid = (message: string) => new ApiError('INVALID_PAYLOAD', HttpStatus.UNPROCESSABLE_ENTITY, message);
 
-/** Checks the body of POST /stages. endsOn and note may be missing, which is the same as null; an unknown field is an error. */
-export function parseNewStage(body: unknown): StageInput {
+function asObject(body: unknown): object {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) throw invalid('The body must be an object');
-  if (Object.keys(body).some((field) => !Object.hasOwn(RULES, field))) throw invalid('The body has an unknown field');
-  const stage = { endsOn: null, note: null, ...body } as StageInput;
-  for (const [field, rule] of Object.entries(RULES)) {
-    if (!rule.valid(stage[field as keyof StageInput])) throw invalid(`${field} must be ${rule.expected}`);
+  return body;
+}
+
+/** Checks the body of PATCH /stages/:id. Any field may be missing; an unknown one is an error. */
+export function parseStagePatch(body: unknown): Partial<StageInput> {
+  const patch: Partial<StageInput> = { ...asObject(body) };
+  for (const [field, value] of Object.entries(patch)) {
+    if (!Object.hasOwn(RULES, field)) throw invalid('The body has an unknown field');
+    const rule = RULES[field as keyof StageInput];
+    if (!rule.valid(value)) throw invalid(`${field} must be ${rule.expected}`);
   }
-  if (stage.endsOn !== null && stage.endsOn < stage.startsOn) throw invalid('endsOn must not be before startsOn');
-  return { ...stage, name: stage.name.trim(), note: stage.note?.trim() ? stage.note : null };
+  if (patch.name) patch.name = patch.name.trim();
+  if (patch.note?.trim() === '') patch.note = null;
+  return patch;
+}
+
+/** The end is checked against the start of the whole stage, so a patch needs the saved one first. */
+export function checkDates({ startsOn, endsOn }: StageInput): void {
+  if (endsOn !== null && endsOn < startsOn) throw invalid('endsOn must not be before startsOn');
+}
+
+/** Checks the body of POST /stages. endsOn and note may be missing, which is the same as null. */
+export function parseNewStage(body: unknown): StageInput & { closeStageId?: string } {
+  const { closeStageId, ...fields }: { closeStageId?: unknown } = asObject(body);
+  if (closeStageId !== undefined && typeof closeStageId !== 'string') throw invalid('closeStageId must be a text');
+  // An undefined required field does not pass its rule.
+  const required = { name: undefined, kind: undefined, startsOn: undefined };
+  const stage = parseStagePatch({ ...required, endsOn: null, note: null, ...fields }) as StageInput;
+  checkDates(stage);
+  return closeStageId === undefined ? stage : { ...stage, closeStageId };
 }

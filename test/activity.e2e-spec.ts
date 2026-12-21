@@ -127,8 +127,8 @@ describe('GET /activity', () => {
     await day(addDays(FIRST_DAY, -1), { steps: 99999 }); // read for the averages, never part of a bar
     await day(LAST_DAY, { active_kcal: 500.6, steps: 9000, sleep_min: 430 });
     const { activeKcalBars, stepsBars, sleepBars } = await activity();
-    const week = { from: FIRST_DAY, to: '2026-09-28' };
-    const last = { from: LAST_DAY, to: LAST_DAY };
+    const week = { from: FIRST_DAY, to: '2026-09-28', unit: 'week' };
+    const last = { from: LAST_DAY, to: LAST_DAY, unit: 'day' };
     expect([activeKcalBars[0], activeKcalBars.at(-1)]).toEqual([{ ...week, value: 402 }, { ...last, value: 501 }]); // 401.5
     expect([stepsBars[0], stepsBars.at(-1)]).toEqual([{ ...week, value: 5000 }, { ...last, value: 9000 }]);
     expect([sleepBars[0], sleepBars.at(-1)]).toEqual([{ ...week, value: 403 }, { ...last, value: 430 }]); // 402.5

@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
 import { ApiError } from '../common/api-error';
-import type { Stage, StageInput } from './stage';
+import { checkDates, type Stage, type StageInput } from './stage';
 
 // text because pg returns date columns as Date objects.
 const STAGE_COLUMNS = `id, name, kind, starts_on::text AS "startsOn", ends_on::text AS "endsOn", note`;
@@ -17,18 +17,28 @@ export class StagesRepository {
   }
 
   /** null for an unknown id, a malformed one and one of another user: the three look the same from outside. */
-  async find(userId: string, id: string): Promise<Stage | null> {
+  async find(userId: string, id: string, db: EntityManager = this.db.manager): Promise<Stage | null> {
     if (!isUUID(id)) return null;
-    const [stage] = await this.db.query<Stage[]>(`SELECT ${STAGE_COLUMNS} FROM stages WHERE user_id = $1 AND id = $2`, [userId, id]);
+    const [stage] = await db.query<Stage[]>(`SELECT ${STAGE_COLUMNS} FROM stages WHERE user_id = $1 AND id = $2`, [userId, id]);
     return stage ?? null;
   }
 
-  /** Throws STAGE_OVERLAP with the earliest stage that shares a day with the new one. */
-  async create(userId: string, input: StageInput): Promise<Stage> {
-    try {
-      return await this.write(userId, async (tx) => {
-        const overlapped = await earliestOverlap(tx, userId, input);
-        if (overlapped) throw stageOverlap(overlapped);
+  /**
+   * Throws STAGE_OVERLAP with the earliest stage that shares a day with the new one. With closeStageId,
+   * that stage ends the day before in the same transaction, so it stays open if the new one is not saved.
+   */
+  create(userId: string, input: StageInput, closeStageId?: string): Promise<Stage> {
+    return this.write(userId, async (tx) => {
+      if (closeStageId !== undefined) {
+        if (!(await this.find(userId, closeStageId, tx))) throw stageNotFound();
+        // Nothing to close if it already has an end or did not start before: the overlap decides.
+        await tx.query(
+          `UPDATE stages SET ends_on = $3::date - 1, updated_at = now()
+            WHERE user_id = $1 AND id = $2 AND ends_on IS NULL AND starts_on < $3::date`,
+          [userId, closeStageId, input.startsOn],
+        );
+      }
+      return this.saveWithoutOverlap(tx, userId, input, null, async () => {
         const [stage] = await tx.query<Stage[]>(
           `INSERT INTO stages (user_id, name, kind, starts_on, ends_on, note)
            VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${STAGE_COLUMNS}`,
@@ -36,11 +46,25 @@ export class StagesRepository {
         );
         return stage;
       });
-    } catch (error) {
-      // The lock leaves nothing for the constraint to find, unless something else writes in the table.
-      if (!isExclusionViolation(error)) throw error;
-      throw stageOverlap(await earliestOverlap(this.db.manager, userId, input));
-    }
+    });
+  }
+
+  /** Changes only the fields of the patch. The dates and the overlap are checked on the result. */
+  update(userId: string, id: string, patch: Partial<StageInput>): Promise<Stage> {
+    return this.write(userId, async (tx) => {
+      const current = await this.find(userId, id, tx);
+      if (!current) throw stageNotFound();
+      const result = { ...current, ...patch };
+      checkDates(result);
+      return this.saveWithoutOverlap(tx, userId, result, id, async () => {
+        await tx.query(
+          `UPDATE stages SET name = $3, kind = $4, starts_on = $5, ends_on = $6, note = $7, updated_at = now()
+            WHERE user_id = $1 AND id = $2`,
+          [userId, id, result.name, result.kind, result.startsOn, result.endsOn, result.note],
+        );
+        return result;
+      });
+    });
   }
 
   async remove(userId: string, id: string): Promise<void> {
@@ -49,6 +73,25 @@ export class StagesRepository {
       const [, deleted] = await tx.query<[unknown[], number]>('DELETE FROM stages WHERE user_id = $1 AND id = $2', [userId, id]);
       if (deleted === 0) throw stageNotFound();
     });
+  }
+
+  private async saveWithoutOverlap(
+    tx: EntityManager,
+    userId: string,
+    stage: StageInput,
+    editedId: string | null,
+    save: () => Promise<Stage>,
+  ): Promise<Stage> {
+    const overlapped = await earliestOverlap(tx, userId, stage, editedId);
+    if (overlapped) throw stageOverlap(overlapped);
+    try {
+      return await save();
+    } catch (error) {
+      // The lock leaves nothing for the constraint to find, unless something else writes in the table.
+      if (!isExclusionViolation(error)) throw error;
+      // Outside tx: after an error, Postgres takes no more queries in it.
+      throw stageOverlap(await earliestOverlap(this.db.manager, userId, stage, editedId));
+    }
   }
 
   /** One write per user at a time. The lock is released when the transaction ends. */
@@ -60,12 +103,19 @@ export class StagesRepository {
   }
 }
 
-async function earliestOverlap(db: EntityManager, userId: string, { startsOn, endsOn }: StageInput): Promise<Stage | undefined> {
+/** Leaves out the stage being edited, which always overlaps itself. */
+async function earliestOverlap(
+  db: EntityManager,
+  userId: string,
+  { startsOn, endsOn }: StageInput,
+  editedId: string | null,
+): Promise<Stage | undefined> {
   const [stage] = await db.query<Stage[]>(
     `SELECT ${STAGE_COLUMNS} FROM stages
       WHERE user_id = $1 AND daterange(starts_on, ends_on, '[]') && daterange($2, $3, '[]')
+        AND id IS DISTINCT FROM $4
       ORDER BY starts_on LIMIT 1`,
-    [userId, startsOn, endsOn],
+    [userId, startsOn, endsOn, editedId],
   );
   return stage;
 }

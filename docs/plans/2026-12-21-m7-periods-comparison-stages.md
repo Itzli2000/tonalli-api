@@ -178,9 +178,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 
 **Interfaces:**
 - Produces: `ActivityBar` gains `unit: 'day' | 'week' | 'month'`, also in `ActivityBarDto`. `activityBars(days: DayValue[], as90d: boolean): ActivityBar[]`: with `true`, the 9 weeks and 27 days of today; with `false`, the rule of design 5.3. The service passes `true` until Task 5.
-- [ ] **Step 1: Failing tests:** 7, 30 and 31 days → one bar per day. 32 → 5 weekly bars, the first one of 4 days, the last one ending on the last day. 90 with `false` → 13 weekly; 90 with `true` → the same bars as today, now with `unit`. 182 → 26 weekly; 183 → monthly, with the first and the last month cut by the period. A first week of 4 days needs 2 with data and a whole one 4; a month of 31 needs 16.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count the weeks from the first day), all checks.
-- [ ] **Step 5: PR** `feat: group the activity bars by day, week or month`.
+- [x] **Step 1: Failing tests:** 7, 30 and 31 days → one bar per day. 32 → 5 weekly bars, the first one of 4 days, the last one ending on the last day. 90 with `false` → 13 weekly; 90 with `true` → the same bars as today, now with `unit`. 182 → 26 weekly; 183 → monthly, with the first and the last month cut by the period. A first week of 4 days needs 2 with data and a whole one 4; a month of 31 needs 16.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count the weeks from the first day), all checks.
+- [x] **Step 5: PR** `feat: group the activity bars by day, week or month`.
 
 ### Task 4 (API): `GET /body` by period
 
@@ -281,7 +281,7 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - `ApiErrorDto.stage?: { id; name; startsOn; endsOn }`, only with `STAGE_OVERLAP`. `ApiError` takes it as a fourth, optional argument, and the filter sends it.
 - The table is the SQL of design 8.4. `down()` drops the table and leaves the extension.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `parseNewStage`: each limit of design 8.4 and one step past it; a name with spaces around; February 30; an empty note → `null`; an unknown field.
   - `GET` → newest first, and `[]` without any. `POST` → 201 with the stage.
   - One that ends on the 26th and one that starts on the 27th → both saved; both on the 26th → 409. A second open one → 409. `stage` is the earliest one that overlaps, and its name is not in `message`.
@@ -289,8 +289,10 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   - The constraint alone, with an `INSERT` that goes around the repository → `23P01`.
   - Another user's stage: not in the list, not an overlap, and 404 on delete. Unknown and malformed id → 404.
   - No session → 401. Wrong `Origin` in `POST` and `DELETE` → 403.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement, with the lock of design 8.4 in every write and `23P01` turned into the same 409. **Step 4:** mutation checks (`'[)'` in the range; no lock), all checks, and the migration down and up.
-- [ ] **Step 5: PR** `feat: save the stages of the process`. If it passes the size limit, split it in two: the table with `GET` and `DELETE`, then `POST`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement, with the lock of design 8.4 in every write and `23P01` turned into the same 409. **Step 4:** mutation checks (`'[)'` in the range; no lock), all checks, and the migration down and up.
+- [x] **Step 5: PR** `feat: save the stages of the process`. If it passes the size limit, split it in two: the table with `GET` and `DELETE`, then `POST`.
+
+  2026-12-21: it was split into #75 (the table with `GET` and `DELETE`) and #76 (`POST`).
 
 ### Task 9 (API): edit a stage, and close the one before
 

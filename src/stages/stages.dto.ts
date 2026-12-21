@@ -1,4 +1,4 @@
-import { ApiProperty, IntersectionType, PartialType, PickType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType, OmitType, PartialType, PickType } from '@nestjs/swagger';
 import { STAGE_KINDS, type Stage } from './stage';
 
 /** A stage of the process, with a name of the user's choice. */
@@ -22,11 +22,17 @@ export class StageDto implements Stage {
   note!: string | null;
 }
 
+/** Body of PATCH /stages/:id: any subset of the fields. */
+export class PatchStageDto extends PartialType(OmitType(StageDto, ['id'])) {}
+
 /** Body of POST /stages. Without endsOn the stage is open. */
 export class PostStageDto extends IntersectionType(
   PickType(StageDto, ['name', 'kind', 'startsOn']),
   PartialType(PickType(StageDto, ['endsOn', 'note'])),
-) {}
+) {
+  @ApiPropertyOptional({ format: 'uuid', description: 'The open stage to end the day before this one starts, in the same step.' })
+  closeStageId?: string;
+}
 
 export class StagesDto {
   @ApiProperty({ type: [StageDto], description: 'Newest first.' })
