@@ -175,4 +175,121 @@ describe('GET /report by period', () => {
   it('answers 401 without a session', async () => {
     expect((await request(app.getHttpServer()).get('/report')).status).toBe(401);
   });
+
+  describe('by stages', () => {
+    const stage = async (name: string, startsOn: string, endsOn: string | null, user = userId): Promise<string> => {
+      const [row] = await db.query(
+        `INSERT INTO stages (user_id, name, kind, starts_on, ends_on) VALUES ($1, $2, 'other', $3, $4) RETURNING id`,
+        [user, name, startsOn, endsOn],
+      );
+      return row.id;
+    };
+    const summary = (id: string, name: string, startsOn: string, endsOn: string | null) => ({ id, name, kind: 'other', startsOn, endsOn });
+    const byStages = (stageId: string, against: string) => app.get(ReportService).byStages(userId, stageId, against, NOW);
+
+    it('two stages over the weeks of 90d and the 13 before give the figures of the period', async () => {
+      await seedHistory();
+      const before = await stage('Etapa A', '2026-06-22', '2026-09-20');
+      const now = await stage('Etapa B', '2026-09-21', null);
+      const [period, stages] = await Promise.all([
+        app.get(ReportService).byPeriod(userId, { key: '90d', compare: false }, NOW),
+        byStages(now, before),
+      ]);
+      expect(stages).toEqual({
+        ...period,
+        before: { ...period.before, stage: summary(before, 'Etapa A', '2026-06-22', '2026-09-20') },
+        now: { ...period.now, stage: summary(now, 'Etapa B', '2026-09-21', null) },
+      });
+    });
+
+    it('takes the two stages in any order', async () => {
+      await seedHistory();
+      const a = await stage('Etapa A', '2026-03-02', '2026-06-07');
+      const b = await stage('Etapa B', '2026-09-23', '2026-11-29');
+      const [forward, backward] = await Promise.all([byStages(b, a), byStages(a, b)]);
+      expect(forward).toMatchObject({
+        kind: 'average',
+        before: { range: { from: '2026-03-02', to: '2026-06-07' }, weeks: 14 },
+        now: { range: { from: '2026-09-28', to: '2026-11-29' }, weeks: 9 },
+      });
+      expect([backward.before, backward.now]).toEqual([forward.now, forward.before]);
+      for (const [i, metric] of forward.metrics.entries()) {
+        const other = backward.metrics[i];
+        expect([other.before, other.now, other.beforeRange, other.nowRange]).toEqual([metric.now, metric.before, metric.nowRange, metric.beforeRange]);
+      }
+      expect(forward.metrics.filter(({ status }) => status === 'ok').length).toBeGreaterThan(5);
+    });
+
+    it('with first_week compares the first week with data of the stage with its last one', async () => {
+      const id = await stage('Etapa A', '2026-09-23', null);
+      await db.query(`INSERT INTO daily_summary (user_id, day, weight_kg) VALUES ($1, '2026-09-24', 80), ($1, '2026-10-01', 81), ($1, '2026-12-15', 78)`, [userId]);
+      const report = await byStages(id, 'first_week');
+      const a = summary(id, 'Etapa A', '2026-09-23', null);
+      expect(report).toMatchObject({
+        kind: 'first_last',
+        before: { range: { from: '2026-09-28', to: '2026-10-04' }, weeks: 1, stage: a },
+        now: { range: { from: '2026-12-14', to: '2026-12-20' }, weeks: 1, stage: a },
+      });
+      expect(report.metrics[0]).toEqual({
+        key: 'weight', status: 'ok', before: 81, now: 78, change: -3,
+        beforeRange: { from: '2026-09-28', to: '2026-10-04' }, nowRange: { from: '2026-12-14', to: '2026-12-20' },
+      });
+    });
+
+    it('a stage without a complete week has 0 weeks and the ten metrics without data', async () => {
+      await seedHistory();
+      const short = await stage('Etapa corta', '2026-11-02', '2026-11-07');
+      const long = await stage('Etapa larga', '2026-09-07', '2026-11-01');
+      for (const report of [await byStages(short, long), await byStages(short, 'first_week')]) {
+        expect(report.now).toMatchObject({ range: null, weeks: 0 });
+        expect(report.metrics).toHaveLength(10);
+        expect(report.metrics.every(({ status }) => status === 'no_data_to_compare')).toBe(true);
+      }
+    });
+
+    describe('over HTTP', () => {
+      let agent: Awaited<ReturnType<typeof login>>;
+      let a: string;
+      let b: string;
+      beforeEach(async () => {
+        agent = await login();
+        a = await stage('Etapa A', '2026-06-01', '2026-08-30');
+        b = await stage('Etapa B', '2026-09-07', null);
+      });
+
+      it('answers the report of two stages', async () => {
+        const res = await agent.get('/report').query({ stage: b, against: a });
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({ before: { stage: { id: a } }, now: { stage: { id: b } } });
+        expect((await agent.get('/report').query({ stage: b, against: 'first_week' })).body.kind).toBe('first_last');
+      });
+
+      it('answers 400 INVALID_PERIOD to a query that mixes or repeats', async () => {
+        const queries = [
+          `stage=${b}&against=${a}&period=90d`,
+          `stage=${b}&against=${a}&compare=previous`,
+          `stage=${b}`,
+          `against=${a}`,
+          `stage=${b}&against=${b}`,
+          `stage=${b}&stage=${a}&against=first_week`,
+          `stage=${b}&against=${a}&against=first_week`,
+        ];
+        for (const query of queries) {
+          const res = await agent.get(`/report?${query}`);
+          expect([query, res.status, res.body.error]).toEqual([query, 400, 'INVALID_PERIOD']);
+        }
+      });
+
+      it('answers the same 404 for an unknown, a malformed and another user\'s stage, in both parameters', async () => {
+        const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
+        const theirs = await stage('Etapa ajena', '2026-06-01', null, other);
+        for (const id of [theirs, '00000000-0000-4000-8000-000000000000', 'not-an-id']) {
+          for (const query of [{ stage: id, against: a }, { stage: b, against: id }, { stage: id, against: 'first_week' }]) {
+            const res = await agent.get('/report').query(query);
+            expect([query, res.status, res.body]).toEqual([query, 404, { error: 'NOT_FOUND', message: 'No such stage' }]);
+          }
+        }
+      });
+    });
+  });
 });
