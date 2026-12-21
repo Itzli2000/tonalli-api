@@ -11,14 +11,16 @@ type Night = Batch['sleepNights'][number];
 
 const QUANTITY = 'HKQuantityTypeIdentifier';
 // Daily metrics, watch only (rule 2). Energy goes through toKcal; the rest must come in the expected unit.
-const DAILY: Record<string, { metric: DailyMetric; unit: string | null; how: 'sum' | 'average' }> = {
+// `deviceOptional`: only the watch produces these two, but the export leaves `device` out of all the resting
+// heart rate records and of VO2max before 2026-09-20. For the others, no device means it is not the watch.
+const DAILY: Record<string, { metric: DailyMetric; unit: string | null; how: 'sum' | 'average'; deviceOptional?: true }> = {
   StepCount: { metric: 'steps', unit: 'count', how: 'sum' },
   ActiveEnergyBurned: { metric: 'active_kcal', unit: null, how: 'sum' },
   BasalEnergyBurned: { metric: 'basal_kcal', unit: null, how: 'sum' },
   AppleExerciseTime: { metric: 'exercise_min', unit: 'min', how: 'sum' },
-  RestingHeartRate: { metric: 'resting_hr', unit: 'count/min', how: 'average' },
+  RestingHeartRate: { metric: 'resting_hr', unit: 'count/min', how: 'average', deviceOptional: true },
   HeartRateVariabilitySDNN: { metric: 'hrv_sdnn', unit: 'ms', how: 'average' },
-  VO2Max: { metric: 'vo2max', unit: 'mL/min·kg', how: 'average' },
+  VO2Max: { metric: 'vo2max', unit: 'mL/min·kg', how: 'average', deviceOptional: true },
 };
 // Body measurements come from the scale's app, so any source counts. The XML sends body fat as 0-1.
 const BODY: Record<string, { metric: BodyMeasurementRow['metric']; unit: string; factor: number }> = {
@@ -77,7 +79,7 @@ export class HistorySummarizer {
   private readonly nights = new Map<string, NightTotals>();
   private readonly workouts: (Batch['workouts'][number] & { day: string })[] = [];
   private readonly skipped = new Set<string>();
-  private readonly ignoredUnits = new Map<string, number>();
+  private readonly ignoredRecords = new Map<string, number>();
 
   constructor(private readonly opts: { from: string; until: string }) {}
 
@@ -104,7 +106,9 @@ export class HistorySummarizer {
     }
 
     const daily = DAILY[name];
-    if (!daily || !attrs.device?.includes('model:Watch')) return;
+    if (!daily) return;
+    if (!attrs.device && !daily.deviceOptional) return this.ignoreWithoutDevice(name, toLocalDay(start));
+    if (attrs.device && !attrs.device.includes('model:Watch')) return;
     const amount = daily.unit === null ? toKcal(value, attrs.unit) : attrs.unit === daily.unit ? value : null;
     if (amount === null) return this.ignoreUnit(name, attrs.unit);
     const day = toLocalDay(start);
@@ -162,9 +166,9 @@ export class HistorySummarizer {
     return this.skipped.size;
   }
 
-  /** `<type> <unit>` → how many records were dropped because the unit was not the expected one. */
-  ignoredByUnit(): ReadonlyMap<string, number> {
-    return this.ignoredUnits;
+  /** What was dropped and how many records: `<type> <unit>` (not the expected unit) or `<type> without device`. */
+  ignored(): ReadonlyMap<string, number> {
+    return this.ignoredRecords;
   }
 
   private sleep(attrs: XmlAttributes): void {
@@ -204,7 +208,14 @@ export class HistorySummarizer {
   }
 
   private ignoreUnit(name: string, unit: string): void {
-    const key = `${name} ${unit}`;
-    this.ignoredUnits.set(key, (this.ignoredUnits.get(key) ?? 0) + 1);
+    this.countIgnored(`${name} ${unit}`);
+  }
+
+  private ignoreWithoutDevice(name: string, day: string): void {
+    if (day >= this.opts.from && day <= this.opts.until) this.countIgnored(`${name} without device`);
+  }
+
+  private countIgnored(what: string): void {
+    this.ignoredRecords.set(what, (this.ignoredRecords.get(what) ?? 0) + 1);
   }
 }
