@@ -543,6 +543,37 @@
           "reports"
         ]
       }
+    },
+    "/activity": {
+      "get": {
+        "operationId": "ActivityController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "What Actividad shows. Without data, 200 with nulls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
     }
   },
   "info": {
@@ -1253,7 +1284,8 @@
           "kind": {
             "type": "string",
             "enum": [
-              "no_weigh_ins"
+              "no_weigh_ins",
+              "no_watch_data"
             ]
           },
           "label": {
@@ -1418,6 +1450,156 @@
           "summary",
           "weightAlert",
           "staleSources"
+        ]
+      },
+      "FitnessMonthDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-01",
+            "description": "YYYY-MM."
+          },
+          "vo2max": {
+            "type": "number",
+            "nullable": true
+          },
+          "restingHr": {
+            "type": "number",
+            "nullable": true,
+            "description": "Beats per minute."
+          },
+          "hrvSdnn": {
+            "type": "number",
+            "nullable": true,
+            "description": "Milliseconds."
+          },
+          "sleepMin": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "month",
+          "vo2max",
+          "restingHr",
+          "hrvSdnn",
+          "sleepMin"
+        ]
+      },
+      "ActivityDayDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "activeKcal": {
+            "type": "number",
+            "nullable": true
+          },
+          "basalKcal": {
+            "type": "number",
+            "nullable": true
+          },
+          "totalKcal": {
+            "type": "number",
+            "nullable": true,
+            "description": "Active plus basal, as both are shown."
+          },
+          "steps": {
+            "type": "number",
+            "nullable": true
+          },
+          "exerciseMin": {
+            "type": "number",
+            "nullable": true
+          },
+          "sleepMin": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "day",
+          "activeKcal",
+          "basalKcal",
+          "totalKcal",
+          "steps",
+          "exerciseMin",
+          "sleepMin"
+        ]
+      },
+      "ActivityDto": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date",
+            "description": "The last complete day in Mexico City. Every series covers the 90 days that end on it."
+          },
+          "activeKcal": {
+            "$ref": "#/components/schemas/SeriesDto"
+          },
+          "totalKcalAvg7": {
+            "description": "Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "steps": {
+            "$ref": "#/components/schemas/SeriesDto"
+          },
+          "stepsAvg7": {
+            "description": "Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "stepsGoal": {
+            "type": "number"
+          },
+          "sleep": {
+            "description": "Minutes asleep; each night belongs to the day it ends.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "sleepGoalMin": {
+            "type": "number"
+          },
+          "fitnessMonthly": {
+            "description": "The last 12 months, oldest first; the current one up to asOf.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitnessMonthDto"
+            }
+          },
+          "last14": {
+            "description": "Oldest first; a day without data is there with nulls.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityDayDto"
+            }
+          }
+        },
+        "required": [
+          "asOf",
+          "activeKcal",
+          "totalKcalAvg7",
+          "steps",
+          "stepsAvg7",
+          "stepsGoal",
+          "sleep",
+          "sleepGoalMin",
+          "fitnessMonthly",
+          "last14"
         ]
       }
     }

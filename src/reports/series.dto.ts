@@ -21,8 +21,8 @@ export class PointDto {
 }
 
 export class GapDto extends RangeDto {
-  @ApiProperty({ enum: ['no_weigh_ins'] })
-  kind!: 'no_weigh_ins';
+  @ApiProperty({ enum: ['no_weigh_ins', 'no_watch_data'] })
+  kind!: 'no_weigh_ins' | 'no_watch_data';
 
   @ApiProperty({ description: 'Text for the user, in Spanish.' })
   label!: string;

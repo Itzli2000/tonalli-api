@@ -95,7 +95,7 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 - [x] **Step 3:** extend the `INSERT … SELECT`; `HealthIngestService` and `HevySyncService` collect the touched days (min and max of the rows' days) and call `rebuildDays` after their transaction. A rebuild failure is logged and does not fail the ingestion (raw and clean data are already stored; `daily:rebuild` recovers).
 - [x] **Step 4:** mutation check (drop the 2026-04-18 cutoff), full checks, `node dist/cli/rebuild-daily.js --all` against a local database.
 - [x] **Step 5: Commit and PR** `feat: rebuild sleep, fitness and workouts and call it after ingestion`.
-- [ ] **Step 6 (after merge, Itzli OKs):** `pnpm backup:prod`, then `railway ssh` + `npm run daily:rebuild:prod -- --all`; check the row count is about one per day since 2025-09-03.
+- [x] **Step 6 (after merge, Itzli OKs):** `pnpm backup:prod`, then `railway ssh` + `npm run daily:rebuild:prod -- --all`; check the row count is about one per day since 2025-09-03. *Done 2026-12-21: 474 rows, one per day.*
 
 *Changed while building it: an ingestion or sync rebuilds the whole table instead of the touched days. Tracking days had two holes: a workout moved to another date leaves its old day wrong, and a workout synced on its own day is never written, because that day is still the current one and Hevy does not send it again. The hourly sync also completes the table when yesterday is missing.*
 
@@ -163,9 +163,9 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 - Consumes: `GET`/`PUT /settings` (Task 1).
 - Produces: routes `/` (Inicio, placeholder until Task 8) and `/ajustes` (the current Ajustes content plus `GoalsSettings`); a layout component `AppShell` with the header, used by every screen.
 
-- [ ] **Step 1: Failing tests:** `GoalsSettings` loads the values; saving the limit sends `PUT /settings { weightLimitKg: 80.5 }`; an empty limit sends `null`; a 422 shows the Spanish error mapped from `INVALID_PAYLOAD`; inputs are 44 px and labeled.
-- [ ] **Step 2:** watch them fail; **Step 3:** implement from `WfAjustes`/`DkAjustes` in 9c tokens; **Step 4:** checks, build, local run against the local API.
-- [ ] **Step 5: Commit and PR** `feat: add routing and goal settings`.
+- [x] **Step 1: Failing tests:** `GoalsSettings` loads the values; saving the limit sends `PUT /settings { weightLimitKg: 80.5 }`; an empty limit sends `null`; a 422 shows the Spanish error mapped from `INVALID_PAYLOAD`; inputs are 44 px and labeled.
+- [x] **Step 2:** watch them fail; **Step 3:** implement from `WfAjustes`/`DkAjustes` in 9c tokens; **Step 4:** checks, build, local run against the local API.
+- [x] **Step 5: Commit and PR** `feat: add routing and goal settings`.
 
 ### Task 8 (tonalli-web): Inicio
 
@@ -176,9 +176,11 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 **Interfaces:**
 - Consumes: `GET /home` (Task 6), `AppShell` (Task 7).
 
-- [ ] **Step 1: Failing tests:** with a made-up `HomeDto`: the headline shows `69.8 kg` and its sentence; null limit → no limit line, a link to `/ajustes`; a stale source shows the banner text `'Salud no manda datos desde …'`; null indicator → `'Sin datos'`, never `NaN`; the sleep meter above 100% keeps the goal mark; loading, no data and error-with-retry states render.
-- [ ] **Step 2:** watch them fail; **Step 3:** implement matching `MkInicioClaro`/`MkInicioOscuro`/`DkInicio` (sizes, radii, colors from 9c); **Step 4:** checks, build, visual check in the browser pane at 390 px and desktop, both themes, against the mockups.
-- [ ] **Step 5: Commit and PR** `feat: add the inicio screen`. After merge, Itzli sets his limit in Ajustes in production and checks Inicio on the iPhone.
+- [x] **Step 1: Failing tests:** with a made-up `HomeDto`: the headline shows `69.8 kg` and its sentence; null limit → no limit line, a link to `/ajustes`; a stale source shows the banner text `'Salud no manda datos desde …'`; null indicator → `'Sin datos'`, never `NaN`; the sleep meter above 100% keeps the goal mark; loading, no data and error-with-retry states render.
+- [x] **Step 2:** watch them fail; **Step 3:** implement matching `MkInicioClaro`/`MkInicioOscuro`/`DkInicio` (sizes, radii, colors from 9c); **Step 4:** checks, build, visual check in the browser pane at 390 px and desktop, both themes, against the mockups.
+- [x] **Step 5: Commit and PR** `feat: add the inicio screen`. After merge, Itzli sets his limit in Ajustes in production and checks Inicio on the iPhone.
+
+*Changed while building it: two PRs, `feat: show the home summary and indicators` and `feat: draw the horizon and the weekly weight chart`. The approved desktop colors are in `MkEscClaro` and `MkEscOscuro`; `DkInicio` is only the wireframe. The weight card does not link to Cuerpo until that screen exists.*
 
 ---
 
@@ -194,9 +196,11 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 - Consumes: Tasks 3, 5, 6 (`SeriesDto`).
 - Produces: `GET /activity` → `{ asOf, activeKcal: SeriesDto (90 days), totalKcalAvg7: SeriesDto, steps: SeriesDto, stepsAvg7: SeriesDto, stepsGoal: number, fitnessMonthly: { month: string; vo2max: number | null; restingHr: number | null; hrvSdnn: number | null; sleepMin: number | null }[] (12 months), last14: { day, activeKcal, basalKcal, totalKcal, steps, exerciseMin, sleepMin }[] }`.
 
-- [ ] **Step 1: Failing e2e tests:** fresh user → 200 with null points and empty `last14` values as null; 3 days of data in a window → `totalKcalAvg7` null there, 4 → a number (Review Focus 4); a run of days without watch data → a `no_watch_data` gap; `last14` ends yesterday and has 14 rows even with gaps.
-- [ ] **Step 2:** watch them fail; **Step 3:** implement; **Step 4:** full checks, `pnpm openapi:export`.
-- [ ] **Step 5: Commit and PR** `feat: serve the activity report`.
+- [x] **Step 1: Failing e2e tests:** fresh user → 200 with null points and empty `last14` values as null; 3 days of data in a window → `totalKcalAvg7` null there, 4 → a number (Review Focus 4); a run of days without watch data → a `no_watch_data` gap; `last14` ends yesterday and has 14 rows even with gaps.
+- [x] **Step 2:** watch them fail; **Step 3:** implement; **Step 4:** full checks, `pnpm openapi:export`.
+- [x] **Step 5: Commit and PR** `feat: serve the activity report`.
+
+*Changed while building it: the answer also has `sleep` (90 nights) and `sleepGoalMin`, because the PRD asks for sleep against the goal and the wireframe draws it. The two moving averages carry no named gaps: a null there means fewer than 4 days with data, not a day without the watch.*
 
 ### Task 10 (tonalli-web): Actividad and the navigation
 
