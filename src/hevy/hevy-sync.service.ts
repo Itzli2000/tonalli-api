@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ApiError } from '../common/api-error';
+import { DailyRefreshService } from '../daily/daily-refresh.service';
 import { WorkoutsRepository } from '../workouts/workouts.repository';
 import { HevyApi, HevyClient } from './hevy.client';
 import { HevyRateLimitedError, HevyRequestError, HevyUnauthorizedError, HevyUnavailableError } from './hevy.errors';
@@ -30,6 +31,7 @@ export class HevySyncService {
     private readonly hevy: HevyClient,
     private readonly connections: HevyConnectionsService,
     private readonly workouts: WorkoutsRepository,
+    private readonly daily: DailyRefreshService,
   ) {}
 
   async run(userId: string): Promise<HevySyncResult> {
@@ -62,6 +64,7 @@ export class HevySyncService {
       // Health's copy may have arrived before its Hevy workout (rule 7).
       await this.workouts.mergeHealthCopies(userId);
       await this.recordSuccess(userId, startedAt, result);
+      await this.daily.refresh(userId, { changed: result.workoutsUpserted + result.workoutsDeleted > 0 });
       return result;
     } catch (error) {
       const code = errorCode(error);

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { DailyModule } from '../daily/daily.module';
 import { WorkoutsModule } from '../workouts/workouts.module';
 import { HevyClient } from './hevy.client';
 import { HevyConnection } from './hevy-connection.entity';
@@ -9,7 +10,7 @@ import { HevySyncCron } from './hevy-sync.cron';
 import { HevySyncService } from './hevy-sync.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([HevyConnection]), WorkoutsModule],
+  imports: [TypeOrmModule.forFeature([HevyConnection]), WorkoutsModule, DailyModule],
   controllers: [HevySyncController],
   providers: [
     // A factory, so Nest does not try to inject the constructor's fetch and sleep functions.

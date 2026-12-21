@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { DailyRefreshService } from '../daily/daily-refresh.service';
 import { ApiError } from '../common/api-error';
 import type { RawKind, RawSource } from '../workouts/workouts.repository';
 import { WorkoutsRepository } from '../workouts/workouts.repository';
@@ -16,7 +17,7 @@ export interface IngestResult {
 
 /**
  * Every Health ingestion follows the same steps (tech spec 9): store raw → map → upsert →
- * merge workouts → update the source status. The raw row is written first and on its own, so a
+ * merge workouts → update the source status → rebuild the daily table. The raw row is written first and on its own, so a
  * body we cannot read is kept (with its error) to be fixed and replayed.
  */
 @Injectable()
@@ -27,6 +28,7 @@ export class HealthIngestService {
     private readonly db: DataSource,
     private readonly workouts: WorkoutsRepository,
     private readonly health: HealthRepository,
+    private readonly daily: DailyRefreshService,
   ) {}
 
   async ingest(source: RawSource, kind: RawKind, body: unknown, map: (body: unknown) => HealthRows): Promise<IngestResult> {
@@ -57,6 +59,7 @@ export class HealthIngestService {
     await this.workouts.mergeHealthCopies(userId);
     await this.db.query('UPDATE raw_payloads SET processed_at = now(), error = NULL WHERE id = $1', [raw.id]);
     await this.recordStatus(userId, null);
+    await this.daily.refresh(userId, { changed: true });
 
     // Counts and metric names only: health values never go to the logs.
     this.logger.log(

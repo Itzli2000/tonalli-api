@@ -90,12 +90,14 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 - Consumes: Task 2; `sleep_nights`, `effective_workouts`.
 - Produces: `rebuildDays` also fills `sleep_min` (`asleep_min` of the night whose `wake_day` is the day), `resting_hr`, `hrv_sdnn`, `vo2max`, `workouts`, `strength_sessions`. `DailyRepository.rebuildAll(userId): Promise<number>` (first day with any data → yesterday). CLI `pnpm daily:rebuild --all` (local, ts-node) and `npm run daily:rebuild:prod -- --all` (compiled, via `railway ssh`).
 
-- [ ] **Step 1: Failing tests:** a day with no workouts → `workouts` 0, `strength_sessions` 0 (0 is a value); a merged Health copy of a Hevy workout counts once; a watch strength workout on 2026-04-17 counts as a strength session and one on 2026-04-18 does not; a day without a night → `sleep_min` null; ingesting a Health Auto Export fixture rebuilds the days it touched (rows appear in `daily_summary`); a Hevy sync rebuilds the days of the workouts it upserted or deleted.
-- [ ] **Step 2:** watch them fail.
-- [ ] **Step 3:** extend the `INSERT … SELECT`; `HealthIngestService` and `HevySyncService` collect the touched days (min and max of the rows' days) and call `rebuildDays` after their transaction. A rebuild failure is logged and does not fail the ingestion (raw and clean data are already stored; `daily:rebuild` recovers).
-- [ ] **Step 4:** mutation check (drop the 2026-04-18 cutoff), full checks, `node dist/cli/rebuild-daily.js --all` against a local database.
-- [ ] **Step 5: Commit and PR** `feat: rebuild sleep, fitness and workouts and call it after ingestion`.
+- [x] **Step 1: Failing tests:** a day with no workouts → `workouts` 0, `strength_sessions` 0 (0 is a value); a merged Health copy of a Hevy workout counts once; a watch strength workout on 2026-04-17 counts as a strength session and one on 2026-04-18 does not; a day without a night → `sleep_min` null; ingesting a Health Auto Export fixture rebuilds the days it touched (rows appear in `daily_summary`); a Hevy sync rebuilds the days of the workouts it upserted or deleted.
+- [x] **Step 2:** watch them fail.
+- [x] **Step 3:** extend the `INSERT … SELECT`; `HealthIngestService` and `HevySyncService` collect the touched days (min and max of the rows' days) and call `rebuildDays` after their transaction. A rebuild failure is logged and does not fail the ingestion (raw and clean data are already stored; `daily:rebuild` recovers).
+- [x] **Step 4:** mutation check (drop the 2026-04-18 cutoff), full checks, `node dist/cli/rebuild-daily.js --all` against a local database.
+- [x] **Step 5: Commit and PR** `feat: rebuild sleep, fitness and workouts and call it after ingestion`.
 - [ ] **Step 6 (after merge, Itzli OKs):** `pnpm backup:prod`, then `railway ssh` + `npm run daily:rebuild:prod -- --all`; check the row count is about one per day since 2025-09-03.
+
+*Changed while building it: an ingestion or sync rebuilds the whole table instead of the touched days. Tracking days had two holes: a workout moved to another date leaves its old day wrong, and a workout synced on its own day is never written, because that day is still the current one and Hevy does not send it again. The hourly sync also completes the table when yesterday is missing.*
 
 ### Task 4: comparison with the manual dashboard
 

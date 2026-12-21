@@ -4,6 +4,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { DailyRepository } from '../src/daily/daily.repository';
 import { HevyClient } from '../src/hevy/hevy.client';
 import { HevyUnauthorizedError, HevyUnavailableError } from '../src/hevy/hevy.errors';
 import type { HevyExerciseTemplate, HevyWorkout, HevyWorkoutEvent } from '../src/hevy/hevy.types';
@@ -22,13 +23,13 @@ const template = (id: string): HevyExerciseTemplate => ({
   type: 'weight_reps',
   primary_muscle_group: 'chest',
 });
-const workout = (id: string, templateId = 'TPL-1', reps = 5): HevyWorkout => ({
+const workout = (id: string, templateId = 'TPL-1', reps = 5, day = '2026-12-10'): HevyWorkout => ({
   id,
   title: `Workout ${id}`,
-  start_time: '2026-12-10T14:00:00Z',
-  end_time: '2026-12-10T15:00:00Z',
-  created_at: '2026-12-10T15:00:00Z',
-  updated_at: '2026-12-10T15:00:00Z',
+  start_time: `${day}T14:00:00Z`,
+  end_time: `${day}T15:00:00Z`,
+  created_at: `${day}T15:00:00Z`,
+  updated_at: `${day}T15:00:00Z`,
   exercises: [{ index: 0, title: 'x', exercise_template_id: templateId, sets: [{ index: 0, type: 'normal', weight_kg: 60, reps }] }],
 });
 const page = <K extends string, T>(key: K, items: T[][], n: number) => ({
@@ -174,6 +175,37 @@ describe('Hevy sync', () => {
     expect(await effectiveCount()).toBe(2);
     const [row] = await db.query(`SELECT deleted_at FROM workouts WHERE external_id = 'w2'`);
     expect(row.deleted_at).toEqual(new Date('2026-12-11T10:00:00Z'));
+  });
+
+  describe('the daily table', () => {
+    const workoutsOn = async (day: string) =>
+      (await db.query('SELECT workouts FROM daily_summary WHERE day = $1', [day]))[0]?.workouts;
+
+    it('is rebuilt after a sync, on both days when a workout moves to another date', async () => {
+      await sync();
+      expect(await workoutsOn('2026-12-10')).toBe(3);
+      script.events = [[{ type: 'updated', workout: workout('w1', 'TPL-1', 5, '2026-12-12') }]];
+      await sync();
+      expect(await workoutsOn('2026-12-10')).toBe(2);
+      expect(await workoutsOn('2026-12-12')).toBe(1);
+    });
+
+    // A workout synced on its own day is left out of the table (the day is not over), and Hevy
+    // does not send it again the next day.
+    it('is completed up to yesterday even when Hevy has nothing new', async () => {
+      await sync();
+      await db.query(`DELETE FROM daily_summary WHERE day >= '2026-12-10'`);
+      await sync();
+      expect(await workoutsOn('2026-12-10')).toBe(3);
+    });
+
+    it('is left alone when nothing changed and it already reaches yesterday', async () => {
+      await sync();
+      const rebuild = jest.spyOn(app.get(DailyRepository), 'rebuildAll');
+      await sync();
+      expect(rebuild).not.toHaveBeenCalled();
+      rebuild.mockRestore();
+    });
   });
 
   it('a 503 on page 3 leaves the cursor unchanged and records HEVY_UNAVAILABLE', async () => {
