@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status:** waiting for Itzli's decisions (spec, section 2). The tasks assume the recommended answers. **[D4]** in a title means the task depends on decision 4: if that answer changes, change the task before starting it.
+> **Status:** Itzli approved the 13 decisions on 2026-12-21 (spec, section 2). The boards of Task 0 are not drawn yet. **[D4]** in a title means the task depends on decision 4: if that answer changes, change the task before starting it.
 
 **Goal:** Cuerpo, Entrenos and Ejercicio live on the iPhone with real data, each one API plus web.
 
@@ -41,7 +41,7 @@
 
 ## Task 0 (before any code): decisions and drawings
 
-- [ ] **Step 1 (Itzli):** answer the 13 decisions of the spec, section 2. Write the answers in the spec, and change its status to approved.
+- [x] **Step 1 (Itzli):** answer the 13 decisions of the spec, section 2. Write the answers in the spec, and change its status to approved.
 - [ ] **Step 2:** draw the three boards of the spec, section 6, in the canvas, with made-up data: Cuerpo, Entrenos, Ejercicio. Both themes at 390 px; Entrenos also at 1280 px.
 - [ ] **Step 3 (Itzli):** approve the images. Each board blocks only its own screen: Cuerpo blocks Task 3, Entrenos blocks Tasks 10 and 11, Ejercicio blocks Tasks 13 and 14. The API tasks need only Step 1.
 
