@@ -86,10 +86,10 @@ Checks the numbers Inicio shows, computed by the API's own code (`HomeService.in
 2. Compare:
 
    ```bash
-   pnpm dashboard:compare --indicators --as-of 2026-12-14 --expected ~/tonalli-expected.json
+   pnpm dashboard:compare --indicators --as-of 2026-12-13 --expected ~/tonalli-expected.json
    ```
 
-   `--as-of` is the **last day included**. If the dashboard was updated on the 14th with data up to the 13th, use `2026-12-13`. It matters most for `weight` and `bodyFat`: the 14th is a Monday, so with that date a weigh-in that morning is the whole week.
+   `--as-of` is the **last day included**, not the day the dashboard was published. The dashboard of December 14 had data up to the 13th, so its date is `2026-12-13`. It matters most for `weight` and `bodyFat`: the 14th is a Monday, so with that date a weigh-in that morning is the whole week.
 
 3. Delete everything with step 6 above.
 
@@ -109,7 +109,7 @@ Known reasons for a difference, explained in the table below: sleep split at mid
 
 Two values are equal when rounding alone explains the gap. `only dashboard` and `only tonalli` count the days that one side does not have.
 
-### Differences found on 2026-12-21, all explained
+### Daily table: differences found on 2026-12-21, all explained
 
 | Data | Result | Why |
 |---|---|---|
@@ -119,3 +119,31 @@ Two values are equal when rounding alone explains the gap. `only dashboard` and 
 | Weight by week | 63 of 66 weeks equal, the rest under 1% | The first week starts two days before Tonalli's history. In the last two weeks the dashboard used a later weigh-in on mornings with several; Tonalli always uses the first one before noon (rule 1). |
 | Resting heart rate, HRV and VO2max by month | up to 0.7% | The dashboard averages every sample of the month; Tonalli averages the days, so a day with many samples does not count more. Averaging the samples gives the dashboard's number in every month. |
 | Strength sessions by month (compared by hand, the script does not cover them) | 15 of 16 months equal | In October 2026 the dashboard counts 5 more: 2 are duplicate copies of a Hevy workout, and 3 were recorded only on the watch, which the rule left out since 2026-04-18. Those 3 were real strength workouts, so the rule changes to count them (tech spec, section 10). |
+
+### The six indicators: result of 2026-12-21
+
+The dashboard's figures came from its own rules, with the same windows as Tonalli.
+
+| Indicator | As of 2026-12-13 | As of 2026-12-20 |
+|---|---|---|
+| Weight | 0.00% | 0.00% |
+| Body fat | 0.00% | 0.00% |
+| Energy | 0.00% | 0.00% |
+| Sleep | 0.50% | **1.79%** |
+| Steps | 0.00% | 0.01% |
+| Strength | equal | equal |
+| **Within 1%** | **6 of 6** | **5 of 6** |
+
+**2026-12-13 is the acceptance date:** it is what the dashboard published on December 14 showed. The PRD metric is met.
+
+**Why sleep differs as of 2026-12-20.** The dashboard changed its rule in the middle of the window:
+
+- Up to December 13 it split each night at midnight and gave each piece to its own day.
+- From December 14 it uses the whole night from Health Auto Export, as Tonalli does.
+
+In a 14-night window the split cancels out, except at the edges:
+
+- The window starts on December 7. The piece of that night before midnight belongs to the 6th, so it is left out.
+- The piece of the next night before midnight, on December 13, is counted twice: once by itself, and once inside the whole night of the 14th.
+
+These edges predict a difference of 1.75%, and the nights of December 7 to 13 account for 1.76%. The rest is rounding. The difference disappears when those nights leave the window, from `--as-of 2026-12-27` on. Tonalli's rule stays: a night belongs to the day you wake up (tech spec, rule 11).
