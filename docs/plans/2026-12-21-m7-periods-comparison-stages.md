@@ -216,15 +216,15 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: Tasks 1 to 4.
 - Produces: `ActivityService.activity(userId, query = DEFAULT_PERIOD, now = new Date())`; `comparisons: Record<'totalKcal' | 'steps' | 'sleepMin' | 'vo2max' | 'restingHr' | 'hrvSdnn', MetricComparisonDto> | null`.
 
-- [ ] **Step 1: Failing e2e tests:**
+- [x] **Step 1: Failing e2e tests:**
   - Without parameters: the series, bars, goals, months and table of today.
   - `7d` on a Wednesday → the days reach yesterday and `nowRange` ends on the last Sunday.
   - The 7-day average of the first day of any period uses the 6 days before it.
   - Goals count only the days of the period. `fitnessMonthly` has 12 months and `last14` 14 days in every period.
   - `all` → monthly bars with `unit: 'month'`. The total of the comparison is `total_kcal`, not the active one.
   - `ytd` on January 1 and 2, and a user without data in every period → 200.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count the goals over all the days read), all checks.
-- [ ] **Step 5: PR** `feat: serve activity by period with its comparison`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count the goals over all the days read), all checks.
+- [x] **Step 5: PR** `feat: serve activity by period with its comparison`.
 
 ### Task 6 (API): `GET /training` by period
 
@@ -304,9 +304,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 **Interfaces:**
 - Produces: `PATCH /stages/:id`; `closeStageId` in `POST`. `parseStagePatch(body: unknown): Partial<StageInput>`. `create(userId, input, closeStageId?)`, `update(userId, id, patch)`.
 
-- [ ] **Step 1: Failing tests:** only the fields sent change; `null` clears `endsOn` and `note`; an `endsOn` before the saved `startsOn` → 422; a stage keeps its own dates → 200; moving it over another → 409. `closeStageId`: closes the day before and creates; if the new one overlaps a third, 409 and the old one is still open; already closed → decided by the overlap; of another user, unknown or malformed → 404 and nothing is created; in `PATCH` → 422. Wrong `Origin` in `PATCH` → 403.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement, in one transaction. **Step 4:** mutation check (close outside the transaction), all checks.
-- [ ] **Step 5: PR** `feat: edit a stage and close the previous one`.
+- [x] **Step 1: Failing tests:** only the fields sent change; `null` clears `endsOn` and `note`; an `endsOn` before the saved `startsOn` → 422; a stage keeps its own dates → 200; moving it over another → 409. `closeStageId`: closes the day before and creates; if the new one overlaps a third, 409 and the old one is still open; already closed → decided by the overlap; of another user, unknown or malformed → 404 and nothing is created; in `PATCH` → 422. Wrong `Origin` in `PATCH` → 403.
+- [x] **Step 2:** watch them fail. **Step 3:** implement, in one transaction. **Step 4:** mutation check (close outside the transaction), all checks.
+- [x] **Step 5: PR** `feat: edit a stage and close the previous one`.
 
 ### Task 10 (API): the stages of the period in `/body`
 
@@ -375,9 +375,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 
 - Produces, in `use-period.ts`: `usePeriod(): [Period, (next: Period) => void]`, which replaces the entry of the history and keeps the scroll; `useKeepPeriod(): (pathname: string, extra?: Record<string, string>) => To`. Every internal link uses it.
 
-- [ ] **Step 1: Failing tests:** every value of design 5.4 in both directions; an unknown value, `comparar=no`, and `desde` without `periodo=fechas` → the default, and the address is corrected without a new entry; `/cuerpo` alone is not rewritten; `sesion` survives a change of period, and the period survives opening a session, an exercise and its way back; the five sections, the wordmark and every link to Ajustes keep it; after an expired session it is still there; signing out clears it.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement; nothing on the screen changes yet. **Step 4:** mutation check (`setParams({ sesion: id })` as today), checks.
-- [ ] **Step 5: PR** `feat: keep the period in the address`.
+- [x] **Step 1: Failing tests:** every value of design 5.4 in both directions; an unknown value, `comparar=no`, and `desde` without `periodo=fechas` → the default, and the address is corrected without a new entry; `/cuerpo` alone is not rewritten; `sesion` survives a change of period, and the period survives opening a session, an exercise and its way back; the five sections, the wordmark and every link to Ajustes keep it; after an expired session it is still there; signing out clears it.
+- [x] **Step 2:** watch them fail. **Step 3:** implement; nothing on the screen changes yet. **Step 4:** mutation check (`setParams({ sesion: id })` as today), checks.
+- [x] **Step 5: PR** `feat: keep the period in the address`.
 
 **Done when:** `grep -rnE 'to="/|to=\{\{|setParams\(' src --include='*.tsx'` finds no internal link outside the helper, except the redirect of `routes.tsx`.
 
@@ -396,6 +396,8 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, with `pnpm verify:contract`.
 - [ ] **Step 5: PR** `feat: read the period, report and stages routes`.
 
+  Split in two on 2026-12-21. Part 1 covers `/body` and `/stages`, so that Tasks 17 to 19 can start. Part 2 covers `/activity`, `/training`, `/exercises` and `/report`, after Task 12.
+
 ### Task 15 (web): the selector and "Comparar"
 
 **Files:**
@@ -406,9 +408,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: Task 13.
 - Produces: `PeriodBar({ period, onChange, comparable = true })`. Without `comparable` there is no switch (Ejercicio, Informe). The references are the approved images of Cuerpo; "Ver informe" and the dates join in Task 28.
 
-- [ ] **Step 1: Failing tests:** five options and one always chosen, also when it is tapped again; the texts of design 7.1; changing the option keeps the switch; the group has a name for screen readers, and it works by keyboard; no switch without `comparable`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement: 44 px high, the switch under the selector on a phone and to its right from `lg`. **Step 4:** checks; 320, 390 and 1280 px, without sideways scroll.
-- [ ] **Step 5: PR** `feat: add the period selector`.
+- [x] **Step 1: Failing tests:** five options and one always chosen, also when it is tapped again; the texts of design 7.1; changing the option keeps the switch; the group has a name for screen readers, and it works by keyboard; no switch without `comparable`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement: 44 px high, the switch under the selector on a phone and to its right from `lg`. **Step 4:** checks; 320, 390 and 1280 px, without sideways scroll.
+- [x] **Step 5: PR** `feat: add the period selector`.
 
 ### Task 16 (web): the table with before, now and change
 
@@ -419,9 +421,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Produces: `formatChange(change: number, format: (value: number) => string, unit?: string): string` ("+0.5", "−1.4 kg", "Igual", "−1.0 puntos"). `ComparisonFigures({ comparison, format, unit, changeUnit? })`, the three columns under a chart. `ComparisonTable({ caption, rows, status, format })`, four columns, for Entrenos. Both take plain objects with the shape of design 8.2, declared here, so this task does not need the contract.
 - With `first_last`, the dates of the weeks go under "Antes" and "Ahora".
 
-- [ ] **Step 1: Failing tests:** the real minus sign; "Igual" with 0; the change of the sleep in hours and minutes, also under one hour; no class of color in the change, up or down; `no_data_to_compare` → "Sin datos para comparar" in place of the figures; the dates only in `first_last`; each figure has its header for a screen reader.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (the hyphen as minus sign), checks.
-- [ ] **Step 5: PR** `feat: add the comparison table`.
+- [x] **Step 1: Failing tests:** the real minus sign; "Igual" with 0; the change of the sleep in hours and minutes, also under one hour; no class of color in the change, up or down; `no_data_to_compare` → "Sin datos para comparar" in place of the figures; the dates only in `first_last`; each figure has its header for a screen reader.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (the hyphen as minus sign), checks.
+- [x] **Step 5: PR** `feat: add the comparison table`.
 
 ### Task 17 (web): Cuerpo by period
 
