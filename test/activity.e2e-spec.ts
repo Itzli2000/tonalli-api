@@ -120,6 +120,33 @@ describe('GET /activity', () => {
     expect(sleepAvg7.points[0].value).toBe(430);
   });
 
+  it('sends weekly bars up to day 63 and daily bars after it', async () => {
+    for (const offset of [0, 1, 2, 3]) {
+      await day(addDays(FIRST_DAY, offset), { active_kcal: 400 + offset, steps: 5000, sleep_min: 401 + offset });
+    }
+    await day(addDays(FIRST_DAY, -1), { steps: 99999 }); // read for the averages, never part of a bar
+    await day(LAST_DAY, { active_kcal: 500.6, steps: 9000, sleep_min: 430 });
+    const { activeKcalBars, stepsBars, sleepBars } = await activity();
+    const week = { from: FIRST_DAY, to: '2026-09-28' };
+    const last = { from: LAST_DAY, to: LAST_DAY };
+    expect([activeKcalBars[0], activeKcalBars.at(-1)]).toEqual([{ ...week, value: 402 }, { ...last, value: 501 }]); // 401.5
+    expect([stepsBars[0], stepsBars.at(-1)]).toEqual([{ ...week, value: 5000 }, { ...last, value: 9000 }]);
+    expect([sleepBars[0], sleepBars.at(-1)]).toEqual([{ ...week, value: 403 }, { ...last, value: 430 }]); // 402.5
+    expect([stepsBars[8].to, stepsBars[9].from]).toEqual(['2026-11-23', '2026-11-24']);
+  });
+
+  it('counts the days that reached each goal of the user in the 90 days', async () => {
+    await app.get(UserSettingsRepository).update(userId, { stepsGoal: 8000, sleepGoalMin: 450 });
+    await day(addDays(FIRST_DAY, -1), { steps: 9000, sleep_min: 500 }); // out of the range
+    await day(FIRST_DAY, { steps: 8000, sleep_min: 449 });
+    await day(LAST_DAY, { steps: 7999, sleep_min: 450 });
+    await day('2026-12-19', { active_kcal: 300 });
+    await day('2026-12-18', { steps: 12000 });
+    const { stepsGoalDays, sleepGoalNights } = await activity();
+    expect(stepsGoalDays).toEqual({ reached: 2, withData: 3 });
+    expect(sleepGoalNights).toEqual({ reached: 1, withData: 2 });
+  });
+
   it('names each run of days without data, and 0 is not a gap', async () => {
     for (let back = 0; back < 90; back++) {
       const date = addDays(LAST_DAY, -back);
