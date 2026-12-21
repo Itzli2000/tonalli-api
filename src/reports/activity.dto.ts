@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { MetricComparisonDto, PeriodComparisonDto, PeriodDto } from './period.dto';
 import { RangeDto, SeriesDto } from './series.dto';
 
 export class FitnessMonthDto {
@@ -53,16 +54,47 @@ export class GoalCountDto {
   @ApiProperty()
   reached!: number;
 
-  @ApiProperty({ description: 'Days with data in the 90 days.' })
+  @ApiProperty({ description: 'Days with data in the days of the period.' })
   withData!: number;
 }
 
-const BARS = 'Oldest first: 9 bars of 7 days, then 27 of one day. A week with fewer than 4 days with data is null.';
+export class ActivityComparisonsDto {
+  @ApiProperty({ description: 'Of total_kcal, active plus basal.' })
+  totalKcal!: MetricComparisonDto;
+
+  @ApiProperty()
+  steps!: MetricComparisonDto;
+
+  @ApiProperty()
+  sleepMin!: MetricComparisonDto;
+
+  @ApiProperty()
+  vo2max!: MetricComparisonDto;
+
+  @ApiProperty()
+  restingHr!: MetricComparisonDto;
+
+  @ApiProperty()
+  hrvSdnn!: MetricComparisonDto;
+}
+
+const BARS =
+  'Oldest first. In 90d, 9 bars of 7 days and then 27 of one day. Otherwise one per day up to 31 days, one per week up to 26 weeks, ' +
+  'and one per calendar month after that. A bar with data in fewer than half of its days is null.';
 const AVERAGE = 'Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps.';
 
 export class ActivityDto {
-  @ApiProperty({ format: 'date', description: 'The last complete day in Mexico City. Every series covers the 90 days that end on it.' })
+  @ApiProperty({ format: 'date', description: 'The last complete day in Mexico City. Every series covers the days of the period, which end on it.' })
   asOf!: string;
+
+  @ApiProperty({ description: 'range is the days of the charts.' })
+  period!: PeriodDto;
+
+  @ApiProperty({ type: PeriodComparisonDto, nullable: true, description: 'null without compare=previous.' })
+  comparison!: PeriodComparisonDto | null;
+
+  @ApiProperty({ type: ActivityComparisonsDto, nullable: true, description: 'null without compare=previous.' })
+  comparisons!: ActivityComparisonsDto | null;
 
   @ApiProperty()
   activeKcal!: SeriesDto;
