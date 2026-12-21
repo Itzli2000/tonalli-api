@@ -2,9 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { yesterdayInMexicoCity } from './yesterday';
 
-/** First day strength is logged in Hevy; before it, those sessions exist only on the watch (tech spec 10). */
-const HEVY_SINCE = '2026-04-18';
-
 // One row per day in the range, with data or not. Each block is reduced to one row per day before
 // the join, so joining another block can never multiply rows.
 const INSERT_DAYS = `
@@ -39,11 +36,12 @@ const INSERT_DAYS = `
      WHERE user_id = $1 AND day BETWEEN $2 AND $3
      GROUP BY day
   ), training AS (
-    -- Strength session: a Hevy workout, or a watch strength workout from before Hevy.
+    -- Strength sessions are the day's Hevy workouts or, on a day without any, the strength workouts
+    -- recorded with the watch. On a day with both, the watch one is most likely the same session.
     SELECT local_day AS day, count(*) AS workouts,
-           count(*) FILTER (WHERE origin = 'hevy'
-                               OR (activity_type = 'strength' AND source_name IS DISTINCT FROM 'Hevy'
-                                   AND local_day < '${HEVY_SINCE}')) AS strength_sessions
+           coalesce(nullif(count(*) FILTER (WHERE origin = 'hevy'), 0),
+                    count(*) FILTER (WHERE activity_type = 'strength' AND source_name IS DISTINCT FROM 'Hevy')
+           ) AS strength_sessions
       FROM effective_workouts
      WHERE user_id = $1 AND local_day BETWEEN $2 AND $3
      GROUP BY local_day

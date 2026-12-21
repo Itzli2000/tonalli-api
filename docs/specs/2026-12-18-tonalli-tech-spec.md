@@ -489,7 +489,7 @@ Each rule is a pure function in `RulesModule`, tested on its own with made-up da
 | Weight week | Report SQL | ≥1 weigh-in counts; <3 carries `lowConfidence: true` |
 | 7-day moving average | Window SQL | `null` if fewer than 4 days with data in the window |
 | Gaps | Report SQL | Runs of days or weeks without data come out as named `gaps` |
-| Strength session | `rebuildDays` | Effective Hevy workout, or a watch strength workout before 2026-04-18 |
+| Strength session | `rebuildDays` | Effective Hevy workout, or a watch strength workout on a day without Hevy *(changed 2026-12-21, before: only until 2026-04-18)*. Cardio (walking, dance, elliptical…) never counts |
 | Volume per muscle | Report SQL | `normal` and `failure` sets: 1 to the primary, 0.5 to each secondary |
 | 1RM | `RulesModule.epley()` | `weight × (1 + reps / 30)`, only sets with 1 to 10 reps |
 | Summary sentence | `RulesModule.summarySentence()` | Fixed Spanish templates (user-facing text), no AI |

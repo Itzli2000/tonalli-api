@@ -198,12 +198,35 @@ describe('rebuildDays', () => {
       expect(await counts()).toEqual([[0, 0]]);
     });
 
-    // Before Hevy, strength sessions were recorded with the watch (tech spec 10).
-    it('a watch strength workout is a strength session only before 2026-04-18', async () => {
+    it('a watch strength workout is a strength session on a day without Hevy, whatever the date', async () => {
       await fromHealth('2026-04-17');
-      await fromHealth('2026-04-18');
-      await rebuild('2026-04-17', '2026-04-18');
-      expect(await counts()).toEqual([[1, 1], [1, 0]]);
+      await fromHealth('2026-10-06');
+      await rebuild('2026-04-17', '2026-04-17');
+      await rebuild('2026-10-06', '2026-10-06');
+      expect(await counts()).toEqual([[1, 1], [1, 1]]);
+    });
+
+    it('a watch strength workout does not add a session on a day with Hevy', async () => {
+      await hevy('h1', DAY);
+      await fromHealth(DAY);
+      await rebuild();
+      expect(await counts()).toEqual([[2, 1]]);
+    });
+
+    it('a watch strength workout counts when the Hevy workout of that day was deleted', async () => {
+      await hevy('h1', DAY);
+      await fromHealth(DAY);
+      await workouts.markHevyWorkoutDeleted(userId, 'h1', NOW);
+      await rebuild();
+      expect(await counts()).toEqual([[1, 1]]);
+    });
+
+    it('cardio on the watch is a workout, never a strength session', async () => {
+      await fromHealth(DAY, { activityType: 'walking' });
+      await fromHealth(DAY, { activityType: 'cardio_dance' });
+      await fromHealth(DAY, { activityType: 'elliptical' });
+      await rebuild();
+      expect(await counts()).toEqual([[3, 0]]);
     });
 
     it("Health's copy of a Hevy workout is never a strength session by itself", async () => {

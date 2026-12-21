@@ -18,7 +18,7 @@
 - Days in `America/Mexico_City` (`toLocalDay`); "yesterday" means yesterday there. The current day is never written to `daily_summary` nor shown in averages (rule 3).
 - **Null means no data; 0 is a value.** Averages divide by days that have data, never by calendar days.
 - **Activity cutover:** applied on write by `HealthRepository` (Task 1b): the XML owns days `<= 2026-12-17`, Health Auto Export days `>= 2026-12-18`, and the other source only fills gaps. The rebuild reads one row per day and metric and never looks at `origin`. Constant `HEALTH_CUTOVER = '2026-12-18'` in `src/health-data/cutover.ts`.
-- Strength session: an effective Hevy workout, or an `apple_health` workout with `activity_type = 'strength'` and `source_name <> 'Hevy'` that started before `2026-04-18` (tech spec 10).
+- Strength session: an effective Hevy workout, or an `apple_health` workout with `activity_type = 'strength'` and `source_name <> 'Hevy'` on a day without an effective Hevy workout (tech spec 10; changed 2026-12-21, it was "before `2026-04-18`").
 - Series use tech spec 11.2: `{ range: { from, to }, points: [{ date, value | null, lowConfidence? }], gaps: [{ from, to, kind, label }] }`; `label` in Spanish.
 - Errors `{ error: CODE, message }`. New code: none expected; `PUT /settings` validation failures use the existing `INVALID_PAYLOAD` 422 handling pattern of the settings module.
 - Web: follow the mockups' values (9c tokens, radii, type, spacing); text 24 px from the screen edge, cards 16 px; 44 px touch targets; both themes; every chart has loading (same-height skeleton), no-data and error-with-retry states; `h1` per screen, heading per card, chart text >= 12 px.
