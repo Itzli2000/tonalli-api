@@ -9,6 +9,8 @@ import { ExerciseController } from './exercise.controller';
 import { ExerciseService } from './exercise.service';
 import { HomeController } from './home.controller';
 import { HomeService } from './home.service';
+import { ReportController } from './report.controller';
+import { ReportService } from './report.service';
 import { TrainingController } from './training.controller';
 import { TrainingService } from './training.service';
 import { WorkoutsController } from './workouts.controller';
@@ -17,7 +19,7 @@ import { WorkoutsService } from './workouts.service';
 /** The routes that serve one screen each, read from daily_summary and the workout tables. */
 @Module({
   imports: [SettingsModule, StagesModule],
-  controllers: [HomeController, ActivityController, BodyController, TrainingController, WorkoutsController, ExerciseController],
-  providers: [HomeService, ActivityService, BodyService, TrainingService, WorkoutsService, ExerciseService],
+  controllers: [HomeController, ActivityController, BodyController, TrainingController, WorkoutsController, ExerciseController, ReportController],
+  providers: [HomeService, ActivityService, BodyService, TrainingService, WorkoutsService, ExerciseService, ReportService],
 })
 export class ReportsModule {}

@@ -936,6 +936,64 @@
         ]
       }
     },
+    "/report": {
+      "get": {
+        "operationId": "ReportController_get",
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "90d by default.",
+            "schema": {
+              "enum": [
+                "7d",
+                "30d",
+                "90d",
+                "ytd",
+                "all"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The 10 metrics, before and now. Without data, 200 with no_data_to_compare.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed or repeated parameter (INVALID_PERIOD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/stages": {
       "get": {
         "operationId": "StagesController_list",
@@ -3489,6 +3547,155 @@
           "records",
           "sessions",
           "points"
+        ]
+      },
+      "ReportSideDto": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "nullable": true,
+            "description": "null with 0 weeks. In first_last, as comparison in the screens.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "weeks": {
+            "type": "integer",
+            "description": "Complete weeks used. In first_last, 1 or 0."
+          },
+          "stage": {
+            "nullable": true,
+            "description": "null by periods.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StageSummaryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "range",
+          "weeks",
+          "stage"
+        ]
+      },
+      "ReportMetricDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "no_data_to_compare"
+            ]
+          },
+          "beforeRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "nowRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "before": {
+            "type": "number",
+            "nullable": true
+          },
+          "now": {
+            "type": "number",
+            "nullable": true
+          },
+          "change": {
+            "type": "number",
+            "nullable": true,
+            "description": "Now minus before, as both are shown."
+          },
+          "key": {
+            "type": "string",
+            "enum": [
+              "weight",
+              "bodyFat",
+              "steps",
+              "totalKcal",
+              "sleepMin",
+              "vo2max",
+              "restingHr",
+              "hrvSdnn",
+              "strengthSessions",
+              "sets"
+            ],
+            "description": "sets is \"Todas\" of Entrenos: each set once."
+          }
+        },
+        "required": [
+          "status",
+          "beforeRange",
+          "nowRange",
+          "before",
+          "now",
+          "change",
+          "key"
+        ]
+      },
+      "ReportDto": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date",
+            "description": "The last complete day in Mexico City."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "average",
+              "first_last"
+            ]
+          },
+          "before": {
+            "description": "Antes.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReportSideDto"
+              }
+            ]
+          },
+          "now": {
+            "description": "Ahora.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReportSideDto"
+              }
+            ]
+          },
+          "metrics": {
+            "description": "Always the 10, in this order: weight, bodyFat, steps, totalKcal, sleepMin, vo2max, restingHr, hrvSdnn, strengthSessions, sets.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportMetricDto"
+            }
+          }
+        },
+        "required": [
+          "asOf",
+          "kind",
+          "before",
+          "now",
+          "metrics"
         ]
       },
       "StageDto": {
