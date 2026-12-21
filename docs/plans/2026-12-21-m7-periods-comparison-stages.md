@@ -394,9 +394,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Produces: `getBody(period = DEFAULT, baseUrl = apiUrl)`, and the same in `getActivity`, `getTraining` and `getExercise(templateId, period)`. `getReport(query: { period: Period } | { stage: string; against: string })`. `getStages`, `createStage(input, closeStageId?)`, `updateStage(id, patch)`, `deleteStage(id)`. `ApiCallError.stage`, the stage of `STAGE_OVERLAP`.
 - `series` of `/body` can be `null` now: Cuerpo treats it as a card without data until Task 17.
 
-- [ ] **Step 1: Failing tests:** the default asks for `/body`, without a query; another period adds it; `compare` never goes to `/exercises` or `/report`; `ApiCallError` keeps `stage` only when it comes; `DELETE` accepts a 204 without a body.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, with `pnpm verify:contract`.
-- [ ] **Step 5: PR** `feat: read the period, report and stages routes`.
+- [x] **Step 1: Failing tests:** the default asks for `/body`, without a query; another period adds it; `compare` never goes to `/exercises` or `/report`; `ApiCallError` keeps `stage` only when it comes; `DELETE` accepts a 204 without a body.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, with `pnpm verify:contract`.
+- [x] **Step 5: PR** `feat: read the period, report and stages routes`. Part 1 is tonalli-web#42; part 2 is #45 and #46.
 
   Split in two on 2026-12-21. Part 1 covers `/body` and `/stages`, so that Tasks 17 to 19 can start. Part 2 covers `/activity`, `/training`, `/exercises` and `/report`, after Task 12. Part 1 is tonalli-web#42.
 
@@ -467,9 +467,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `BodyDto.stages`; `CHARACTER` of `weekly-line-geometry.ts`.
 - Produces: `placeStages(stages, mondays: string[], left: number, right: number): { id; name; text: string | null; left; right; continues: boolean }[]`. The week `i` goes from `i − 0.5` to `i + 0.5`. `text` is cut with "…" and `null` when there is no room.
 
-- [ ] **Step 1: Failing tests:** a stage that starts on a Wednesday starts inside its week; one from before the chart is cut at its edge; an open one reaches the end with a straight right side; days between two leave a gap; a name of 60 characters without spaces is cut; without room, the note says "La última es …"; no stages → no room for them and no sentence; a description with every name and its dates; only the weight card has them.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement, one color for every kind. **Step 4:** checks and screenshots with one, three and no stages.
-- [ ] **Step 5: PR** `feat: draw the stages under the weight`.
+- [x] **Step 1: Failing tests:** a stage that starts on a Wednesday starts inside its week; one from before the chart is cut at its edge; an open one reaches the end with a straight right side; days between two leave a gap; a name of 60 characters without spaces is cut; without room, the note says "La última es …"; no stages → no room for them and no sentence; a description with every name and its dates; only the weight card has them.
+- [x] **Step 2:** watch them fail. **Step 3:** implement, one color for every kind. **Step 4:** checks and screenshots with one, three and no stages.
+- [x] **Step 5: PR** `feat: draw the stages under the weight`. Built in tonalli-web#51, with the fix #52.
 
 ---
 
@@ -484,18 +484,18 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `PeriodBar`, `usePeriodData`, `unit` of each bar.
 - Produces: `placeBars` decides the width by `unit` and no longer by comparing the dates.
 
-- [ ] **Step 1: Failing tests:** 7, 30, 36 and 37 bars fit at 390 px without touching; a first week of one day is a week; a month reads "marzo de 2026"; the line that says how the bars are grouped, for each `unit`, with the text of B1; the empty cards say "en este periodo"; "Condición física" and the last 14 days do not change; no data at all → the empty screen of today; a user with only the monthly metrics still sees them; the last of two quick answers wins.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots of the five periods.
-- [ ] **Step 5: PR** `feat: choose the period of actividad`.
+- [x] **Step 1: Failing tests:** 7, 30, 36 and 37 bars fit at 390 px without touching; a first week of one day is a week; a month reads "marzo de 2026"; the line that says how the bars are grouped, for each `unit`, with the text of B1; the empty cards say "en este periodo"; "Condición física" and the last 14 days do not change; no data at all → the empty screen of today; a user with only the monthly metrics still sees them; the last of two quick answers wins.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots of the five periods.
+- [x] **Step 5: PR** `feat: choose the period of actividad`. Built in tonalli-web#48.
 
 ### Task 21 (web): the comparison in Actividad
 
 **Files:**
 - Modify: `src/screens/ActividadScreen.tsx`, its test, `src/components/FitnessCard.tsx`, its test
 
-- [ ] **Step 1: Failing tests:** the three figures in each daily card, energy with `totalKcal`; in "Condición física", under each chart in place of the reference to another month, and the subtitle that says that the lines are of 12 months; with "Comparar" off, the reference of today; one metric without enough data and the others with it; cards in a row keep the same height.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
-- [ ] **Step 5: PR** `feat: compare the activity with the period before`.
+- [x] **Step 1: Failing tests:** the three figures in each daily card, energy with `totalKcal`; in "Condición física", under each chart in place of the reference to another month, and the subtitle that says that the lines are of 12 months; with "Comparar" off, the reference of today; one metric without enough data and the others with it; cards in a row keep the same height.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
+- [x] **Step 5: PR** `feat: compare the activity with the period before`. Built in tonalli-web#49.
 
 ### Task 22 (web): Entrenos by period
 
@@ -505,18 +505,18 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 **Interfaces:**
 - Consumes: `ComparisonTable`, `PeriodBar`, `usePeriodData`.
 
-- [ ] **Step 1: Failing tests:** 1, 6 and 12 months; the table of workouts with its three rows; the one of sets with "Todas" first, "Otro" only when it comes, and the note of why they do not add up; the figures of the groups are "Ahora"; the sessions do not change with the period, do not load again, and keep their place and the open one; **"Sincronizar ahora" with 30 d loads 30 d again** (Review Focus 2); a week without training shows 0 and not an empty card; the last of two quick answers wins.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement; `/training` and `/workouts` stop loading as one. **Step 4:** checks and screenshots.
-- [ ] **Step 5: PR** `feat: choose the period of entrenos and compare it`. If it passes the size limit, split it: the period, then the tables.
+- [x] **Step 1: Failing tests:** 1, 6 and 12 months; the table of workouts with its three rows; the one of sets with "Todas" first, "Otro" only when it comes, and the note of why they do not add up; the figures of the groups are "Ahora"; the sessions do not change with the period, do not load again, and keep their place and the open one; **"Sincronizar ahora" with 30 d loads 30 d again** (Review Focus 2); a week without training shows 0 and not an empty card; the last of two quick answers wins.
+- [x] **Step 2:** watch them fail. **Step 3:** implement; `/training` and `/workouts` stop loading as one. **Step 4:** checks and screenshots.
+- [x] **Step 5: PR** `feat: choose the period of entrenos and compare it`. If it passes the size limit, split it: the period, then the tables. Split into tonalli-web#53 and #55.
 
 ### Task 23 (web): Ejercicio by period
 
 **Files:**
 - Modify: `src/screens/EjercicioScreen.tsx`, its test, `src/charts/SessionLines.tsx`, `src/charts/SessionBars.tsx`, their tests, `src/test/exercise.ts`
 
-- [ ] **Step 1: Failing tests:** the selector without "Comparar"; the records stay in place and do not load again while the charts do; "12 sesiones en este periodo" in place of "en 90 días"; an empty period with the day of the last session; 150 sessions at 390 px, as B3; the way back keeps the period, `comparar` and `sesion`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots of 90 d and Todo.
-- [ ] **Step 5: PR** `feat: choose the period of an exercise`.
+- [x] **Step 1: Failing tests:** the selector without "Comparar"; the records stay in place and do not load again while the charts do; "12 sesiones en este periodo" in place of "en 90 días"; an empty period with the day of the last session; 150 sessions at 390 px, as B3; the way back keeps the period, `comparar` and `sesion`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots of 90 d and Todo.
+- [x] **Step 5: PR** `feat: choose the period of an exercise`. Built in tonalli-web#56.
 
 ---
 
@@ -533,9 +533,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `getStages`, `createStage`.
 - Produces: `StageForm({ stage?, onSaved, onClose })`; `KIND_NAMES`; `stageDates(stage, today): string`.
 
-- [ ] **Step 1: Failing tests:** loading, error with "Reintentar", "Aún no tienes etapas", and the list, newest first; the card goes after Hevy and Metas, which do not change; Nombre, Tipo and Inicio are required, and each error is next to its field; Fin before Inicio is refused; **two quick taps on "Guardar" send one request** (Review Focus 3); if the API fails, the form stays open with what was written; saved → the dialog closes, the list has it, and the focus goes back to "Agregar etapa"; a name of 60 characters without spaces at 320 px.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, screenshots, and by keyboard.
-- [ ] **Step 5: PR** `feat: add stages in ajustes`.
+- [x] **Step 1: Failing tests:** loading, error with "Reintentar", "Aún no tienes etapas", and the list, newest first; the card goes after Hevy and Metas, which do not change; Nombre, Tipo and Inicio are required, and each error is next to its field; Fin before Inicio is refused; **two quick taps on "Guardar" send one request** (Review Focus 3); if the API fails, the form stays open with what was written; saved → the dialog closes, the list has it, and the focus goes back to "Agregar etapa"; a name of 60 characters without spaces at 320 px.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, screenshots, and by keyboard.
+- [x] **Step 5: PR** `feat: add stages in ajustes`. Built in tonalli-web#47.
 
 ### Task 25 (web): edit, delete, and the overlap
 
@@ -547,9 +547,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `ApiCallError.stage`, `updateStage`, `deleteStage`, `createStage(input, closeStageId)`.
 - Produces: `overlapMessage(other, startsOn: string): { field: 'startsOn' | 'endsOn'; text: string; canClose: boolean }`.
 
-- [ ] **Step 1: Failing tests:** the four sentences of design 8.4, with their field; with a day in another month and in another year; "Terminarla el …" only when adding, and one tap sends the form with `closeStageId`; changing a date removes the error; deleting asks first, with the focus on "Cancelar", and says what goes and what stays; a stage deleted in another tab → "Esta etapa ya no existe" and the list loads again.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots of each error, against the approved images.
-- [ ] **Step 5: PR** `feat: edit stages and solve their overlaps`.
+- [x] **Step 1: Failing tests:** the four sentences of design 8.4, with their field; with a day in another month and in another year; "Terminarla el …" only when adding, and one tap sends the form with `closeStageId`; changing a date removes the error; deleting asks first, with the focus on "Cancelar", and says what goes and what stays; a stage deleted in another tab → "Esta etapa ya no existe" and the list loads again.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots of each error, against the approved images.
+- [x] **Step 5: PR** `feat: edit stages and solve their overlaps`. Built in tonalli-web#50.
 
 ### Task 26 (web): Informe by periods
 
@@ -561,9 +561,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `getReport`, `PeriodBar` without `comparable`, `formatChange`, `usePeriodData`.
 - Produces: the route `/informe`; `reportLink(search: string, from: 'cuerpo' | 'actividad' | 'entrenos'): To`, in `period.ts`; the names, units and four groups of the 10 metrics in `report-metrics.ts`.
 
-- [ ] **Step 1: Failing tests:** the 10 rows in their four groups, with the units of design 6.1; the link at the top goes back to the screen of `de`, with the period and `comparar`; without `de`, or with an unknown one, to Cuerpo; no section is marked; the two ranges in one line; in Año and Todo, a row with other weeks says them under its name; under 375 px the name is on its own line and is still the header of its three figures; a report without any data; the last of two quick answers wins.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots, also at 320 px.
-- [ ] **Step 5: PR** `feat: add the report of a period`.
+- [x] **Step 1: Failing tests:** the 10 rows in their four groups, with the units of design 6.1; the link at the top goes back to the screen of `de`, with the period and `comparar`; without `de`, or with an unknown one, to Cuerpo; no section is marked; the two ranges in one line; in Año and Todo, a row with other weeks says them under its name; under 375 px the name is on its own line and is still the header of its three figures; a report without any data; the last of two quick answers wins.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots, also at 320 px.
+- [x] **Step 5: PR** `feat: add the report of a period`. Built in tonalli-web#54.
 
 ### Task 27 (web): Informe by stages
 
@@ -575,9 +575,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `getStages`, `getReport({ stage, against })`, `select`.
 - Produces: `vista`, `ahora` and `antes` in the address (design 5.4); `defaultStages(stages, today): { now: string; before: string | 'inicio' }`.
 
-- [ ] **Step 1: Failing tests:** the defaults of design 7.2 with one, two and three stages, and with a future one, which is never the default; only future ones → the latest of them, with "0 semanas"; the first option of "Antes" compares with its own first week; the stage of "Ahora" is disabled in "Antes", and choosing the one of "Antes" in "Ahora" moves "Antes" to the first option; an id that no longer exists → the default, and the address is corrected; no stages → the text and the link to Ajustes; "Periodos" keeps its period on coming back; a name of 60 characters at 320 px.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
-- [ ] **Step 5: PR** `feat: compare two stages in the report`.
+- [x] **Step 1: Failing tests:** the defaults of design 7.2 with one, two and three stages, and with a future one, which is never the default; only future ones → the latest of them, with "0 semanas"; the first option of "Antes" compares with its own first week; the stage of "Ahora" is disabled in "Antes", and choosing the one of "Antes" in "Ahora" moves "Antes" to the first option; an id that no longer exists → the default, and the address is corrected; no stages → the text and the link to Ajustes; "Periodos" keeps its period on coming back; a name of 60 characters at 320 px.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
+- [x] **Step 5: PR** `feat: compare two stages in the report`. Built in tonalli-web#57.
 
 ### Task 28 (web): "Ver informe", always visible
 
