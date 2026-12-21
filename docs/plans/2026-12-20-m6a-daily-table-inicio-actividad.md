@@ -109,11 +109,13 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 - Consumes: `daily_summary` (Task 3).
 - Produces: `pnpm dashboard:compare --from 2025-09-03 --until 2026-12-14 --csv-dir <local folder>`: reads the dashboard's daily CSVs (outside the repo, never committed) and prints, per metric (`steps`, `active_kcal`, `basal_kcal`, `exercise_min`, `sleep_min`, `weight_kg`), how many days match exactly, how many differ, the largest difference % and the worst 5 days by date (no values). `compareDays(ours: Map<string, number|null>, theirs: Map<string, number|null>): { equal: number; differ: number; missingOurs: number; missingTheirs: number; worst: { day: string; diffPct: number }[] }`. The six indicators are compared in Task 11 with `HomeService.indicators` (Task 6).
 
-- [ ] **Step 1: Failing test for `compareDays`:** equal values count as `equal`; 100 vs 101 → `diffPct` 1.0; a day null on our side and present on theirs → `missingOurs`; `worst` sorted by `diffPct` descending, at most 5.
-- [ ] **Step 2:** watch it fail, implement, pass.
-- [ ] **Step 3:** the CLI reads `DATABASE_URL` (local database with a full `daily:rebuild` by default) and prints to the terminal only.
-- [ ] **Step 4:** runbook `docs/runbooks/compare-dashboard.md` with the exact commands and the CSV column names it expects (names only).
-- [ ] **Step 5: Commit and PR** `feat: compare the daily table with the manual dashboard`. Itzli runs it; a metric with differences gets a fix or a written reason (for example the steps cutover) before Slice 1 starts.
+- [x] **Step 1: Failing test for `compareDays`:** equal values count as `equal`; 100 vs 101 → `diffPct` 1.0; a day null on our side and present on theirs → `missingOurs`; `worst` sorted by `diffPct` descending, at most 5.
+- [x] **Step 2:** watch it fail, implement, pass.
+- [x] **Step 3:** the CLI reads `DATABASE_URL` (local database with a full `daily:rebuild` by default) and prints to the terminal only.
+- [x] **Step 4:** runbook `docs/runbooks/compare-dashboard.md` with the exact commands and the CSV column names it expects (names only).
+- [x] **Step 5: Commit and PR** `feat: compare the daily table with the manual dashboard`. Itzli runs it; a metric with differences gets a fix or a written reason (for example the steps cutover) before Slice 1 starts.
+
+*Result (2026-12-21): steps, energy and exercise match on all 466 days; sleep, weight and the monthly markers differ only for reasons written in the runbook. No fix needed. Weight is compared by week and the markers by month, because that is how the dashboard keeps them.*
 
 ---
 
