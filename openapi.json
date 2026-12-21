@@ -819,6 +819,65 @@
         "tags": [
           "stages"
         ]
+      },
+      "post": {
+        "operationId": "StagesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostStageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STAGE_OVERLAP, with the earliest `stage` it overlaps; nothing is saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_PAYLOAD; nothing is saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stages"
+        ]
       }
     },
     "/stages/{id}": {
@@ -953,6 +1012,34 @@
           "email"
         ]
       },
+      "OverlappedStageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "null while it is open."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "startsOn",
+          "endsOn"
+        ]
+      },
       "ApiErrorDto": {
         "type": "object",
         "properties": {
@@ -971,12 +1058,21 @@
               "HEVY_UNAVAILABLE",
               "HEVY_NOT_CONFIGURED",
               "SYNC_IN_PROGRESS",
+              "STAGE_OVERLAP",
               "INGEST_USER_UNRESOLVED",
               "INTERNAL"
             ]
           },
           "message": {
             "type": "string"
+          },
+          "stage": {
+            "description": "Only with STAGE_OVERLAP.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OverlappedStageDto"
+              }
+            ]
           }
         },
         "required": [
@@ -2727,6 +2823,46 @@
         },
         "required": [
           "stages"
+        ]
+      },
+      "PostStageDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "deficit",
+              "transition",
+              "maintenance",
+              "other"
+            ]
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the stage."
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day of the stage; null while it is open."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "startsOn"
         ]
       }
     }

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
-import { DataSource } from 'typeorm';
+import request, { type Response } from 'supertest';
+import { DataSource, type QueryRunner } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { StagesRepository } from '../src/stages/stages.repository';
@@ -27,26 +27,31 @@ describe('Stages', () => {
     return row.id;
   };
 
-  /** Runs a request while another transaction has the lock of the user's stages, and says if it waited. */
-  const waitsForTheLock = async (send: () => Promise<unknown>): Promise<boolean> => {
+  /**
+   * Sends a request while another transaction holds what `hold` took. Commits it when the request
+   * waits in the database, or answers without waiting.
+   */
+  const duringTransaction = async (hold: (tx: QueryRunner) => Promise<unknown>, send: () => Promise<Response>) => {
     const holder = dataSource.createQueryRunner();
     await holder.startTransaction();
     try {
-      await holder.query(`SELECT pg_advisory_xact_lock(hashtext('stages:' || $1))`, [userId]);
+      await hold(holder);
       let done = false;
       const sent = send().finally(() => (done = true));
-      let waiting = false;
-      while (!done && !waiting) {
-        const rows: unknown[] = await dataSource.query(`SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`);
-        waiting = rows.length > 0;
+      let waited = false;
+      while (!done && !waited) {
+        const rows: unknown[] = await dataSource.query('SELECT 1 FROM pg_locks WHERE NOT granted');
+        waited = rows.length > 0;
       }
       await holder.commitTransaction();
-      await sent;
-      return waiting;
+      return { waited, res: await sent };
     } finally {
       await holder.release();
     }
   };
+  const takeTheLock = (tx: QueryRunner) => tx.query(`SELECT pg_advisory_xact_lock(hashtext('stages:' || $1))`, [userId]);
+
+  const post = async (body: object): Promise<Response> => agent.post('/stages').set(WEB).send({ kind: 'other', ...body });
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -77,9 +82,10 @@ describe('Stages', () => {
     const server = app.getHttpServer();
     const responses = await Promise.all([
       request(server).get('/stages'),
+      request(server).post('/stages').set(WEB).send({ name: 'Etapa A', kind: 'other', startsOn: '2026-02-02' }),
       request(server).delete(`/stages/${randomUUID()}`).set(WEB),
     ]);
-    expect(responses.map((r) => r.status)).toEqual([401, 401]);
+    expect(responses.map((r) => r.status)).toEqual([401, 401, 401]);
   });
 
   describe('the table', () => {
@@ -119,6 +125,95 @@ describe('Stages', () => {
     });
   });
 
+  describe('POST /stages', () => {
+    it('saves the stage and answers it with 201', async () => {
+      const body = { name: ' Etapa A ', kind: 'transition', startsOn: '2026-02-02', endsOn: '2026-04-26', note: 'Nota inventada' };
+      const res = await post(body);
+      expect(res.status).toBe(201);
+      expect(res.body).toEqual({ ...body, id: expect.any(String), name: 'Etapa A' });
+      expect((await agent.get('/stages')).body).toEqual({ stages: [res.body] });
+    });
+
+    it('answers 422 INVALID_PAYLOAD for an invalid body and saves nothing', async () => {
+      const res = await post({ name: 'Etapa A', startsOn: '2026-02-30' });
+      expect(res.status).toBe(422);
+      expect(res.body.error).toBe('INVALID_PAYLOAD');
+      expect(await dataSource.query('SELECT 1 FROM stages')).toHaveLength(0);
+    });
+
+    it('saves one that starts the day after another ends', async () => {
+      await insert('Etapa A', '2026-02-02', '2026-04-26');
+      expect((await post({ name: 'Etapa B', startsOn: '2026-04-27' })).status).toBe(201);
+    });
+
+    it('answers 409 STAGE_OVERLAP for one that starts the day another ends, with the name only in `stage`', async () => {
+      const id = await insert('Etapa A', '2026-02-02', '2026-04-26');
+      const res = await post({ name: 'Etapa B', startsOn: '2026-04-26' });
+      expect(res.status).toBe(409);
+      expect(res.body).toEqual({
+        error: 'STAGE_OVERLAP',
+        message: 'The stage overlaps another one',
+        stage: { id, name: 'Etapa A', startsOn: '2026-02-02', endsOn: '2026-04-26' },
+      });
+      expect(await dataSource.query('SELECT 1 FROM stages')).toHaveLength(1);
+    });
+
+    it('answers 409 for a second open stage', async () => {
+      const id = await insert('Etapa A', '2026-02-02', null);
+      const res = await post({ name: 'Etapa B', startsOn: '2026-05-04' });
+      expect(res.status).toBe(409);
+      expect(res.body.stage).toEqual({ id, name: 'Etapa A', startsOn: '2026-02-02', endsOn: null });
+    });
+
+    it('names the earliest stage that overlaps', async () => {
+      await insert('Etapa C', '2026-05-04', null);
+      const b = await insert('Etapa B', '2026-04-27', '2026-05-03');
+      await insert('Etapa A', '2026-02-02', '2026-04-26');
+      const res = await post({ name: 'Etapa D', startsOn: '2026-04-28' });
+      expect(res.body.stage.id).toBe(b);
+    });
+
+    it('does not see an overlap with a stage of another user', async () => {
+      await insert('Etapa ajena', '2026-01-01', null, otherUserId);
+      expect((await post({ name: 'Etapa A', startsOn: '2026-02-02' })).status).toBe(201);
+    });
+
+    it('saves one of two that overlap and arrive at once, 20 times', async () => {
+      for (let round = 0; round < 20; round++) {
+        await dataSource.query('DELETE FROM stages');
+        const responses = await Promise.all([
+          post({ name: 'Etapa A', startsOn: '2026-02-02' }),
+          post({ name: 'Etapa B', startsOn: '2026-05-04' }),
+        ]);
+        expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
+      }
+    });
+
+    it('waits for the other writes of the user', async () => {
+      const { waited, res } = await duringTransaction(takeTheLock, () => post({ name: 'Etapa A', startsOn: '2026-02-02' }));
+      expect([waited, res.status]).toEqual([true, 201]);
+    });
+
+    // A path without the lock saves the other stage after the check: only the constraint sees it.
+    it('answers the same 409 when the constraint is what finds the overlap', async () => {
+      const insertOther = (tx: QueryRunner) =>
+        tx.query(`INSERT INTO stages (user_id, name, kind, starts_on) VALUES ($1, 'Etapa A', 'other', '2026-02-02')`, [userId]);
+      const { res } = await duringTransaction(insertOther, () => post({ name: 'Etapa B', startsOn: '2026-05-04' }));
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({ error: 'STAGE_OVERLAP', stage: { name: 'Etapa A', startsOn: '2026-02-02', endsOn: null } });
+    });
+
+    it('answers 403 FORBIDDEN_ORIGIN from another origin and saves nothing', async () => {
+      const res = await agent
+        .post('/stages')
+        .set({ Origin: 'https://evil.example' })
+        .send({ name: 'Etapa A', kind: 'other', startsOn: '2026-02-02' });
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe('FORBIDDEN_ORIGIN');
+      expect(await dataSource.query('SELECT 1 FROM stages')).toHaveLength(0);
+    });
+  });
+
   describe('DELETE /stages/:id', () => {
     it('deletes only that stage', async () => {
       const a = await insert('Etapa A', '2026-02-02', '2026-04-26');
@@ -147,7 +242,8 @@ describe('Stages', () => {
 
     it('waits for the other writes of the user', async () => {
       const id = await insert('Etapa A', '2026-02-02', null);
-      expect(await waitsForTheLock(async () => agent.delete(`/stages/${id}`).set(WEB))).toBe(true);
+      const { waited, res } = await duringTransaction(takeTheLock, async () => agent.delete(`/stages/${id}`).set(WEB));
+      expect([waited, res.status]).toEqual([true, 204]);
     });
   });
 

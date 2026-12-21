@@ -1,16 +1,21 @@
-import { Controller, Delete, Get, HttpCode, HttpStatus, Param, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Req } from '@nestjs/common';
 import {
+  ApiBody,
+  ApiConflictResponse,
+  ApiCreatedResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
   ApiTags,
   ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 import type { MeDto } from '../auth/dto/me.dto';
 import { ApiErrorDto } from '../common/api-error';
-import { StagesDto } from './stages.dto';
+import { parseNewStage } from './stage';
+import { PostStageDto, StageDto, StagesDto } from './stages.dto';
 import { StagesRepository } from './stages.repository';
 
 type AuthedRequest = Request & { user: MeDto };
@@ -25,6 +30,15 @@ export class StagesController {
   @ApiOkResponse({ type: StagesDto, description: 'Without stages, an empty list.' })
   async list(@Req() req: AuthedRequest): Promise<StagesDto> {
     return { stages: await this.stages.list(req.user.id) };
+  }
+
+  @Post()
+  @ApiBody({ type: PostStageDto })
+  @ApiCreatedResponse({ type: StageDto })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'STAGE_OVERLAP, with the earliest `stage` it overlaps; nothing is saved.' })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorDto, description: 'INVALID_PAYLOAD; nothing is saved.' })
+  create(@Req() req: AuthedRequest, @Body() body: unknown): Promise<StageDto> {
+    return this.stages.create(req.user.id, parseNewStage(body));
   }
 
   @Delete(':id')
