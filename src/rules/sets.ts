@@ -8,7 +8,7 @@ export interface TrainingSet {
   distanceM: number | null;
 }
 
-export function workingSets(sets: TrainingSet[]): TrainingSet[] {
+export function workingSets<T extends TrainingSet>(sets: T[]): T[] {
   return sets.filter(({ setType }) => setType !== 'warmup');
 }
 
@@ -17,7 +17,7 @@ export function workingSets(sets: TrainingSet[]): TrainingSet[] {
  * repetitions, then the longest. The last two decide between sets without weight. The first of two
  * equal sets wins.
  */
-export function bestSet(sets: TrainingSet[]): TrainingSet | null {
+export function bestSet<T extends TrainingSet>(sets: T[]): T | null {
   // `sort` keeps the order of equal sets.
   const [best] = workingSets(sets).sort(
     (a, b) =>

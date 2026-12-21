@@ -739,6 +739,56 @@
           "reports"
         ]
       }
+    },
+    "/exercises/{templateId}": {
+      "get": {
+        "operationId": "ExerciseController_get",
+        "parameters": [
+          {
+            "name": "templateId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The records of an exercise and its sessions of the last 90 days.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Never done by the user, or not of weight and repetitions (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
     }
   },
   "info": {
@@ -2326,6 +2376,220 @@
           "sets",
           "volumeKg",
           "exercises"
+        ]
+      },
+      "ExerciseRangeDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Today in Mexico City: a finished session is complete."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "HeaviestDto": {
+        "type": "object",
+        "properties": {
+          "weightKg": {
+            "type": "number"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "weightKg",
+          "day"
+        ]
+      },
+      "OneRepMaxDto": {
+        "type": "object",
+        "properties": {
+          "kg": {
+            "type": "number",
+            "description": "Estimated with Epley, from sets of 1 to 10 repetitions."
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "kg",
+          "day"
+        ]
+      },
+      "RecordSetDto": {
+        "type": "object",
+        "properties": {
+          "weightKg": {
+            "type": "number"
+          },
+          "reps": {
+            "type": "integer"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "weightKg",
+          "reps",
+          "day"
+        ]
+      },
+      "ExerciseRecordsDto": {
+        "type": "object",
+        "properties": {
+          "heaviest": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HeaviestDto"
+              }
+            ]
+          },
+          "oneRepMax": {
+            "nullable": true,
+            "description": "null when no set has 1 to 10 repetitions.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OneRepMaxDto"
+              }
+            ]
+          },
+          "bestSet": {
+            "nullable": true,
+            "description": "Highest weight × repetitions.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RecordSetDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "heaviest",
+          "oneRepMax",
+          "bestSet"
+        ]
+      },
+      "ExerciseSessionDto": {
+        "type": "object",
+        "properties": {
+          "workoutId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "The day it started in Mexico City."
+          },
+          "oneRepMaxKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "The best of the session; null when no set has 1 to 10 repetitions."
+          },
+          "heaviestKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "Without warm-ups."
+          },
+          "volumeKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "Warm-ups included; null when no set has weight and repetitions."
+          },
+          "isRecord": {
+            "type": "boolean",
+            "description": "Whether its 1RM is above every earlier session of the whole history. The first one is not a record."
+          }
+        },
+        "required": [
+          "workoutId",
+          "day",
+          "oneRepMaxKg",
+          "heaviestKg",
+          "volumeKg",
+          "isRecord"
+        ]
+      },
+      "ExerciseDto": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "As Hevy sends it."
+          },
+          "primaryMuscle": {
+            "type": "string",
+            "example": "chest"
+          },
+          "secondaryMuscles": {
+            "example": [
+              "triceps"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "range": {
+            "description": "The 90 days of `sessions`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExerciseRangeDto"
+              }
+            ]
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of the last session of the whole history."
+          },
+          "records": {
+            "description": "Of the whole history, not only of the range.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExerciseRecordsDto"
+              }
+            ]
+          },
+          "sessions": {
+            "description": "Oldest first, one per workout; empty without sessions in the range.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseSessionDto"
+            }
+          }
+        },
+        "required": [
+          "templateId",
+          "title",
+          "primaryMuscle",
+          "secondaryMuscles",
+          "range",
+          "lastDay",
+          "records",
+          "sessions"
         ]
       }
     }
