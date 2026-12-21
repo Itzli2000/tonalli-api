@@ -1,0 +1,64 @@
+import { Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { yesterdayInMexicoCity } from './yesterday';
+
+// One row per day in the range, with data or not. Each block is reduced to one row per day before
+// the join, so joining another block can never multiply rows.
+const INSERT_DAYS = `
+  INSERT INTO daily_summary (user_id, day, weight_kg, body_fat_pct, lean_mass_kg,
+                             active_kcal, basal_kcal, total_kcal, steps, exercise_min, has_watch_data)
+  WITH morning AS (
+    -- Rule 1: the first measurement before 12:00 local, for each metric.
+    SELECT DISTINCT ON (local_day, metric) local_day AS day, metric, value
+      FROM body_measurements
+     WHERE user_id = $1 AND local_day BETWEEN $2 AND $3
+       AND (measured_at AT TIME ZONE 'America/Mexico_City')::time < '12:00'
+     ORDER BY local_day, metric, measured_at
+  ), body AS (
+    SELECT day,
+           max(value) FILTER (WHERE metric = 'weight_kg')    AS weight_kg,
+           max(value) FILTER (WHERE metric = 'body_fat_pct') AS body_fat_pct,
+           max(value) FILTER (WHERE metric = 'lean_mass_kg') AS lean_mass_kg
+      FROM morning GROUP BY day
+  ), activity AS (
+    SELECT day,
+           max(value) FILTER (WHERE metric = 'active_kcal')  AS active_kcal,
+           max(value) FILTER (WHERE metric = 'basal_kcal')   AS basal_kcal,
+           max(value) FILTER (WHERE metric = 'steps')        AS steps,
+           max(value) FILTER (WHERE metric = 'exercise_min') AS exercise_min,
+           -- Only the watch measures the heart; steps and energy can come from the iPhone.
+           bool_or(metric IN ('resting_hr', 'hrv_sdnn'))     AS has_watch_data
+      FROM daily_metric_values
+     WHERE user_id = $1 AND day BETWEEN $2 AND $3
+     GROUP BY day
+  )
+  SELECT $1, d.day, b.weight_kg, b.body_fat_pct, b.lean_mass_kg,
+         a.active_kcal, a.basal_kcal, a.active_kcal + a.basal_kcal, -- null if either is missing
+         round(a.steps), round(a.exercise_min), coalesce(a.has_watch_data, false)
+    FROM (SELECT generate_series($2::date, $3::date, interval '1 day')::date AS day) d
+    LEFT JOIN body b USING (day)
+    LEFT JOIN activity a USING (day)
+  RETURNING day`;
+
+@Injectable()
+export class DailyRepository {
+  constructor(private readonly db: DataSource) {}
+
+  /**
+   * Deletes and recomputes the days from `from` to `to` (YYYY-MM-DD, both included), never past
+   * yesterday. Returns how many days it wrote.
+   */
+  async rebuildDays(userId: string, from: string, to: string, now = new Date()): Promise<number> {
+    const yesterday = yesterdayInMexicoCity(now);
+    const until = to < yesterday ? to : yesterday;
+    if (from > until) return 0;
+    return this.db.transaction(async (tx) => {
+      // One rebuild per user at a time: two at once would both delete and then both insert the same
+      // days. The lock is released when the transaction ends.
+      await tx.query(`SELECT pg_advisory_xact_lock(hashtext('daily-rebuild:' || $1))`, [userId]);
+      await tx.query('DELETE FROM daily_summary WHERE user_id = $1 AND day BETWEEN $2 AND $3', [userId, from, until]);
+      const written: unknown[] = await tx.query(INSERT_DAYS, [userId, from, until]);
+      return written.length;
+    });
+  }
+}
