@@ -10,7 +10,7 @@
 
 **Spec:** `docs/specs/2026-12-20-m6a-design.md` (approved 2026-12-20), which builds on the tech spec (sections 8.1, 8.6, 10, 11.2, 11.3, 12) and the design (sections 6 and 7). Screens: canvas `53b2f9f5-0a44-4a8e-b139-f0acbfcbe6be`, files `project/MkInicioClaro.dc.html`, `project/MkInicioOscuro.dc.html`, `project/DkInicio.dc.html`, `project/WfActividad.dc.html`, `project/DkActividad.dc.html`; tokens in `docs/specs/2026-12-18-tonalli-visual-research.md`, section 9c.
 
-> **Changed 2026-12-21:** the approved design of Inicio and Actividad is Horizonte 2 (`docs/specs/2026-12-21-horizonte-2-design.md`). It replaces the mockup files named above and visx (pending the proof in Task 10, Step 1). The 9c color tokens stay.
+> **Changed 2026-12-21:** the approved design of Inicio and Actividad is Horizonte 2 (`docs/specs/2026-12-21-horizonte-2-design.md`). It replaces the mockup files named above and visx (proven in Task 10, Step 1). The 9c color tokens stay.
 
 ## Global Constraints
 
@@ -99,7 +99,7 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 - [x] **Step 5: Commit and PR** `feat: rebuild sleep, fitness and workouts and call it after ingestion`.
 - [x] **Step 6 (after merge, Itzli OKs):** `pnpm backup:prod`, then `railway ssh` + `npm run daily:rebuild:prod -- --all`; check the row count is about one per day since 2025-09-03. *Done 2026-12-21: 474 rows, one per day.*
 
-*Changed while building it: an ingestion or sync rebuilds the whole table instead of the touched days. Tracking days had two holes: a workout moved to another date leaves its old day wrong, and a workout synced on its own day is never written, because that day is still the current one and Hevy does not send it again. The hourly sync also completes the table when yesterday is missing.*
+*Changed while building it: the 2026-04-18 cutoff in Steps 1 and 4 is gone (tonalli-api#48): a watch strength workout counts on any day without Hevy. And an ingestion or sync rebuilds the whole table instead of the touched days. Tracking days had two holes: a workout moved to another date leaves its old day wrong, and a workout synced on its own day is never written, because that day is still the current one and Hevy does not send it again. The hourly sync also completes the table when yesterday is missing.*
 
 ### Task 4: comparison with the manual dashboard
 
@@ -182,7 +182,7 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 - [x] **Step 2:** watch them fail; **Step 3:** implement matching `MkInicioClaro`/`MkInicioOscuro`/`DkInicio` (sizes, radii, colors from 9c); **Step 4:** checks, build, visual check in the browser pane at 390 px and desktop, both themes, against the mockups.
 - [x] **Step 5: Commit and PR** `feat: add the inicio screen`. After merge, Itzli sets his limit in Ajustes in production and checks Inicio on the iPhone.
 
-*Changed while building it: two PRs, `feat: show the home summary and indicators` and `feat: draw the horizon and the weekly weight chart`. The approved desktop colors are in `MkEscClaro` and `MkEscOscuro`; `DkInicio` is only the wireframe. The weight card does not link to Cuerpo until that screen exists.*
+*Changed while building it: two PRs, `feat: show the home summary and indicators` and `feat: draw the horizon and the weekly weight chart`. The approved desktop colors are in `MkEscClaro` and `MkEscOscuro`; `DkInicio` is only the wireframe. Horizonte 2 (Task 10) later replaced the weight card, the indicator cards, the banner and visx; its meters have no goal mark. No PR records the check on the iPhone, so it is now Task 11, Step 3.*
 
 ---
 
@@ -202,7 +202,7 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 - [x] **Step 2:** watch them fail; **Step 3:** implement; **Step 4:** full checks, `pnpm openapi:export`.
 - [x] **Step 5: Commit and PR** `feat: serve the activity report`.
 
-*Changed while building it: the answer also has `sleep` (90 nights) and `sleepGoalMin`, because the PRD asks for sleep against the goal and the wireframe draws it. The two moving averages carry no named gaps: a null there means fewer than 4 days with data, not a day without the watch.*
+*Changed while building it: the answer also has `sleep` (90 nights) and `sleepGoalMin`, because the PRD asks for sleep against the goal and the wireframe draws it. Task 10 added `sleepAvg7`, the weekly bars and the goal counts. The moving averages carry no named gaps: a null there means fewer than 4 days with data, not a day without the watch.*
 
 ### Task 10 (tonalli-web): Actividad and the navigation
 
@@ -233,7 +233,7 @@ Horizonte 2, in this order:
 - [x] **Step 1: the horizon in shadcn `Chart`**, tonalli-web#16. The three proofs passed: hatched gaps, margin text and left-to-right draw (spec, section 6).
 - [x] **Step 2: Inicio**, tonalli-web#17. Indicator rows, edge cases and states; the weight card and visx are gone. tonalli-web#19 replays the motion on a page reload.
 - [x] **Step 3: navigation with shadcn `Sidebar`**, tonalli-web#18. The bottom bar stays custom, with `Button` `ghost`. Sections that do not exist yet are dimmed, without "Próximamente", and are not links.
-- [x] **Step 3b (tonalli-api): weekly bars and counts** in `GET /activity` (spec, section 11, points 2 and 3): `activeKcalBars`, `stepsBars`, `sleepBars`, `stepsGoalDays` and `sleepGoalNights`. A week with fewer than 4 days with data is null.
+- [x] **Step 3b: weekly bars and counts**, tonalli-api#55, in `GET /activity` (spec, section 11, points 2 and 3): `activeKcalBars`, `stepsBars`, `sleepBars`, `stepsGoalDays` and `sleepGoalNights`. A week with fewer than 4 days with data is null.
 - [x] **Step 4: Actividad, daily charts**, tonalli-web#20. A null point breaks the line, and the labels are no longer over the bars (spec, section 9).
 - [x] **Step 5: Actividad, fitness, table and link**, tonalli-web#21. The table is no longer cut on mobile, null cells say "Sin datos", the Actividad link is on, and a screen that breaks shows an error in Spanish.
 
@@ -246,5 +246,10 @@ The open points these steps needed are decided (spec, section 11).
 - Create: `docs/learnings/<date>-m6a-daily-table.md` (draft for Itzli to correct)
 - Modify: `scripts/compare-dashboard.ts` (indicators mode)
 
-- [ ] **Step 1:** add `--indicators --as-of 2026-12-14 --expected <local json>` to `scripts/compare-dashboard.ts`, calling `HomeService.indicators`; Itzli runs it; every indicator within 1% or with a written reason in the PR (percentages only, no values).
-- [ ] **Step 2:** docs as above; **PR** `docs: close m6a`. Then write the M6b plan.
+- [x] **Step 1:** add `--indicators --as-of 2026-12-13 --expected <local json>` to `scripts/compare-dashboard.ts`, calling `HomeService.indicators`; Itzli runs it; every indicator within 1% or with a written reason in the PR (percentages only, no values).
+
+  *Done 2026-12-21, mode added in tonalli-api#58. As of 2026-12-13, 6 of 6 are within 1%. This step said 2026-12-14, but the dashboard of that day had data up to the 13th, and `--as-of` is the last day included. As of 2026-12-20, 5 of 6 are; sleep is 1.79% off, with its reason in the [runbook](../runbooks/compare-dashboard.md).*
+- [x] **Step 2:** docs as above, and the result in the runbook; **PR** `docs: close m6a`.
+- [ ] **Step 3 (Itzli):** Inicio and Actividad on the iPhone with real data, in both themes (design, "Done means"). The web PRs say they were not tested on a real iPhone.
+
+**M6a closed 2026-12-21**, with Step 3 still to confirm. Next: write the M6b plan (Cuerpo and Entrenos).

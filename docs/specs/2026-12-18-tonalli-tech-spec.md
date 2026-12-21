@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
-| **Version** | v1.3 |
+| **Version** | v1.4 |
 | **Updated** | 2026-12-21 |
 | **Reviewer** | Itzli Molina (backend, frontend and infra) |
 | **PRD** | `docs/specs/2026-12-18-tonalli-prd-v1.md` (v1.4, approved) |
@@ -92,12 +92,12 @@ In one sentence: a NestJS API on Railway receives and syncs the data, always kee
 | `AuthModule` | Login, logout, session, current user | `@nestjs/passport` + `passport-local`, `express-session`, `connect-pg-simple`, `argon2` |
 | `IngestModule` | Receive Health Auto Export, the Health history and the Renpho CSV; store the raw data; clean it | Nest, `csv-parse`, `class-validator` |
 | `HevyModule` | Hevy API client, initial load and event-based sync | Node's native `fetch`, `@nestjs/schedule` |
-| `RulesModule` | The rules in section 7 and the gap rules, as pure functions | TypeScript with no dependencies |
-| `DailyModule` | Rebuild `daily_summary` for a range of days | Hand-written SQL inside a transaction |
+| Rules (`src/rules/`) | Weekly averages, 7-day average, bars, goal counts and summary sentence, as pure functions | TypeScript with no dependencies; imported directly, so there is no Nest module *(M6a)* |
+| `DailyModule` | Rebuild `daily_summary` | Hand-written SQL inside a transaction |
 | `ReportsModule` | Home, Body, Activity, Workouts, exercise; periods and comparison | Hand-written SQL over `daily_summary` and the workout tables |
 | `SettingsModule` | Goals, stages, source status, full deletion | TypeORM (CRUD) |
 | `HealthModule` | `GET /health` (already in the M2 plan) | Nest |
-| Web | Screens, period, charts, PWA | React 19, Vite, Tailwind 4, Código Obsidiana tokens, visx *(moving to shadcn `Chart`, section 12)* |
+| Web | Screens, period, charts, PWA | React 19, Vite, Tailwind 4, Código Obsidiana tokens, shadcn `Chart` (Recharts) |
 | History script | Stream the XML and send daily summaries | Node, `sax`, in `tonalli-api/scripts/` |
 
 ### 5.3 How one data point flows (example: the 5 am weigh-in)
@@ -117,8 +117,8 @@ sequenceDiagram
     else new
         A->>A: parses, applies date and source rules
         A->>D: UPSERT body_measurements (in a transaction)
-        A->>D: rebuild daily_summary for the affected day
         A->>D: UPDATE source_status (health)
+        A->>D: rebuild daily_summary
         A-->>H: 200 { stored: n }
     end
 ```
@@ -402,16 +402,17 @@ CREATE TABLE daily_summary (
   strength_sessions int NOT NULL DEFAULT 0,
   -- gaps: was the watch worn? true with a resting heart rate or HRV value (only the watch measures them)
   has_watch_data    boolean NOT NULL DEFAULT false,
-  stage_id          uuid REFERENCES stages(id) ON DELETE SET NULL,  -- added with stages (M7)
   rebuilt_at        timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, day)
 );
 ```
 
+There is no `stage_id` yet: M7 adds it with the `stages` table.
+
 Fill rules:
 - **Null means "no data", 0 is a value.** `steps` stays null if the watch sent nothing that day; `workouts` is 0 if you did not train. That meets the PRD ("no data and zero are different things").
 - **The current day is never written** (rule 3): the rebuild goes up to yesterday in Mexico City time.
-- **`rebuildDays(userId, from, to)`** deletes and recomputes those days in a single transaction, with one `INSERT … SELECT` per block of metrics. An ingestion or sync that brings changes rebuilds from the first day with data (`rebuildAll`), and the hourly sync completes yesterday if it is missing *(changed 2026-12-21: rebuilding only the touched days missed workouts moved to another date and days that ended after their last sync)*; the `pnpm daily:rebuild --all` command rebuilds everything (rule 8).
+- **`rebuildDays(userId, from, to)`** deletes and recomputes those days in a single transaction, with one `INSERT … SELECT` that joins a subquery per block of metrics. A lock per user makes two rebuilds take turns. An ingestion or sync that brings changes rebuilds from the first day with data (`rebuildAll`), and the hourly sync completes yesterday if it is missing *(changed 2026-12-21: rebuilding only the touched days missed workouts moved to another date and days that ended after their last sync)*; the `pnpm daily:rebuild --all` command does the same by hand. It reads the clean tables; no command cleans `raw_payloads` again yet (rule 8).
 - Weekly averages, 7-day moving averages and the alert streak are **not** stored: they come from this table on every query (section 10).
 
 Expected size: about 365 rows per year. With 3 years, ~1,100 rows: any period query is instant, with no extra indexes beyond the key.
@@ -471,7 +472,7 @@ It can run twice without duplicating (rule 10) and starts with `--dry-run`, whic
 
 ## 10. Rules and calculations
 
-Each rule is a pure function in `RulesModule`, tested on its own with made-up data, and the SQL in `DailyModule` or `ReportsModule` applies it. When a rule can be written readably in SQL, it lives in SQL and its test is an integration test against Postgres.
+Each rule is a pure function in `src/rules/`, tested on its own with made-up data, or lives in SQL when it reads well there, with an integration test against Postgres. The services of `ReportsModule` read the days with one query and apply the functions.
 
 | Rule | Where it lives | How |
 |---|---|---|
@@ -482,17 +483,19 @@ Each rule is a pure function in `RulesModule`, tested on its own with made-up da
 | 5. Fixed goals | `user_settings` | Read on every report |
 | 6. Weight limit alert | `ReportsModule.weightAlert()` | Complete Mon-Sun weeks with ≥1 weigh-in; a streak of `alert_weeks` weeks with average > limit; weeks without weigh-ins neither count nor break it |
 | 7. Workout merging | Ingestion (Health and Hevy) | Time overlap, `merged_into_id` |
-| 8. Always raw | `raw_payloads` + `daily:rebuild --all` | — |
+| 8. Always raw | `raw_payloads` | Every body is stored before it is cleaned |
 | 9. Renpho without duplicates | Renpho ingestion | Extra columns only |
 | 10. Repeatable | Raw hash + upserts by natural key | — |
 | 11. Sleep | Ingestion | Dated by the wake-up day |
-| Weight week | Report SQL | ≥1 weigh-in counts; <3 carries `lowConfidence: true` |
-| 7-day moving average | Window SQL | `null` if fewer than 4 days with data in the window |
-| Gaps | Report SQL | Runs of days or weeks without data come out as named `gaps` |
+| Weight week | `weeklyAverages()` | ≥1 weigh-in counts; <3 carries `lowConfidence: true` |
+| 7-day moving average | `movingAverage7()` | `null` if fewer than 4 days with data in the window |
+| Activity bars | `activityBars()` | The 90 days as 9 weekly averages and then 27 daily bars. Weeks count from the first day, not from Monday; `null` with fewer than 4 days with data |
+| Goal counts | `goalCount()` | Days that reach the goal, the goal itself included, out of the days with data |
+| Gaps | `HomeService`, `ActivityService` | Runs of days or weeks without data come out as named `gaps` |
 | Strength session | `rebuildDays` | Effective Hevy workout, or a watch strength workout on a day without Hevy *(changed 2026-12-21, before: only until 2026-04-18)*. Cardio (walking, dance, elliptical…) never counts |
 | Volume per muscle | Report SQL | `normal` and `failure` sets: 1 to the primary, 0.5 to each secondary |
-| 1RM | `RulesModule.epley()` | `weight × (1 + reps / 30)`, only sets with 1 to 10 reps |
-| Summary sentence | `RulesModule.summarySentence()` | Fixed Spanish templates (user-facing text), no AI |
+| 1RM | `epley()` (M7) | `weight × (1 + reps / 30)`, only sets with 1 to 10 reps |
+| Summary sentence | `summarySentence()` | Fixed Spanish templates (user-facing text), no AI |
 
 **Periods:** a single DTO (`PeriodQuery`) used by every report route:
 
@@ -522,21 +525,21 @@ Every route except `/health`, `/auth/login` and the ingestion routes requires a 
 | `POST /ingest/health-history` | History batches (token) | M5 |
 | `POST /ingest/renpho` | Renpho CSV | M8 |
 | `POST /sync/hevy` | Trigger the sync by hand | M4 |
-| `GET /home` | Home: 6 indicators, sentence, alert and stale sources | M6 |
-| `GET /body` | Weekly weight and body fat, stages, Renpho metrics | M6–M8 |
-| `GET /activity` | Energy, steps, sleep, fitness, 14-day table | M6 |
-| `GET /workouts` · `GET /workouts/:id` | List and detail | M6 |
-| `GET /workouts/monthly` | Workouts per month and type | M6 |
+| `GET /home` | Home: 6 indicators, 12 weeks of weight, sentence and stale sources (the alert, in M8) | M6a |
+| `GET /body` | Weekly weight and body fat, stages, Renpho metrics | M6b–M8 |
+| `GET /activity` | Energy, steps, sleep, fitness, 14-day table (11.3) | M6a |
+| `GET /workouts` · `GET /workouts/:id` | List and detail | M6b |
+| `GET /workouts/monthly` | Workouts per month and type | M6b |
 | `GET /training/muscle-volume` | Weekly volume per muscle group | M7 |
 | `GET /exercises/:templateId` | Progression, 1RM, tonnage and records | M7 |
-| `GET /settings` · `PUT /settings` | Goals and theme | M6 |
+| `GET /settings` · `PUT /settings` | Goals, weight limit and theme | M6a |
 | `GET/POST /stages` · `PATCH/DELETE /stages/:id` | Stages | M7 |
 | `GET /sources` | Status of each source | M8 |
 | `DELETE /data` | Full deletion | M8 |
 
 ### 11.2 Shape of a series with gaps
 
-Every chart uses the same shape, so the web app draws gaps the same way everywhere:
+Every series uses the same shape, so the web app draws gaps the same way everywhere:
 
 ```json
 {
@@ -552,9 +555,11 @@ Every chart uses the same shape, so the web app draws gaps the same way everywhe
 }
 ```
 
-`value: null` means "no data" and the web app never draws a line through it. `label` is user-facing text, so it is in Spanish.
+`value: null` means "no data" and the web app never draws a line through it. `label` is user-facing text, so it is in Spanish. `kind` is `no_weigh_ins` or `no_watch_data`. `lowConfidence` comes only in weekly series. The 7-day averages have no named gaps: there, null means fewer than 4 days with data.
 
-### 11.3 Example: `GET /home`
+### 11.3 Reports
+
+`GET /home`:
 
 ```json
 {
@@ -562,14 +567,15 @@ Every chart uses the same shape, so the web app draws gaps the same way everywhe
   "indicators": {
     "weight":   { "value": 72.1, "unit": "kg", "asOf": "2026-12-15", "stale": false,
                   "comparison": { "status": "ok", "previous": 72.6, "delta": -0.5, "window": "4w" } },
-    "bodyFat":  { "value": 24.3, "unit": "%",  "comparison": { "status": "no_data_to_compare", "previous": null, "delta": null, "window": "4w" } },
+    "bodyFat":  { "value": 24.3, "unit": "%", "asOf": "2026-12-15", "stale": false,
+                  "comparison": { "status": "no_data_to_compare", "previous": null, "delta": null, "window": "4w" } },
     "energy":   { "value": 2410, "unit": "kcal", "comparison": { "status": "ok", "previous": 2350, "delta": 60, "window": "30d" } },
     "sleep":    { "value": 412, "unit": "min", "goal": 420 },
     "steps":    { "value": 11840, "unit": "steps", "goal": 10000 },
     "strength": { "value": 9, "unit": "sessions", "comparison": { "status": "ok", "previous": 11, "delta": -2, "window": "month" } }
   },
   "marginToLimitKg": 7.9,
-  "summary": "Bajaste 0.5 kg en 4 semanas y llevas 9 sesiones de fuerza este mes.",
+  "summary": "Bajaste 0.5 kg en cuatro semanas. Llevas 9 sesiones de fuerza este mes.",
   "weightAlert": null,
   "staleSources": []
 }
@@ -577,7 +583,21 @@ Every chart uses the same shape, so the web app draws gaps the same way everywhe
 
 The response also has `weightLimitKg`, `weightSeries` (the last 12 complete weeks, shape of 11.2) and `usualRange` (`{ low, high }` or `null`) *(M6a)*.
 
-The numbers are made up. `summary` is user-facing text, so it is in Spanish. `weightAlert`, when it applies: `{ "weeksAbove": 3, "limitKg": 80.0, "since": "2026-11-24" }`; the web app writes the text.
+The numbers are made up. `summary` is user-facing text, so it is in Spanish. `weightAlert` is always `null` until M8; then, when it applies: `{ "weeksAbove": 3, "limitKg": 80.0, "since": "2026-11-24" }`; the web app writes the text.
+
+`GET /activity` *(M6a)* covers the 90 days that end on `asOf`:
+
+| Fields | What they are |
+|---|---|
+| `activeKcal`, `steps`, `sleep` | One value per day, shape of 11.2 |
+| `activeKcalBars`, `stepsBars`, `sleepBars` | The same days as 36 bars `{ from, to, value }`: 9 weekly averages, then 27 days (section 10) |
+| `totalKcalAvg7`, `stepsAvg7`, `sleepAvg7` | 7-day averages, shape of 11.2 |
+| `stepsGoal`, `sleepGoalMin` | The user's goals |
+| `stepsGoalDays`, `sleepGoalNights` | `{ reached, withData }` |
+| `fitnessMonthly` | 12 months of `vo2max`, `restingHr`, `hrvSdnn` and `sleepMin`, oldest first |
+| `last14` | The last 14 days, oldest first; a day without data is there with nulls |
+
+The API groups and counts, so the rules about missing data live in one place and the web only draws.
 
 ### 11.4 Errors
 
@@ -591,7 +611,7 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 | `FORBIDDEN_ORIGIN` | 403 | `Origin` different from the web app's on a request that changes data |
 | `RATE_LIMITED` | 429 | Too many login attempts |
 | `INVALID_PERIOD` | 400 | Malformed period or `from > to` |
-| `INVALID_PAYLOAD` | 422 | Health Auto Export, history or CSV with an unexpected format |
+| `INVALID_PAYLOAD` | 422 | Health Auto Export, history or CSV with an unexpected format, or a setting out of range |
 | `PAYLOAD_TOO_LARGE` | 413 | Body over the route's limit |
 | `STAGE_OVERLAP` | 409 | The stage overlaps another one (comes from the `EXCLUDE` constraint) |
 | `CONFIRMATION_REQUIRED` | 400 | `DELETE /data` without the exact text |
@@ -608,12 +628,12 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 | Base | React 19 + Vite + TypeScript, pnpm | M2 plan |
 | Style | Tailwind 4 with `@codigo-obsidiana/design-tokens` and `@codigo-obsidiana/themes` (shadcn preset) | Design, section 8 |
 | Routing | React Router 7 in library mode **(default)** | Familiar; five screens do not need more |
-| Data | TanStack Query + `openapi-fetch` with types from `openapi-typescript` **(default)** | Caching, loading and error states, and calls typed by the contract |
-| Charts | shadcn `Chart`, on Recharts **(decided by Itzli 2026-12-21, pending the proof in code; before: visx)** | Same rule as every other component: shadcn with the Obsidiana preset. See 13.4 |
+| Data | Native `fetch` with types from `openapi-typescript` *(changed in M6a; before: TanStack Query + `openapi-fetch`)* | One request per screen does not need a library. If loading, error or caching logic starts to repeat, TanStack Query gets its own PR |
+| Charts | shadcn `Chart`, on Recharts **(decided by Itzli 2026-12-21; before: visx)** | Same rule as every other component: shadcn with the Obsidiana preset. See 13.4 |
 | Period | In the URL (`?period=90d&compare=previous`), and the bar's links keep it **(default)** | Meets "the period is kept when switching screens" and can be shared or reloaded |
 | PWA | `vite-plugin-pwa` with manifest and icons; the service worker does not cache data **(default)** | Install from Chrome or Safari without promising offline use |
 | Format | `Intl.NumberFormat('es-MX')` and `Intl.DateTimeFormat('es-MX')` | No date libraries: days already arrive as `YYYY-MM-DD` |
-| Theme | `prefers-color-scheme` with the `user_settings.theme` preference | Light and dark are both required |
+| Theme | `prefers-color-scheme` with the `user_settings.theme` preference | Light and dark are both required. Today the web only follows the system; the API stores the preference, but no screen changes it yet |
 | User-facing text | Spanish (Mexico), in one place in `tonalli-web` | The rest of the repos are in English |
 
 **Screen states:** every chart has three states besides the normal one: loading (a skeleton of the same height), no data in the period, and API error with a retry button. Never a blank screen (PRD).
@@ -647,7 +667,7 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 **Hand-written D3:** maximum control, but a lot of frontend code, which is not the project's focus.
 **Why visx:** D3's pieces as React components; you control the SVG without writing everything.
 
-**Changed 2026-12-21:** Itzli chose shadcn `Chart` (Recharts), to keep custom UI to a minimum and have one visual line. The objection above still has to be answered: the first web PR of Horizonte 2 must prove the hatched gaps, the margin text and the left-to-right draw. visx stays until then (`docs/specs/2026-12-21-horizonte-2-design.md`, section 6).
+**Changed 2026-12-21:** Itzli chose shadcn `Chart` (Recharts), to keep custom UI to a minimum and have one visual line. The objection above was answered in code: tonalli-web#16 proved the hatched gaps, the margin text and the left-to-right draw, and tonalli-web#17 removed visx (`docs/specs/2026-12-21-horizonte-2-design.md`, section 6).
 
 ### 13.5 Uploading the full XML or connecting directly to the database for the history
 **Uploading the ZIP to the API:** 1 GB over HTTP to a service with 0.5 to 8 GB of RAM, and a file with clinical data we do not use in the cloud.
@@ -689,8 +709,7 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 |---|---|---|
 | Reports (`/home`, `/body`, `/activity`, …) | A few per day | < 300 ms |
 | Health Auto Export ingestion | 2 to 10 submissions per day | < 1 s |
-| `rebuildDays` for one day | Per submission | < 200 ms |
-| `daily:rebuild --all` (3 years) | Rarely | < 60 s |
+| Rebuild of the whole daily table (3 years) | Per submission, and per sync with changes | < 200 ms (about 20 ms on the Mac with made-up data, tonalli-api#46) |
 | Event-based Hevy sync | Hourly | < 10 s |
 
 ---
@@ -700,10 +719,10 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 - **Unit (Jest):** each rule in section 10 with its edge cases: two weigh-ins in a day, a weigh-in at 12:01, a week with 2 weigh-ins, a 7-day window with 3 data points, an alert streak with an empty week in the middle, a Hevy workout without a Health copy, a Health copy without Hevy, 1RM with 11 reps, dates with U+202F, a night that crosses midnight.
 - **Integration (Jest against Postgres in Docker):** repeated ingestion does not duplicate; `rebuildDays` gives the same numbers as the pure functions; the `EXCLUDE` constraint rejects overlapping stages; session, logout and CORS with `supertest`.
 - **Contract:** CI generates `openapi.json` and fails if it differs from the one in the repo.
-- **Comparison with the manual dashboard (M6):** a script loads data and compares the indicators as of Dec 14, 2026; difference ≤ 1% or explained in writing (PRD metric). Runs locally, never in CI, because it uses real data.
-- **Web (Vitest + Testing Library + MSW):** loading, empty and error states; gaps in the charts; the period is kept when navigating.
+- **Comparison with the manual dashboard (M6):** a script loads data and compares the indicators with the dashboard of Dec 14, 2026, which had data up to Dec 13; difference ≤ 1% or explained in writing (PRD metric). **Met 2026-12-21:** 6 of 6 within 1% ([runbook](../runbooks/compare-dashboard.md)). Runs locally, never in CI, because it uses real data.
+- **Web (Vitest + Testing Library, with a fake `fetch`):** loading, empty and error states; gaps in the charts; the period is kept when navigating.
 - **E2E (Playwright, local, few):** login → Home with made-up data; change the period; upload a made-up Renpho CSV. Added in M7 **(default)**.
-- **Coverage:** `RulesModule` with 100% branch coverage; no numeric target for the rest.
+- **Coverage:** `src/rules/` with 100% branch coverage; no numeric target for the rest.
 
 ---
 
@@ -712,10 +731,11 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 | Milestone | What from this document gets built |
 |---|---|
 | M2 | `GET /health`, configuration, Docker, CI, contract, web app with tokens (plan already written) |
-| M3 | Railway Hobby and `api.tonalli…`; `users`, `user_sessions`, `user_settings`; login; guard; CORS and `Origin`; ingestion token; restored backup |
+| M3 | Railway Hobby and `api.tonalli…`; `users`, `user_sessions`; login; guard; CORS and `Origin`; ingestion token; restored backup |
 | M4 | `raw_payloads`, `workouts` and the Hevy tables, `source_status`; `HevyClient`, initial load, cron with cursor and advisory lock |
 | M5 | Health Auto Export and history ingestion; Health tables; workout merging |
-| M6 | `daily_summary` and `rebuildDays`; rules 1 to 11; `/home`, `/activity`, `/body` (weight and body fat), `/workouts`; comparison with the manual dashboard |
+| M6a | `user_settings`; `daily_summary` and its rebuild; `/home`, `/activity` and their screens; comparison with the manual dashboard |
+| M6b | `/body` (weight and body fat), `/workouts` and their screens |
 | M7 | `PeriodQuery` with comparison; `stages`; volume per muscle; exercise detail |
 | M8 | Renpho CSV; `/sources`; weight limit alert; full deletion |
 
@@ -744,7 +764,7 @@ No feature flags: there is a single user and each milestone ships complete. Roll
 | Health Auto Export with REST automations | Third-party app | Trial until 2026-12-25, then a license |
 | Hevy API (Hevy Pro) | Third-party service | Confirmed in M4 |
 | `@nestjs/passport`, `passport-local`, `express-session`, `connect-pg-simple`, `argon2`, `@nestjs/throttler`, `helmet`, `@nestjs/schedule`, `sax`, `csv-parse` | API libraries | Maintained |
-| `@tanstack/react-query`, `openapi-fetch`, `openapi-typescript`, `react-router`, `@visx/*` (until `recharts` replaces it, section 12), `vite-plugin-pwa` | Web libraries | Maintained |
+| `openapi-typescript`, `react-router`, `recharts`, `vite-plugin-pwa` (not installed yet) | Web libraries | Maintained |
 | `@codigo-obsidiana/design-tokens` 3 and `@codigo-obsidiana/themes` | Design | Published |
 
 ---
@@ -765,6 +785,7 @@ Decisions worth keeping separately, because someone will ask "why this way?" whe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.4 | 2026-12-21 | Itzli with Claude | M6a closed. `daily_summary` without `stage_id` until M7; the rebuild covers the whole table; rules are plain functions in `src/rules/`; `GET /activity` described, with weekly bars and goal counts; web data stays on native `fetch`; Recharts proven and visx removed; M6 split into M6a and M6b |
 | v1.3 | 2026-12-21 | Itzli with Claude | Charts move from visx to shadcn `Chart` (Recharts), pending the proof in code; meters without a goal mark. Design: `docs/specs/2026-12-21-horizonte-2-design.md` |
 | v1.2 | 2026-12-19 | Itzli with Claude | Translated to English. API error `message` fields are in English; the web app maps each code to Spanish user-facing text |
 | v1.1 | 2026-12-18 | Itzli with Claude | Text generalized so the repo can be public: stages use generic kinds (deficit, transition, maintenance, other), the weight limit alert has generic text, the limit is set by the user, and there are no medication names or personal data |
