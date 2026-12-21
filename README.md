@@ -115,6 +115,8 @@ printf %s "$TOKEN" | shasum -a 256 | cut -d' ' -f1 # goes into HAE_TOKEN_SHA256 
 
 The endpoint checks the token, stores the body as it came in `raw_payloads`, fills the clean tables from it and rebuilds the daily table. Bodies up to 5 MB are accepted there; every other route keeps a 100 KB limit.
 
+The history from before Health Auto Export is imported once with a local script, `pnpm history:import <export.xml> --from <date> --until <date>`. `--weigh-ins-from` lets weigh-ins start before `--from`, and `--dry-run` sends nothing. Steps: [`docs/runbooks/health-history-import.md`](docs/runbooks/health-history-import.md).
+
 ## Hevy
 
 Each user connects Hevy with their own API key (Hevy → Settings → Developer, needs Hevy Pro), pasted in the web app's Ajustes. The API checks it against Hevy's `/v1/user/info`, stores it encrypted with `ENCRYPTION_KEY` (AES-256-GCM, [ADR-0006](docs/adr/0006-hevy-credential-encrypted-per-user.md)) in `hevy_connections`, and only ever shows its last 4 characters.
@@ -134,6 +136,8 @@ Every Hevy page is stored raw in `raw_payloads` before the clean tables are writ
 ## Reading by period
 
 `GET /body`, `/activity`, `/training` and `/exercises/:templateId` take the same query. Without parameters they answer 90 days without comparison.
+
+Every response over 1 KB goes out compressed, with Brotli or gzip, when the client accepts it (the `compression` package), so a long period such as `all` stays small on the wire.
 
 | Parameter | Values | Notes |
 |---|---|---|

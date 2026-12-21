@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status:** the design is approved (2026-12-21). The boxes say what is built. **[B1] to [B6]** were the boards of Task 0 that blocked some tasks. Itzli approved all of them on 2026-12-21, and their decisions are in design 7.5.
+> **Status:** the design is approved (2026-12-21). The boxes say what is built. **[B1] to [B6]** were the boards of Task 0 that blocked some tasks. Itzli approved all of them on 2026-12-21, and their decisions are in design 7.5. **M7 closed on 2026-12-21:** every box of Task 32 is ticked.
 
 **Goal:** choose the period of Cuerpo, Actividad and Entrenos, see what changed against the period before, and compare two stages.
 
@@ -642,14 +642,24 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 
 ## Task 32: to production, and close M7
 
-- [ ] **Step 1:** bring `main` into `feat/m7` in both repos. Run all the checks and the whole app, web and API together, with a made-up user, with data and without it: **every state of design 9, in both themes.** Tick them in a list in the final PR.
-- [ ] **Step 2: the live web with the new API.** Run the web of `main` against the API of `feat/m7`: Inicio, Cuerpo, Actividad, Entrenos and an exercise look as today.
-- [ ] **Step 3:** open the PR `feat/m7` → `main` in tonalli-api. **Itzli merges.** Check the deploy with its migration, `/health` 200, and 401 without a session in `/body`, `/report` and `/stages`. Open the live web once.
-- [ ] **Step 4:** then the one of tonalli-web. **Itzli merges.** Open `/cuerpo?periodo=30d&comparar=si`, `/informe` and `/ajustes` directly by address, and reload.
-- [ ] **Step 5: one comparison of real data, checked with SQL.** Weight and steps of 90 d, and one pair of stages once he has them: a read-only query against the app. **Outside the repo:** the note only says whether they match.
-- [ ] **Step 6 (Itzli):** on the iPhone, in both themes: the five periods in the three sections, "Comparar", create his stages, close an open one with the button, see them in Cuerpo, and compare two in the report. His stages stay in the app: their names go in no document.
-- [ ] **Step 7:** check that the images of every phase are in the private `posts/` folder: boards with their options, built screens at 390 and 1280 px in both themes, and any before and after. Made-up data only.
-- [ ] **Step 8: PR** `docs: close m7`, with what design 12 asks for:
+- [x] **Step 1:** bring `main` into `feat/m7` in both repos. Run all the checks and the whole app, web and API together, with a made-up user, with data and without it: **every state of design 9, in both themes.** Tick them in a list in the final PR.
+- [x] **Step 2: the live web with the new API.** Run the web of `main` against the API of `feat/m7`: Inicio, Cuerpo, Actividad, Entrenos and an exercise look as today.
+- [x] **Step 3:** open the PR `feat/m7` → `main` in tonalli-api. **Itzli merges.** Check the deploy with its migration, `/health` 200, and 401 without a session in `/body`, `/report` and `/stages`. Open the live web once.
+
+  2026-12-21: tonalli-api#95 merged. Railway's deploy succeeded and applied the `CreateStages` migration; `/health` answers 200, and `/body`, `/report` and `/stages` answer 401 without a session.
+- [x] **Step 4:** then the one of tonalli-web. **Itzli merges.** Open `/cuerpo?periodo=30d&comparar=si`, `/informe` and `/ajustes` directly by address, and reload.
+
+  2026-12-21: tonalli-web#64 merged and Vercel's deploy is ready. The three addresses load directly and after a reload.
+- [x] **Step 5: one comparison of real data, checked with SQL.** Weight and steps of 90 d, and one pair of stages once he has them: a read-only query against the app. **Outside the repo:** the note only says whether they match.
+
+  2026-12-21: weight and steps of 90 d, and one stage against another, match the read-only query.
+- [x] **Step 6 (Itzli):** on the iPhone, in both themes: the five periods in the three sections, "Comparar", create his stages, close an open one with the button, see them in Cuerpo, and compare two in the report. His stages stay in the app: their names go in no document.
+
+  2026-12-21: Itzli checked it on the iPhone in both themes and created his stages.
+- [x] **Step 7:** check that the images of every phase are in the private `posts/` folder: boards with their options, built screens at 390 and 1280 px in both themes, and any before and after. Made-up data only.
+
+  2026-12-21: the private folder has the boards, the building and the final screens, each in its own folder with images.
+- [x] **Step 8: PR** `docs: close m7`, with what design 12 asks for:
   - `docs/specs/2026-12-18-tonalli-visual-research.md`: the stages as a row of bands under the axis, and "Compare with…" replaced by the switch and the report.
   - `docs/roadmap.md`: M7 closed, and what goes next.
   - `README.md` of both repos: the new routes, screens and commands.
@@ -667,9 +677,16 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - **Ejercicio groups its points (B3).** With board B3 approved, Task 7 also sends `points`: one per session up to 40, then one per week, then one per month (design 7.5). #86 added `isRecord`, true when any session of the group is a record.
 - **The months of a period of two dates.** Task 29 left `/training` with 6 months in `custom`. #91 shows the months that the two dates touch, at least 6 and at most 12 (design 7.5).
 - **The sets card of a period without sets.** The API still sends the six groups at 0 (P11), and the comparison table shows 0 in "Ahora". When every group is 0, the card says "Sin series de Hevy en estas semanas" in place of six bars at 0 (tonalli-web#63).
-- **The close documents went first.** Step 8 of Task 32 was written into `feat/m7` before the final PRs to `main`, so each final PR carries its documents. Task 32 stays open until the deploy and Itzli's check on the iPhone.
+- **The close documents went first.** Step 8 of Task 32 was written into `feat/m7` before the final PRs to `main`, so each final PR carries its documents. Task 32 stayed open until the deploy and Itzli's check on the iPhone; a last `docs: close m7` PR to `main` ticked it.
 
 In all, 16 feature PRs in the API and 22 in the web (one of them a fix and one the end-to-end test), plus 4 of documents in the API.
+
+**After the final PRs, in `main`:**
+
+- **HTTP compression** (tonalli-api#97). The `compression` package answers with Brotli or gzip for any response over 1 KB, which answers the open question of Task 31 about the size of `/activity?period=all`.
+- **Weigh-ins before the other metrics** (tonalli-api#98). The history import takes `--weigh-ins-from`, so weigh-ins can start before the first day of the other metrics (ADR-0005, runbook `health-history-import.md`).
+- **Rule 1 stays as it is:** the weigh-in of the day is still the first one before noon.
+- **For later, not M7:** when the period changes, the charts would do a short crossfade of about 200 to 250 ms instead of drawing their entrance again (section 7 of `2026-12-21-horizonte-2-design.md` changes when it is built); a new visual design for Informe; and a button for the profile and to sign out. They are in the roadmap.
 
 ## Where each part of the design is
 

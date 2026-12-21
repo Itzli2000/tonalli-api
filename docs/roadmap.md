@@ -29,7 +29,13 @@ Design: `docs/specs/2026-12-18-tonalli-design.md`. Sessions of 1 to 2 hours, one
 
 **M5 closed 2026-12-21:** the Health history is imported and the three Health Auto Export automations feed production (`docs/plans/2026-12-20-m5-apple-health.md`). It closed after M6 because it was waiting for a run made by the app on its own, not by hand. One is confirmed, on 2026-12-21; how regularly iOS runs them over several days is not known. Next: M7.
 
-**M7 built 2026-12-21, not closed yet:** periods, comparison, stages and the report are merged into `feat/m7` in both repos (`docs/specs/2026-12-21-m7-design.md`, `docs/plans/2026-12-21-m7-periods-comparison-stages.md`). It closes after the deploy and Itzli's check on the iPhone (Task 32). Next: M8, the version 1 wrap-up (Renpho CSV, source status, weight limit alert), with its plan written right before it starts. The move to Hobby is due before the trial ends in mid-January 2027.
+**M7 closed 2026-12-21:** periods, comparison, stages and the report are live (`docs/specs/2026-12-21-m7-design.md`, `docs/plans/2026-12-21-m7-periods-comparison-stages.md`). The final PRs (tonalli-api#95, tonalli-web#64) deployed with the stages migration, one comparison of real data matched a read-only SQL query, and Itzli checked it on the iPhone in both themes. After the merge, the API compresses its responses (#97) and the history import can start weigh-ins earlier (#98).
+
+**Next:**
+
+- **M8, the version 1 wrap-up** (Renpho CSV, source status, weight limit alert), with its plan written right before it starts.
+- **Ideas noted at the M7 close, not planned yet:** a short crossfade of about 200 to 250 ms when the period changes, instead of drawing the charts' entrance again (section 7 of `docs/specs/2026-12-21-horizonte-2-design.md` changes when it is built); a new visual design for Informe; and a button for the profile and to sign out.
+- The move to Hobby is due before the trial ends in mid-January 2027.
 
 **Change 2026-12-20:** M4 went live while the workspace is still on Railway's 30-day trial, which does not sleep services, so the hourly sync runs. The move to Hobby with a 10 USD limit is still due before the trial ends (mid-January 2027). Backups are a weekly encrypted `pg_dump` from the Mac (`docs/runbooks/backups.md`), because Railway's backups are a Pro feature.
 
