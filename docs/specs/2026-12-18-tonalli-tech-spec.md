@@ -293,7 +293,7 @@ CREATE TABLE renpho_measurements (
 );
 ```
 
-`origin` in `daily_metric_values` records where each day came from: the XML (watch only, history) or Health Auto Export (Apple's aggregate, day to day). The difference measured in M1 is under 0.2%. If a day arrives both ways, Health Auto Export wins **(default)**.
+`origin` in `daily_metric_values` records where each day came from: the XML (watch only, history) or Health Auto Export (Apple's aggregate, day to day). The difference measured in M1 is under 0.2%. If a day arrives both ways, the day decides: the XML wins up to 2026-12-17 and Health Auto Export from 2026-12-18, and the other source only fills what the winner does not have. Health Auto Export workouts that started before 2026-12-18 are left out, because the XML already has them under other ids. *(Changed 2026-12-21. The first rule, "Health Auto Export always wins", let its 7-day resend replace history days.)* The size of the resend window does not matter: rows are matched by day, instant or Health id, never by window. The date is one constant because there is one user with one history import; with more users it would have to be stored per user.
 
 ### 8.4 Clean: workouts
 

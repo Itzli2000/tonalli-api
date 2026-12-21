@@ -3,6 +3,8 @@ import { DataSource } from 'typeorm';
 import { ApiError } from '../common/api-error';
 import type { RawKind, RawSource } from '../workouts/workouts.repository';
 import { WorkoutsRepository } from '../workouts/workouts.repository';
+import { toLocalDay } from '../common/local-day';
+import { HEALTH_CUTOVER } from './cutover';
 import { InvalidHealthPayloadError } from './hae-date';
 import type { HealthOrigin, HealthRows } from './health-rows';
 import { HealthRepository } from './health.repository';
@@ -49,7 +51,9 @@ export class HealthIngestService {
     await this.health.upsertDailyValues(userId, origin, rows.dailyValues, raw.id);
     await this.health.upsertSleepNights(userId, origin, rows.sleepNights, raw.id);
     await this.health.upsertBodyMeasurements(userId, rows.bodyMeasurements, raw.id);
-    await this.workouts.upsertHealthWorkouts(userId, rows.workouts, raw.id);
+    // The two sources give the same workout different ids, so an upsert cannot match them.
+    const workouts = origin === 'xml_watch' ? rows.workouts : rows.workouts.filter((w) => toLocalDay(w.startedAt) >= HEALTH_CUTOVER);
+    await this.workouts.upsertHealthWorkouts(userId, workouts, raw.id);
     await this.workouts.mergeHealthCopies(userId);
     await this.db.query('UPDATE raw_payloads SET processed_at = now(), error = NULL WHERE id = $1', [raw.id]);
     await this.recordStatus(userId, null);
@@ -57,7 +61,7 @@ export class HealthIngestService {
     // Counts and metric names only: health values never go to the logs.
     this.logger.log(
       `${source} ${kind}: ${rows.dailyValues.length} daily, ${rows.sleepNights.length} nights, ` +
-        `${rows.bodyMeasurements.length} body, ${rows.workouts.length} workouts` +
+        `${rows.bodyMeasurements.length} body, ${workouts.length} workouts` +
         (rows.ignored.length ? `; ignored ${rows.ignored.join(', ')}` : ''),
     );
     return { stored: true, duplicate: false };
