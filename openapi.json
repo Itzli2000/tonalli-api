@@ -1571,6 +1571,14 @@
               }
             ]
           },
+          "sleepAvg7": {
+            "description": "Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
           "sleepGoalMin": {
             "type": "number"
           },
@@ -1597,6 +1605,7 @@
           "stepsAvg7",
           "stepsGoal",
           "sleep",
+          "sleepAvg7",
           "sleepGoalMin",
           "fitnessMonthly",
           "last14"

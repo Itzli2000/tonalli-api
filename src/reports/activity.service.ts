@@ -51,6 +51,7 @@ export class ActivityService {
       stepsAvg7: series(movingAverage7(daily('steps'))),
       stepsGoal,
       sleep: series(daily('sleepMin'), SLEEP),
+      sleepAvg7: series(movingAverage7(daily('sleepMin'))),
       sleepGoalMin,
       fitnessMonthly,
       last14: days.slice(-TABLE_DAYS).map(tableDay),

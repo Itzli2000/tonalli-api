@@ -65,6 +65,9 @@ export class ActivityDto {
   @ApiProperty({ description: 'Minutes asleep; each night belongs to the day it ends.' })
   sleep!: SeriesDto;
 
+  @ApiProperty({ description: AVERAGE })
+  sleepAvg7!: SeriesDto;
+
   @ApiProperty()
   sleepGoalMin!: number;
 

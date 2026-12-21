@@ -211,7 +211,9 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 **Interfaces:**
 - Consumes: `GET /activity` (Task 9).
 
-- [ ] **Step 0 (before code):** a colored mockup of Actividad (mobile, both themes) built from `WfActividad` and `DkActividad` with 9c tokens, shown to Itzli; code starts after his OK.
+*Added after the mockup was approved: `GET /activity` also has `sleepAvg7`, a 90-day series like `stepsAvg7`. The sleep headline shows its latest value, so the 7-day rule stays in the API.*
+
+- [x] **Step 0 (before code):** a colored mockup of Actividad (mobile, both themes) built from `WfActividad` and `DkActividad` with 9c tokens, shown to Itzli; code starts after his OK.
 - [ ] **Step 1: Failing tests:** `BottomNav` marks the current route with `aria-current="page"`; Cuerpo and Entrenos show `'Próximamente'` and are not links; a null point breaks the line (no path segment across it); the table shows `'—'` for null cells; loading, no data and error states.
 - [ ] **Step 2:** watch them fail; **Step 3:** implement; **Step 4:** checks, build, visual check at 390 px and desktop in both themes.
 - [ ] **Step 5: Commit and PR** `feat: add the actividad screen and navigation`.

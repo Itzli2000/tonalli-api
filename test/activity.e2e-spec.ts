@@ -66,7 +66,7 @@ describe('GET /activity', () => {
     const res = await agent.get('/activity');
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ stepsGoal: 10000, sleepGoalMin: 420 });
-    for (const name of ['activeKcal', 'totalKcalAvg7', 'steps', 'stepsAvg7', 'sleep']) {
+    for (const name of ['activeKcal', 'totalKcalAvg7', 'steps', 'stepsAvg7', 'sleep', 'sleepAvg7']) {
       expect(res.body[name].points).toHaveLength(90);
       expect(res.body[name].points.every((p: { value: number | null }) => p.value === null)).toBe(true);
     }
@@ -85,7 +85,7 @@ describe('GET /activity', () => {
     await day('2026-12-19', { active_kcal: 1, steps: 1, sleep_min: 1 }, other);
     const result = await activity();
     expect(result.asOf).toBe(LAST_DAY);
-    for (const series of [result.activeKcal, result.steps, result.sleep, result.stepsAvg7, result.totalKcalAvg7]) {
+    for (const series of [result.activeKcal, result.steps, result.sleep, result.stepsAvg7, result.totalKcalAvg7, result.sleepAvg7]) {
       expect(series.range).toEqual({ from: FIRST_DAY, to: LAST_DAY });
       expect([series.points[0].date, series.points.at(-1)?.date]).toEqual([FIRST_DAY, LAST_DAY]);
     }
@@ -97,19 +97,27 @@ describe('GET /activity', () => {
 
   it('averages 7 days only with 4 or more days with data', async () => {
     for (const date of ['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']) {
-      await day(date, { total_kcal: 2000 + Number(date.slice(-2)), steps: 1000 });
+      await day(date, { total_kcal: 2000 + Number(date.slice(-2)), steps: 1000, sleep_min: 400 + Number(date.slice(-2)) });
     }
-    const { totalKcalAvg7, stepsAvg7 } = await activity();
+    const { totalKcalAvg7, stepsAvg7, sleepAvg7 } = await activity();
     expect(valueOn(totalKcalAvg7, '2026-12-12')).toBeNull();
     expect(valueOn(totalKcalAvg7, '2026-12-13')).toBe(2012); // 2011.5
     expect(valueOn(totalKcalAvg7, '2026-12-16')).toBe(2012);
     expect(valueOn(totalKcalAvg7, '2026-12-17')).toBeNull();
     expect(valueOn(stepsAvg7, '2026-12-13')).toBe(1000);
+    expect(valueOn(sleepAvg7, '2026-12-12')).toBeNull();
+    expect(valueOn(sleepAvg7, '2026-12-13')).toBe(412); // 411.5
+    expect(valueOn(sleepAvg7, '2026-12-16')).toBe(412);
+    expect(valueOn(sleepAvg7, '2026-12-17')).toBeNull();
   });
 
   it('the first day already averages the days before the range', async () => {
-    for (let back = 0; back < 7; back++) await day(addDays(FIRST_DAY, -back), { steps: 1000 * (back + 1) });
-    expect((await activity()).stepsAvg7.points[0].value).toBe(4000);
+    for (let back = 0; back < 7; back++) {
+      await day(addDays(FIRST_DAY, -back), { steps: 1000 * (back + 1), sleep_min: 400 + 10 * back });
+    }
+    const { stepsAvg7, sleepAvg7 } = await activity();
+    expect(stepsAvg7.points[0].value).toBe(4000);
+    expect(sleepAvg7.points[0].value).toBe(430);
   });
 
   it('names each run of days without data, and 0 is not a gap', async () => {
@@ -117,13 +125,14 @@ describe('GET /activity', () => {
       const date = addDays(LAST_DAY, -back);
       if (![3, 10, 11, 12].includes(back)) await day(date, { steps: back === 5 ? 0 : 8000, sleep_min: 400 });
     }
-    const { steps, sleep, stepsAvg7 } = await activity();
+    const { steps, sleep, stepsAvg7, sleepAvg7 } = await activity();
     expect(steps.gaps).toEqual([
       { from: '2026-12-08', to: '2026-12-10', kind: 'no_watch_data', label: 'Sin datos del reloj, 3 días' },
       { from: '2026-12-17', to: '2026-12-17', kind: 'no_watch_data', label: 'Sin datos del reloj, 1 día' },
     ]);
     expect(sleep.gaps.map((gap) => gap.label)).toEqual(['Sin datos de sueño, 3 noches', 'Sin datos de sueño, 1 noche']);
     expect(stepsAvg7.gaps).toEqual([]);
+    expect(sleepAvg7.gaps).toEqual([]);
   });
 
   it('averages fitness by month over the days with data', async () => {
