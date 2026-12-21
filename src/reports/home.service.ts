@@ -6,6 +6,7 @@ import { summarySentence } from '../rules/summary-sentence';
 import { average, type DayValue, round } from '../rules/weekly';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
 import type { UserSettings } from '../settings/user-settings';
+import { HEVY_FAILING } from './hevy-failing';
 import type { HomeDto, HomeIndicatorsDto, StaleSourceDto, WeeklyIndicatorDto } from './home.dto';
 import type { ComparisonDto } from './series.dto';
 import { roundedWeeks, weeklySeries } from './weekly-series';
@@ -81,16 +82,13 @@ export class HomeService {
     );
   }
 
-  /**
-   * Health is behind after 36 h without data. Hevy is not judged by its data, because nobody trains
-   * every day: it is behind when the sync fails or has not run for 24 h (tech spec 8.5).
-   */
+  /** Health is behind after 36 h without data; Hevy, when its sync fails (tech spec 8.5). */
   private staleSources(userId: string, now: Date): Promise<StaleSourceDto[]> {
     return this.db.query<StaleSourceDto[]>(
       `SELECT source, last_data_at AS "lastDataAt" FROM source_status
         WHERE user_id = $1
           AND ((source = 'health' AND last_data_at < $2::timestamptz - interval '36 hours')
-            OR (source = 'hevy' AND (last_error IS NOT NULL OR last_run_at < $2::timestamptz - interval '24 hours')))
+            OR (source = 'hevy' AND ${HEVY_FAILING}))
         ORDER BY source`,
       [userId, now],
     );

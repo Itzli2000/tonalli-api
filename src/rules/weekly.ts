@@ -21,7 +21,7 @@ export interface Week {
 const MIN_CONFIDENT_DAYS = 3;
 const MIN_RANGE_WEEKS = 4;
 
-function mondayOf(day: string): string {
+export function mondayOf(day: string): string {
   const weekday = new Date(`${day}T00:00:00Z`).getUTCDay(); // 0 is Sunday
   return addDays(day, -((weekday + 6) % 7));
 }

@@ -605,6 +605,37 @@
           "reports"
         ]
       }
+    },
+    "/training": {
+      "get": {
+        "operationId": "TrainingController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The two cards of Entrenos and the state of Hevy. Without data, 200 with nulls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
     }
   },
   "info": {
@@ -1853,6 +1884,146 @@
           "asOf",
           "weight",
           "bodyFat"
+        ]
+      },
+      "TrainingMonthDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-01",
+            "description": "YYYY-MM."
+          },
+          "strength": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The same count as Inicio."
+          },
+          "cardio": {
+            "type": "integer",
+            "nullable": true
+          },
+          "other": {
+            "type": "integer",
+            "nullable": true
+          },
+          "total": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Sum of the three."
+          }
+        },
+        "required": [
+          "month",
+          "strength",
+          "cardio",
+          "other",
+          "total"
+        ]
+      },
+      "MuscleGroupSetsDto": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "enum": [
+              "legs",
+              "back",
+              "chest",
+              "shoulders",
+              "arms",
+              "core",
+              "other"
+            ]
+          },
+          "setsPerWeek": {
+            "type": "number",
+            "description": "One decimal. A set counts 1 for its main group and 0.5 for each secondary one."
+          }
+        },
+        "required": [
+          "group",
+          "setsPerWeek"
+        ]
+      },
+      "MuscleSetsDto": {
+        "type": "object",
+        "properties": {
+          "weeks": {
+            "type": "integer",
+            "description": "Complete weeks behind the average: 13, or fewer since the first Hevy workout."
+          },
+          "groups": {
+            "description": "Most sets first. Always the six groups; other only above 0.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MuscleGroupSetsDto"
+            }
+          }
+        },
+        "required": [
+          "weeks",
+          "groups"
+        ]
+      },
+      "HevyStateDto": {
+        "type": "object",
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "description": "Whether a key is saved."
+          },
+          "lastRunAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The last sync that worked."
+          },
+          "failing": {
+            "type": "boolean",
+            "description": "The last sync failed, or none has worked in 24 hours."
+          }
+        },
+        "required": [
+          "connected",
+          "lastRunAt",
+          "failing"
+        ]
+      },
+      "TrainingDto": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date",
+            "description": "The last complete day in Mexico City; nothing after it counts."
+          },
+          "months": {
+            "description": "Six months, oldest first, up to asOf. null before the first day with data; 0 is a month without workouts.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrainingMonthDto"
+            }
+          },
+          "muscles": {
+            "nullable": true,
+            "description": "null without Hevy workouts in those weeks.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MuscleSetsDto"
+              }
+            ]
+          },
+          "hevy": {
+            "$ref": "#/components/schemas/HevyStateDto"
+          }
+        },
+        "required": [
+          "asOf",
+          "months",
+          "muscles",
+          "hevy"
         ]
       }
     }
