@@ -23,7 +23,7 @@ Design: `docs/specs/2026-12-18-tonalli-design.md`. Sessions of 1 to 2 hours, one
 
 **M4 closed 2026-12-20:** backfill and hourly events (edits and deletions) checked in production. Next: M5 (`docs/plans/2026-12-20-m5-apple-health.md`).
 
-**M6a closed 2026-12-21:** M6 was split in two. M6a is live: the daily table, Inicio, Actividad and the goals in Ajustes (`docs/plans/2026-12-20-m6a-daily-table-inicio-actividad.md`). The PRD metric is met: the 6 indicators are within 1% of the manual dashboard (`docs/runbooks/compare-dashboard.md`). Next: M6b, Cuerpo and Entrenos; its plan is not written yet.
+**M6a closed 2026-12-21:** M6 was split in two. M6a is live: the daily table, Inicio, Actividad and the goals in Ajustes (`docs/plans/2026-12-20-m6a-daily-table-inicio-actividad.md`). The PRD metric is met: the 6 indicators are within 1% of the manual dashboard (`docs/runbooks/compare-dashboard.md`). Next: M6b, Cuerpo and Entrenos with the exercise detail. Its design (`docs/specs/2026-12-21-m6b-design.md`) and plan (`docs/plans/2026-12-21-m6b-cuerpo-entrenos.md`) wait for Itzli's decisions.
 
 **Change 2026-12-20:** M4 went live while the workspace is still on Railway's 30-day trial, which does not sleep services, so the hourly sync runs. The move to Hobby with a 10 USD limit is still due before the trial ends (mid-January 2027). Backups are a weekly encrypted `pg_dump` from the Mac (`docs/runbooks/backups.md`), because Railway's backups are a Pro feature.
 

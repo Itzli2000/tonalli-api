@@ -250,6 +250,8 @@ The open points these steps needed are decided (spec, section 11).
 
   *Done 2026-12-21, mode added in tonalli-api#58. As of 2026-12-13, 6 of 6 are within 1%. This step said 2026-12-14, but the dashboard of that day had data up to the 13th, and `--as-of` is the last day included. As of 2026-12-20, 5 of 6 are; sleep is 1.79% off, with its reason in the [runbook](../runbooks/compare-dashboard.md).*
 - [x] **Step 2:** docs as above, and the result in the runbook; **PR** `docs: close m6a`.
-- [ ] **Step 3 (Itzli):** Inicio and Actividad on the iPhone with real data, in both themes (design, "Done means"). The web PRs say they were not tested on a real iPhone.
+- [x] **Step 3 (Itzli):** Inicio and Actividad on the iPhone with real data, in both themes (design, "Done means"). The web PRs say they were not tested on a real iPhone.
 
-**M6a closed 2026-12-21**, with Step 3 still to confirm. Next: write the M6b plan (Cuerpo and Entrenos).
+  *Done 2026-12-21: Itzli checked the app on his iPhone and it looked right.*
+
+**M6a closed 2026-12-21.** Next: M6b, Cuerpo and Entrenos (`docs/plans/2026-12-21-m6b-cuerpo-entrenos.md`).
