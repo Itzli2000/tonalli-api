@@ -411,7 +411,7 @@ CREATE TABLE daily_summary (
 Fill rules:
 - **Null means "no data", 0 is a value.** `steps` stays null if the watch sent nothing that day; `workouts` is 0 if you did not train. That meets the PRD ("no data and zero are different things").
 - **The current day is never written** (rule 3): the rebuild goes up to yesterday in Mexico City time.
-- **`rebuildDays(userId, from, to)`** deletes and recomputes those days in a single transaction, with one `INSERT … SELECT` per block of metrics. Ingestion calls it with the days it touched; the `pnpm daily:rebuild --all` command rebuilds everything (rule 8).
+- **`rebuildDays(userId, from, to)`** deletes and recomputes those days in a single transaction, with one `INSERT … SELECT` per block of metrics. An ingestion or sync that brings changes rebuilds from the first day with data (`rebuildAll`), and the hourly sync completes yesterday if it is missing *(changed 2026-12-21: rebuilding only the touched days missed workouts moved to another date and days that ended after their last sync)*; the `pnpm daily:rebuild --all` command rebuilds everything (rule 8).
 - Weekly averages, 7-day moving averages and the alert streak are **not** stored: they come from this table on every query (section 10).
 
 Expected size: about 365 rows per year. With 3 years, ~1,100 rows: any period query is instant, with no extra indexes beyond the key.
@@ -424,7 +424,7 @@ Expected size: about 365 rows per year. With 3 years, ~1,100 rows: any period qu
 
 ## 9. Ingestion and sync
 
-Every ingestion follows the same steps: **validate → store raw → clean with upserts → rebuild the touched days → update the source status**. The raw data is stored in its own transaction before cleaning, so a parsing error does not lose what was received.
+Every ingestion follows the same steps: **validate → store raw → clean with upserts → update the source status → rebuild the daily table**. The raw data is stored in its own transaction before cleaning, so a parsing error does not lose what was received.
 
 ### 9.1 Health Auto Export (day to day)
 

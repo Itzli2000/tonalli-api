@@ -4,6 +4,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { DailyRepository } from '../src/daily/daily.repository';
 import { mapWorkout } from '../src/hevy/hevy-mapper';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
@@ -70,6 +71,21 @@ describe('POST /ingest/health-auto-export', () => {
     const res = await send(aggregatedBody);
     expect(res.body).toEqual({ stored: true, duplicate: false });
     expect(await count('daily_metric_values')).toBe(7);
+  });
+
+  it('rebuilds the daily table with what arrived', async () => {
+    await send(aggregatedBody);
+    const [row] = await db.query(`SELECT steps, sleep_min IS NOT NULL AS slept FROM daily_summary WHERE day = '2026-12-19'`);
+    expect(row).toEqual({ steps: 9876, slept: true });
+  });
+
+  it('a failed rebuild does not fail the ingestion: the data is already stored', async () => {
+    const rebuild = jest.spyOn(app.get(DailyRepository), 'rebuildAll').mockRejectedValueOnce(new Error('made-up failure'));
+    const res = await send(aggregatedBody);
+    rebuild.mockRestore();
+    expect(res.status).toBe(200);
+    expect((await db.query('SELECT processed_at FROM raw_payloads'))[0].processed_at).not.toBeNull();
+    expect(await count('daily_summary')).toBe(0);
   });
 
   it('stores weigh-ins as samples', async () => {

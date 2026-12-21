@@ -3,16 +3,19 @@ import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { DailyRepository } from '../src/daily/daily.repository';
-import type { BodyMeasurementRow, DailyMetric } from '../src/health-data/health-rows';
+import type { BodyMeasurementRow, DailyMetric, HealthWorkoutRow } from '../src/health-data/health-rows';
 import { HealthRepository } from '../src/health-data/health.repository';
+import { mapWorkout } from '../src/hevy/hevy-mapper';
 import { UsersService } from '../src/users/users.service';
+import { WorkoutsRepository } from '../src/workouts/workouts.repository';
 
 // Made-up values. "Now" is 2026-12-21 23:30 in Mexico City, already the 22nd in UTC: yesterday is the 20th.
 const NOW = new Date('2026-12-22T05:30:00Z');
 const DAY = '2026-12-20';
 const EMPTY = {
   weight_kg: null, body_fat_pct: null, lean_mass_kg: null, active_kcal: null, basal_kcal: null, total_kcal: null,
-  steps: null, exercise_min: null, has_watch_data: false,
+  steps: null, exercise_min: null, sleep_min: null, resting_hr: null, hrv_sdnn: null, vo2max: null,
+  workouts: 0, strength_sessions: 0, has_watch_data: false,
 };
 
 describe('rebuildDays', () => {
@@ -20,6 +23,7 @@ describe('rebuildDays', () => {
   let db: DataSource;
   let health: HealthRepository;
   let daily: DailyRepository;
+  let workouts: WorkoutsRepository;
   let userId: string;
 
   beforeAll(async () => {
@@ -28,6 +32,7 @@ describe('rebuildDays', () => {
     db = app.get(DataSource);
     health = app.get(HealthRepository);
     daily = app.get(DailyRepository);
+    workouts = app.get(WorkoutsRepository);
   });
 
   beforeEach(async () => {
@@ -54,7 +59,8 @@ describe('rebuildDays', () => {
   const rows = () =>
     db.query(
       `SELECT day::text, weight_kg::float, body_fat_pct::float, lean_mass_kg::float, active_kcal::float, basal_kcal::float,
-              total_kcal::float, steps, exercise_min, has_watch_data
+              total_kcal::float, steps, exercise_min, sleep_min, resting_hr::float, hrv_sdnn::float, vo2max::float,
+              workouts, strength_sessions, has_watch_data
          FROM daily_summary WHERE user_id = $1 ORDER BY day`,
       [userId],
     );
@@ -79,7 +85,7 @@ describe('rebuildDays', () => {
     await values(DAY, { steps: 9000.4, active_kcal: 500.25, basal_kcal: 1700.5, exercise_min: 45, hrv_sdnn: 40 });
     await rebuild();
     expect(await rows()).toEqual([
-      { ...EMPTY, day: DAY, steps: 9000, active_kcal: 500.3, basal_kcal: 1700.5, total_kcal: 2200.8, exercise_min: 45, has_watch_data: true },
+      { ...EMPTY, day: DAY, steps: 9000, active_kcal: 500.3, basal_kcal: 1700.5, total_kcal: 2200.8, exercise_min: 45, hrv_sdnn: 40, has_watch_data: true },
     ]);
   });
 
@@ -137,5 +143,98 @@ describe('rebuildDays', () => {
     await values(DAY, { steps: 2000 });
     await Promise.all(Array.from({ length: 6 }, () => rebuild('2026-12-10', DAY)));
     expect(await rows()).toHaveLength(11);
+  });
+
+  it('fills sleep by the wake-up day, and the fitness metrics', async () => {
+    const night = {
+      wakeDay: DAY, sleepStart: new Date('2026-12-20T05:00:00Z'), sleepEnd: new Date('2026-12-20T12:30:00Z'),
+      asleepMin: 420, coreMin: 250, deepMin: 70, remMin: 100, awakeMin: 30,
+    };
+    await health.upsertSleepNights(userId, 'hae_aggregate', [night], null);
+    await values(DAY, { resting_hr: 55, hrv_sdnn: 41.5, vo2max: 38.2 });
+    await rebuild('2026-12-19', DAY);
+    expect(await rows()).toEqual([
+      { ...EMPTY, day: '2026-12-19' },
+      { ...EMPTY, day: DAY, sleep_min: 420, resting_hr: 55, hrv_sdnn: 41.5, vo2max: 38.2, has_watch_data: true },
+    ]);
+  });
+
+  describe('workouts', () => {
+    const hevy = (id: string, day: string) =>
+      workouts.upsertHevyWorkout(
+        userId,
+        mapWorkout({
+          id, title: 'Leg day', start_time: `${day}T14:00:00Z`, end_time: `${day}T15:00:00Z`,
+          created_at: `${day}T15:00:00Z`, updated_at: `${day}T15:00:00Z`, exercises: [],
+        }),
+        null,
+      );
+    const fromHealth = (day: string, overrides: Partial<HealthWorkoutRow> = {}) =>
+      workouts.upsertHealthWorkouts(
+        userId,
+        [{
+          externalId: `health-${day}-${overrides.activityType}-${overrides.sourceName}`, activityType: 'strength', sourceName: 'Watch',
+          startedAt: new Date(`${day}T14:00:30Z`), endedAt: new Date(`${day}T15:00:00Z`),
+          activeKcal: null, avgHr: null, maxHr: null, ...overrides,
+        }],
+        null,
+      );
+    const counts = async () =>
+      (await rows()).map((r: { workouts: number; strength_sessions: number }) => [r.workouts, r.strength_sessions]);
+
+    it("counts a Hevy workout once, not again for Health's copy", async () => {
+      await hevy('h1', DAY);
+      await fromHealth(DAY, { sourceName: 'Hevy' });
+      await fromHealth(DAY, { activityType: 'walking' });
+      await workouts.mergeHealthCopies(userId);
+      await rebuild();
+      expect(await counts()).toEqual([[2, 1]]);
+    });
+
+    it('does not count a workout deleted in Hevy', async () => {
+      await hevy('h1', DAY);
+      await workouts.markHevyWorkoutDeleted(userId, 'h1', NOW);
+      await rebuild();
+      expect(await counts()).toEqual([[0, 0]]);
+    });
+
+    // Before Hevy, strength sessions were recorded with the watch (tech spec 10).
+    it('a watch strength workout is a strength session only before 2026-04-18', async () => {
+      await fromHealth('2026-04-17');
+      await fromHealth('2026-04-18');
+      await rebuild('2026-04-17', '2026-04-18');
+      expect(await counts()).toEqual([[1, 1], [1, 0]]);
+    });
+
+    it("Health's copy of a Hevy workout is never a strength session by itself", async () => {
+      await fromHealth('2026-04-17', { sourceName: 'Hevy' });
+      await rebuild('2026-04-17', '2026-04-17');
+      expect(await counts()).toEqual([[1, 0]]);
+    });
+  });
+
+  describe('rebuildAll', () => {
+    it('goes from the first day with any data to yesterday', async () => {
+      await values('2026-12-19', { steps: 1000 });
+      await measure('weight_kg', '07:00:00', 80);
+      await workouts.upsertHealthWorkouts(userId, [{
+        externalId: 'first', activityType: 'walking', sourceName: 'Watch', startedAt: new Date('2026-12-16T14:00:00Z'),
+        endedAt: new Date('2026-12-16T15:00:00Z'), activeKcal: null, avgHr: null, maxHr: null,
+      }], null);
+      expect(await daily.rebuildAll(userId, NOW)).toBe(5);
+      expect((await rows()).map((r: { day: string }) => r.day)).toEqual(['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', DAY]);
+    });
+
+    it('also clears days whose data is gone', async () => {
+      await values('2026-12-18', { steps: 1000 });
+      await daily.rebuildAll(userId, NOW);
+      await db.query('DELETE FROM daily_metric_values');
+      await daily.rebuildAll(userId, NOW);
+      expect((await rows()).map((r: { steps: number | null }) => r.steps)).toEqual([null, null, null]);
+    });
+
+    it('writes nothing for a user without data', async () => {
+      expect(await daily.rebuildAll(userId, NOW)).toBe(0);
+    });
   });
 });
