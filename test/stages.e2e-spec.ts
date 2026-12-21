@@ -53,6 +53,16 @@ describe('Stages', () => {
 
   const post = async (body: object): Promise<Response> => agent.post('/stages').set(WEB).send({ kind: 'other', ...body });
 
+  const patch = async (id: string, body: object): Promise<Response> => agent.patch(`/stages/${id}`).set(WEB).send(body);
+  /** Name and dates of the stages of the user in the table, oldest first. */
+  const saved = async (owner = userId): Promise<string[]> => {
+    const rows: { text: string }[] = await dataSource.query(
+      `SELECT concat_ws(' ', name, starts_on, coalesce(ends_on::text, 'open')) AS text FROM stages WHERE user_id = $1 ORDER BY starts_on`,
+      [owner],
+    );
+    return rows.map((row) => row.text);
+  };
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
@@ -83,9 +93,10 @@ describe('Stages', () => {
     const responses = await Promise.all([
       request(server).get('/stages'),
       request(server).post('/stages').set(WEB).send({ name: 'Etapa A', kind: 'other', startsOn: '2026-02-02' }),
+      request(server).patch(`/stages/${randomUUID()}`).set(WEB).send({ name: 'Etapa A' }),
       request(server).delete(`/stages/${randomUUID()}`).set(WEB),
     ]);
-    expect(responses.map((r) => r.status)).toEqual([401, 401, 401]);
+    expect(responses.map((r) => r.status)).toEqual([401, 401, 401, 401]);
   });
 
   describe('the table', () => {
@@ -211,6 +222,139 @@ describe('Stages', () => {
       expect(res.status).toBe(403);
       expect(res.body.error).toBe('FORBIDDEN_ORIGIN');
       expect(await dataSource.query('SELECT 1 FROM stages')).toHaveLength(0);
+    });
+  });
+
+  describe('POST /stages with closeStageId', () => {
+    it('closes that stage the day before and saves the new one', async () => {
+      const id = await insert('Etapa A', '2026-02-02', null);
+      const res = await post({ name: 'Etapa B', startsOn: '2026-05-04', closeStageId: id });
+      expect(res.status).toBe(201);
+      expect(res.body).toEqual({
+        id: expect.any(String), name: 'Etapa B', kind: 'other', startsOn: '2026-05-04', endsOn: null, note: null,
+      });
+      expect(await saved()).toEqual(['Etapa A 2026-02-02 2026-05-03', 'Etapa B 2026-05-04 open']);
+    });
+
+    it('leaves the old stage open when the new one starts before it and overlaps a third', async () => {
+      const a = await insert('Etapa A', '2026-02-02', '2026-04-26');
+      const b = await insert('Etapa B', '2026-04-27', null);
+      const res = await post({ name: 'Etapa C', startsOn: '2026-04-20', closeStageId: b });
+      expect(res.status).toBe(409);
+      expect(res.body.stage.id).toBe(a);
+      expect(await saved()).toEqual(['Etapa A 2026-02-02 2026-04-26', 'Etapa B 2026-04-27 open']);
+    });
+
+    it('leaves the old stage open when saving the new one fails after closing it', async () => {
+      const id = await insert('Etapa A', '2026-02-02', null);
+      await dataSource.query(`ALTER TABLE stages ADD CONSTRAINT test_fails CHECK (name <> 'Etapa que falla')`);
+      try {
+        const res = await post({ name: 'Etapa que falla', startsOn: '2026-05-04', closeStageId: id });
+        expect(res.status).toBe(500);
+      } finally {
+        await dataSource.query('ALTER TABLE stages DROP CONSTRAINT test_fails');
+      }
+      expect(await saved()).toEqual(['Etapa A 2026-02-02 open']);
+    });
+
+    it('does not move the end of a stage already closed: the overlap decides', async () => {
+      const id = await insert('Etapa A', '2026-02-02', '2026-04-26');
+      expect((await post({ name: 'Etapa B', startsOn: '2026-04-20', closeStageId: id })).status).toBe(409);
+      expect((await post({ name: 'Etapa B', startsOn: '2026-05-04', closeStageId: id })).status).toBe(201);
+      expect(await saved()).toEqual(['Etapa A 2026-02-02 2026-04-26', 'Etapa B 2026-05-04 open']);
+    });
+
+    it('does not close a stage that starts the same day', async () => {
+      const id = await insert('Etapa A', '2026-05-04', null);
+      const res = await post({ name: 'Etapa B', startsOn: '2026-05-04', closeStageId: id });
+      expect(res.status).toBe(409);
+      expect(res.body.stage).toEqual({ id, name: 'Etapa A', startsOn: '2026-05-04', endsOn: null });
+    });
+
+    it('answers 404 for a stage of another user, an unknown id and a malformed one, and saves nothing', async () => {
+      const other = await insert('Etapa ajena', '2026-01-01', null, otherUserId);
+      for (const closeStageId of [other, randomUUID(), 'not-an-id']) {
+        const res = await post({ name: 'Etapa B', startsOn: '2026-05-04', closeStageId });
+        expect(res.status).toBe(404);
+        expect(res.body).toEqual({ error: 'NOT_FOUND', message: 'No such stage' });
+      }
+      expect(await saved()).toEqual([]);
+      expect(await saved(otherUserId)).toEqual(['Etapa ajena 2026-01-01 open']);
+    });
+  });
+
+  describe('PATCH /stages/:id', () => {
+    it('changes only the fields sent and answers the stage', async () => {
+      const full = { name: 'Etapa A', kind: 'transition', startsOn: '2026-02-02', endsOn: '2026-04-26', note: 'Nota inventada' };
+      const { id } = (await post(full)).body;
+      const res = await patch(id, { name: ' Etapa B ' });
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ ...full, id, name: 'Etapa B' });
+      const cleared = await patch(id, { endsOn: null, note: null });
+      expect(cleared.body).toEqual({ ...full, id, name: 'Etapa B', endsOn: null, note: null });
+      const changed = { kind: 'deficit', startsOn: '2026-02-09', endsOn: '2026-05-03', note: 'Otra nota' };
+      expect((await patch(id, changed)).body).toEqual({ ...changed, id, name: 'Etapa B' });
+      expect((await agent.get('/stages')).body).toEqual({ stages: [{ ...changed, id, name: 'Etapa B' }] });
+    });
+
+    it.each([{ endsOn: '2026-02-01' }, { startsOn: '2026-04-27' }, { closeStageId: randomUUID() }])(
+      'answers 422 for %j on a stage from 2026-02-02 to 2026-04-26, and changes nothing',
+      async (body) => {
+        const res = await patch(await insert('Etapa A', '2026-02-02', '2026-04-26'), body);
+        expect(res.status).toBe(422);
+        expect(res.body.error).toBe('INVALID_PAYLOAD');
+        expect(await saved()).toEqual(['Etapa A 2026-02-02 2026-04-26']);
+      },
+    );
+
+    it('a stage does not overlap itself', async () => {
+      const id = await insert('Etapa A', '2026-02-02', '2026-04-26');
+      expect((await patch(id, { startsOn: '2026-02-02', endsOn: '2026-04-26' })).status).toBe(200);
+      expect((await patch(id, { startsOn: '2026-03-02', endsOn: null })).status).toBe(200);
+      expect(await saved()).toEqual(['Etapa A 2026-03-02 open']);
+    });
+
+    it('answers 409 with the other stage when it moves over it, and changes nothing', async () => {
+      const a = await insert('Etapa A', '2026-02-02', '2026-04-26');
+      const b = await insert('Etapa B', '2026-04-27', null);
+      const res = await patch(b, { startsOn: '2026-04-26' });
+      expect(res.status).toBe(409);
+      expect(res.body.error).toBe('STAGE_OVERLAP');
+      expect(res.body.stage).toEqual({ id: a, name: 'Etapa A', startsOn: '2026-02-02', endsOn: '2026-04-26' });
+      expect(await saved()).toEqual(['Etapa A 2026-02-02 2026-04-26', 'Etapa B 2026-04-27 open']);
+    });
+
+    it('answers the same 409 when the constraint is what finds the overlap', async () => {
+      const id = await insert('Etapa A', '2026-02-02', '2026-04-26');
+      const insertOther = (tx: QueryRunner) =>
+        tx.query(`INSERT INTO stages (user_id, name, kind, starts_on) VALUES ($1, 'Etapa B', 'other', '2026-04-27')`, [userId]);
+      const { res } = await duringTransaction(insertOther, () => patch(id, { endsOn: null }));
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({ error: 'STAGE_OVERLAP', stage: { name: 'Etapa B', startsOn: '2026-04-27', endsOn: null } });
+    });
+
+    it('waits for the other writes of the user', async () => {
+      const id = await insert('Etapa A', '2026-02-02', null);
+      const { waited, res } = await duringTransaction(takeTheLock, () => patch(id, { name: 'Etapa B' }));
+      expect([waited, res.status]).toEqual([true, 200]);
+    });
+
+    it('answers the same 404 for a stage of another user, an unknown id and a malformed one', async () => {
+      const other = await insert('Etapa ajena', '2026-01-01', null, otherUserId);
+      for (const id of [other, randomUUID(), 'not-an-id']) {
+        const res = await patch(id, { name: 'Etapa B' });
+        expect(res.status).toBe(404);
+        expect(res.body).toEqual({ error: 'NOT_FOUND', message: 'No such stage' });
+      }
+      expect(await saved(otherUserId)).toEqual(['Etapa ajena 2026-01-01 open']);
+    });
+
+    it('answers 403 FORBIDDEN_ORIGIN from another origin and changes nothing', async () => {
+      const id = await insert('Etapa A', '2026-02-02', null);
+      const res = await agent.patch(`/stages/${id}`).set({ Origin: 'https://evil.example' }).send({ name: 'Etapa B' });
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe('FORBIDDEN_ORIGIN');
+      expect(await saved()).toEqual(['Etapa A 2026-02-02 open']);
     });
   });
 
