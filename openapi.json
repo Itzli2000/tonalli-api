@@ -789,6 +789,81 @@
           "reports"
         ]
       }
+    },
+    "/stages": {
+      "get": {
+        "operationId": "StagesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Without stages, an empty list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StagesDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stages"
+        ]
+      }
+    },
+    "/stages/{id}": {
+      "delete": {
+        "operationId": "StagesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The stage is deleted."
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a stage of the user (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stages"
+        ]
+      }
     }
   },
   "info": {
@@ -2590,6 +2665,68 @@
           "lastDay",
           "records",
           "sessions"
+        ]
+      },
+      "StageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "deficit",
+              "transition",
+              "maintenance",
+              "other"
+            ]
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the stage."
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day of the stage; null while it is open."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "startsOn",
+          "endsOn",
+          "note"
+        ]
+      },
+      "StagesDto": {
+        "type": "object",
+        "properties": {
+          "stages": {
+            "description": "Newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageDto"
+            }
+          }
+        },
+        "required": [
+          "stages"
         ]
       }
     }
