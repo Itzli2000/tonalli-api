@@ -260,6 +260,86 @@
         ]
       }
     },
+    "/settings": {
+      "get": {
+        "operationId": "SettingsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The defaults when nothing has been saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSettingsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "operationId": "SettingsController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutUserSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSettingsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_PAYLOAD; nothing is saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/settings/hevy": {
       "get": {
         "operationId": "SettingsController_hevyStatus",
@@ -758,6 +838,76 @@
           "sleepNights",
           "workouts"
         ]
+      },
+      "UserSettingsDto": {
+        "type": "object",
+        "properties": {
+          "sleepGoalMin": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440,
+            "description": "Minutes of sleep per night."
+          },
+          "stepsGoal": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200000,
+            "description": "Steps per day."
+          },
+          "weightLimitKg": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 999,
+            "description": "null when no limit is set."
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ]
+          }
+        },
+        "required": [
+          "sleepGoalMin",
+          "stepsGoal",
+          "weightLimitKg",
+          "theme"
+        ]
+      },
+      "PutUserSettingsDto": {
+        "type": "object",
+        "properties": {
+          "sleepGoalMin": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440,
+            "description": "Minutes of sleep per night."
+          },
+          "stepsGoal": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200000,
+            "description": "Steps per day."
+          },
+          "weightLimitKg": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 999,
+            "description": "null when no limit is set."
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ]
+          }
+        }
       },
       "HevySettingsDto": {
         "type": "object",

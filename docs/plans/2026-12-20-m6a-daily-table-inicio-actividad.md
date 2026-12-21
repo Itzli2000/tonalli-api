@@ -48,11 +48,11 @@ Each line has its test in the task that owns the code (Tasks 2, 3, 5, 6, 9).
 **Interfaces:**
 - Produces: table `user_settings (user_id uuid PK → users ON DELETE CASCADE, sleep_goal_min int NOT NULL DEFAULT 420 CHECK > 0, steps_goal int NOT NULL DEFAULT 10000 CHECK > 0, weight_limit_kg numeric(5,2) NULL CHECK > 0, theme text NOT NULL DEFAULT 'system' CHECK IN ('system','light','dark'), updated_at timestamptz)`. `UserSettingsRepository.get(userId): Promise<UserSettings>` (defaults when there is no row), `.update(userId, patch: Partial<UserSettings>): Promise<UserSettings>`. `UserSettings { sleepGoalMin: number; stepsGoal: number; weightLimitKg: number | null; theme: 'system'|'light'|'dark' }`. Routes `GET /settings` → `UserSettings`; `PUT /settings` with a partial body → `UserSettings`.
 
-- [ ] **Step 1: Failing e2e tests:** no session → 401; `GET` with no row → defaults `{ sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' }`; `PUT { weightLimitKg: 80.5 }` then `GET` → limit 80.5, other fields unchanged; `PUT { weightLimitKg: null }` clears it; `PUT { stepsGoal: 0 }` → 422 `INVALID_PAYLOAD`; `PUT` from another `Origin` → 403 `FORBIDDEN_ORIGIN`; the Hevy routes still pass.
-- [ ] **Step 2:** watch them fail.
-- [ ] **Step 3:** migration, repository (upsert by `user_id`), routes. Validate the body by hand in the DTO mapper like the existing settings code (numbers, ranges, theme enum).
-- [ ] **Step 4:** tests pass; migration revert + run; `pnpm openapi:export`; full checks.
-- [ ] **Step 5: Commit and PR** `feat: add user settings for goals and weight limit`.
+- [x] **Step 1: Failing e2e tests:** no session → 401; `GET` with no row → defaults `{ sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' }`; `PUT { weightLimitKg: 80.5 }` then `GET` → limit 80.5, other fields unchanged; `PUT { weightLimitKg: null }` clears it; `PUT { stepsGoal: 0 }` → 422 `INVALID_PAYLOAD`; `PUT` from another `Origin` → 403 `FORBIDDEN_ORIGIN`; the Hevy routes still pass.
+- [x] **Step 2:** watch them fail.
+- [x] **Step 3:** migration, repository (upsert by `user_id`), routes. Validate the body by hand in the DTO mapper like the existing settings code (numbers, ranges, theme enum).
+- [x] **Step 4:** tests pass; migration revert + run; `pnpm openapi:export`; full checks.
+- [x] **Step 5: Commit and PR** `feat: add user settings for goals and weight limit`.
 
 ### Task 2: `daily_summary` and `rebuildDays` for body and activity
 

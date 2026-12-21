@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Put, Req } from '@nestjs/common';
 import {
   ApiBadGatewayResponse,
+  ApiBody,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiTags,
@@ -11,7 +12,9 @@ import type { Request } from 'express';
 import type { MeDto } from '../auth/dto/me.dto';
 import { ApiError, ApiErrorDto } from '../common/api-error';
 import { HevyConnectionsService } from '../hevy/hevy-connections.service';
-import { HevySettingsDto, PutHevyKeyDto } from './settings.dto';
+import { HevySettingsDto, PutHevyKeyDto, PutUserSettingsDto, UserSettingsDto } from './settings.dto';
+import { parseSettingsPatch } from './user-settings';
+import { UserSettingsRepository } from './user-settings.repository';
 
 type AuthedRequest = Request & { user: MeDto };
 
@@ -19,7 +22,25 @@ type AuthedRequest = Request & { user: MeDto };
 @ApiUnauthorizedResponse({ type: ApiErrorDto, description: 'No session (UNAUTHENTICATED).' })
 @Controller('settings')
 export class SettingsController {
-  constructor(private readonly hevyConnections: HevyConnectionsService) {}
+  constructor(
+    private readonly hevyConnections: HevyConnectionsService,
+    private readonly userSettings: UserSettingsRepository,
+  ) {}
+
+  @Get()
+  @ApiOkResponse({ type: UserSettingsDto, description: 'The defaults when nothing has been saved.' })
+  get(@Req() req: AuthedRequest): Promise<UserSettingsDto> {
+    return this.userSettings.get(req.user.id);
+  }
+
+  /** Changes only the fields sent and answers all of them. */
+  @Put()
+  @ApiBody({ type: PutUserSettingsDto })
+  @ApiOkResponse({ type: UserSettingsDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorDto, description: 'INVALID_PAYLOAD; nothing is saved.' })
+  update(@Req() req: AuthedRequest, @Body() body: unknown): Promise<UserSettingsDto> {
+    return this.userSettings.update(req.user.id, parseSettingsPatch(body));
+  }
 
   @Get('hevy')
   @ApiOkResponse({ type: HevySettingsDto })
