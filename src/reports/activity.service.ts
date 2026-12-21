@@ -56,7 +56,8 @@ export class ActivityService {
     const shown = period.days;
     const daily = (metric: Exclude<keyof DailyRow, 'day'>): DayValue[] =>
       days.map((row) => ({ day: row.day, value: row[metric] }));
-    const inPeriod = (values: DayValue[]) => values.filter(({ day }) => day >= shown.from);
+    // The days are read up to asOf for the table of 14 days; a period of two dates can end before it.
+    const inPeriod = (values: DayValue[]) => values.filter(({ day }) => day >= shown.from && day <= shown.to);
     const bars = (values: DayValue[]): ActivityBarDto[] =>
       activityBars(inPeriod(values), period.key === '90d').map((bar) => ({ ...bar, value: rounded(bar.value) }));
     const comparisons = scope && compareAll(days, scope);
