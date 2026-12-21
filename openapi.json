@@ -578,7 +578,37 @@
     "/body": {
       "get": {
         "operationId": "BodyController_get",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "90d by default.",
+            "schema": {
+              "enum": [
+                "7d",
+                "30d",
+                "90d",
+                "ytd",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "compare",
+            "required": false,
+            "in": "query",
+            "description": "none by default. previous compares with the period before, or the first week with the last one.",
+            "schema": {
+              "enum": [
+                "previous",
+                "none"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "What Cuerpo shows. Without data, 200 with nulls.",
@@ -586,6 +616,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BodyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed or repeated parameter (INVALID_PERIOD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
                 }
               }
             }
@@ -2044,6 +2084,80 @@
           "last14"
         ]
       },
+      "PeriodDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "90d",
+              "ytd",
+              "all"
+            ]
+          },
+          "range": {
+            "nullable": true,
+            "description": "What the charts cover; null when they are by weeks and none is complete.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "firstDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "First day with data of the screen, whatever the period; null without any."
+          }
+        },
+        "required": [
+          "key",
+          "range",
+          "firstDay"
+        ]
+      },
+      "PeriodComparisonDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "average",
+              "first_last"
+            ],
+            "description": "Average against average, or the first week with data against the last one."
+          },
+          "beforeRange": {
+            "nullable": true,
+            "description": "In first_last, the earliest week of the metrics that compare.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "nowRange": {
+            "nullable": true,
+            "description": "In first_last, the latest week of the metrics that compare.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "beforeRange",
+          "nowRange"
+        ]
+      },
       "LatestWeekDto": {
         "type": "object",
         "properties": {
@@ -2064,6 +2178,57 @@
           "value",
           "weekStart",
           "lowConfidence"
+        ]
+      },
+      "MetricComparisonDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "no_data_to_compare"
+            ]
+          },
+          "beforeRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "nowRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "before": {
+            "type": "number",
+            "nullable": true
+          },
+          "now": {
+            "type": "number",
+            "nullable": true
+          },
+          "change": {
+            "type": "number",
+            "nullable": true,
+            "description": "Now minus before, as both are shown."
+          }
+        },
+        "required": [
+          "status",
+          "beforeRange",
+          "nowRange",
+          "before",
+          "now",
+          "change"
         ]
       },
       "UsualRangeDto": {
@@ -2097,13 +2262,35 @@
           "average": {
             "type": "number",
             "nullable": true,
-            "description": "Average of the days with data in the series."
+            "description": "Average of the days with data in the weeks of the period."
           },
           "series": {
-            "description": "The last 13 complete weeks.",
+            "nullable": true,
+            "description": "The complete weeks of the period; null without any.",
+            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "context": {
+            "nullable": true,
+            "description": "Only in 7d: the four weeks before, to draw in grey. They count for nothing else.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "comparison": {
+            "nullable": true,
+            "description": "null without compare=previous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetricComparisonDto"
               }
             ]
           },
@@ -2113,7 +2300,7 @@
           },
           "usualRange": {
             "nullable": true,
-            "description": "Middle half of the weeks; null with fewer than 4 with data.",
+            "description": "Middle half of the weeks of the period; null with fewer than 4 with data.",
             "type": "object",
             "allOf": [
               {
@@ -2126,6 +2313,8 @@
           "latest",
           "average",
           "series",
+          "context",
+          "comparison",
           "limitKg",
           "usualRange"
         ]
@@ -2163,13 +2352,35 @@
           "average": {
             "type": "number",
             "nullable": true,
-            "description": "Average of the days with data in the series."
+            "description": "Average of the days with data in the weeks of the period."
           },
           "series": {
-            "description": "The last 13 complete weeks.",
+            "nullable": true,
+            "description": "The complete weeks of the period; null without any.",
+            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "context": {
+            "nullable": true,
+            "description": "Only in 7d: the four weeks before, to draw in grey. They count for nothing else.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "comparison": {
+            "nullable": true,
+            "description": "null without compare=previous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetricComparisonDto"
               }
             ]
           },
@@ -2188,6 +2399,8 @@
           "latest",
           "average",
           "series",
+          "context",
+          "comparison",
           "change"
         ]
       },
@@ -2199,6 +2412,19 @@
             "format": "date",
             "description": "The last complete day in Mexico City; nothing after it counts."
           },
+          "period": {
+            "$ref": "#/components/schemas/PeriodDto"
+          },
+          "comparison": {
+            "nullable": true,
+            "description": "null without compare=previous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodComparisonDto"
+              }
+            ]
+          },
           "weight": {
             "$ref": "#/components/schemas/BodyWeightDto"
           },
@@ -2208,6 +2434,8 @@
         },
         "required": [
           "asOf",
+          "period",
+          "comparison",
           "weight",
           "bodyFat"
         ]

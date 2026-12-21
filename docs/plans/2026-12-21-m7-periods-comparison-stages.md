@@ -195,15 +195,15 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - `BodyService.body(userId: string, query: PeriodQuery = DEFAULT_PERIOD, now = new Date())`, with `DEFAULT_PERIOD = { key: '90d', compare: false }` exported by `period-query.ts`. The calls with `now` as second argument in `test/` move it to the third place; what they expect does not change.
 - The days read go from the earliest range needed (`previous`, or the 4 weeks before in `7d`) to `asOf`.
 
-- [ ] **Step 1: Failing e2e tests:**
+- [x] **Step 1: Failing e2e tests:**
   - Without parameters: every test of today passes, and there is `period`, `comparison: null` and `context: null`.
   - `7d` → one point, `context` with the four weeks before in the shape of `series`, `usualRange: null`. Other periods → `context: null`.
   - `compare=previous` in `90d`: a made-up history gives the shape of design 8.2, `now` equals `average`, and `now − before` is `change`.
   - `ytd` with `asOf` 2026-01-03 → 200, `series: null`, `period.range: null`, and no crash.
   - `all` starts at the first week with weight or body fat. A user without data, in every period → 200 with nulls and `firstDay: null`.
   - `?period=x` → 400 `INVALID_PERIOD`; no session → 401.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement; `weeklySeries()` answers `null` with an empty list. **Step 4:** mutation check (compare against the 13 weeks before, but in days from `asOf`), all checks.
-- [ ] **Step 5: PR** `feat: serve body by period with its comparison`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement; `weeklySeries()` answers `null` with an empty list. **Step 4:** mutation check (compare against the 13 weeks before, but in days from `asOf`), all checks.
+- [x] **Step 5: PR** `feat: serve body by period with its comparison`.
 
 *`stages` joins this route in Task 10.*
 

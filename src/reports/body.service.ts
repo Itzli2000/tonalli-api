@@ -1,9 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { addDays } from '../common/local-day';
 import { yesterdayInMexicoCity } from '../daily/yesterday';
+import { compareDays, comparisonOf, scopeOf, type Scope } from '../rules/comparison';
+import { type DayRange, type Period, type PeriodQuery, resolvePeriod } from '../rules/period';
 import { average, type DayValue, round, usualRange, type Week } from '../rules/weekly';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
 import type { BodyDto, BodyFatChangeDto, LatestWeekDto } from './body.dto';
+import { firstDay } from './first-day';
+import { DEFAULT_PERIOD } from './period-query';
 import { roundedWeeks, weeklySeries } from './weekly-series';
 
 interface DailyRow {
@@ -12,9 +17,8 @@ interface DailyRow {
   bodyFat: number | null;
 }
 
-const SERIES_WEEKS = 13;
-// The current week may be incomplete, so one more is read.
-const DAYS_READ = (SERIES_WEEKS + 1) * 7;
+/** In 7d, the weeks before it that are drawn in grey. */
+const CONTEXT_WEEKS = 4;
 
 /** What Cuerpo shows. One query reads the days; everything else is computed from them. */
 @Injectable()
@@ -24,38 +28,67 @@ export class BodyService {
     private readonly settings: UserSettingsRepository,
   ) {}
 
-  async body(userId: string, now = new Date()): Promise<BodyDto> {
+  async body(userId: string, query: PeriodQuery = DEFAULT_PERIOD, now = new Date()): Promise<BodyDto> {
     const asOf = yesterdayInMexicoCity(now);
-    const [days, { weightLimitKg }] = await Promise.all([this.days(userId, asOf), this.settings.get(userId)]);
-    const weight = metric(days.map((d) => ({ day: d.day, value: d.weight })), asOf, 'Sin pesajes');
-    const bodyFat = metric(days.map((d) => ({ day: d.day, value: d.bodyFat })), asOf, 'Sin mediciones');
+    const [first, { weightLimitKg }] = await Promise.all([firstDay(this.db, userId, 'body', asOf), this.settings.get(userId)]);
+    const period = resolvePeriod(query, asOf, first);
+    const scope = query.compare ? scopeOf(period) : null;
+    const read = rangeRead(period, scope);
+    const days = read === null ? [] : await this.days(userId, read);
+    const weightDays = days.map(({ day, weight }) => ({ day, value: weight }));
+    const bodyFatDays = days.map(({ day, bodyFat }) => ({ day, value: bodyFat }));
+    const weight = metric(weightDays, period, 'Sin pesajes');
+    const bodyFat = metric(bodyFatDays, period, 'Sin mediciones');
+    const comparisons = scope && { weight: compareDays(weightDays, 'weight', scope), bodyFat: compareDays(bodyFatDays, 'bodyFat', scope) };
     return {
       asOf,
-      weight: { ...weight.shown, limitKg: weightLimitKg, usualRange: usualRange(weight.weeks) },
-      bodyFat: { ...bodyFat.shown, change: change(bodyFat.weeks) },
+      period: { key: period.key, range: period.weeks, firstDay: first },
+      comparison: scope && comparisons && comparisonOf(scope, [comparisons.weight, comparisons.bodyFat]),
+      weight: { ...weight.shown, limitKg: weightLimitKg, usualRange: usualRange(weight.weeks), comparison: comparisons?.weight ?? null },
+      bodyFat: { ...bodyFat.shown, change: change(bodyFat.weeks), comparison: comparisons?.bodyFat ?? null },
     };
   }
 
-  /** One row per day, with data or not, ending on `asOf`. */
-  private days(userId: string, asOf: string): Promise<DailyRow[]> {
+  /** One row per day, with data or not. */
+  private days(userId: string, { from, to }: DayRange): Promise<DailyRow[]> {
     return this.db.query<DailyRow[]>(
       `SELECT d.day::text, s.weight_kg::float8 AS weight, s.body_fat_pct::float8 AS "bodyFat"
-         FROM (SELECT generate_series($2::date - $3::int, $2::date, interval '1 day')::date AS day) d
+         FROM (SELECT generate_series($2::date, $3::date, interval '1 day')::date AS day) d
          LEFT JOIN daily_summary s ON s.user_id = $1 AND s.day = d.day
         ORDER BY d.day`,
-      [userId, asOf, DAYS_READ - 1],
+      [userId, from, to],
     );
   }
 }
 
-/** What both cards share, and the weeks it comes from. */
-function metric(days: DayValue[], asOf: string, missing: string) {
-  const weeks = roundedWeeks(days, asOf).filter((w) => w.complete).slice(-SERIES_WEEKS);
-  const series = weeklySeries(weeks, missing);
-  const { from, to } = series.range;
+/**
+ * The weeks of the period, with the four before it in 7d and the previous period when it is compared.
+ * Days after the last complete week count for nothing. null without a complete week.
+ */
+function rangeRead({ key, weeks, previous }: Period, scope: Scope | null): DayRange | null {
+  if (weeks === null) return null;
+  const starts = [weeks.from];
+  if (key === '7d') starts.push(addDays(weeks.from, -CONTEXT_WEEKS * 7));
+  if (scope?.kind === 'average' && previous !== null) starts.push(previous.from);
+  return { from: starts.sort()[0], to: weeks.to };
+}
+
+/** What both cards share, from the complete weeks of the period. Without any, everything is null. */
+function metric(days: DayValue[], { key, weeks: range }: Period, missing: string) {
+  if (range === null) return { weeks: [], shown: { latest: null, average: null, series: null, context: null } };
+  const all = roundedWeeks(days, range.to);
+  const weeks = all.filter((w) => w.weekStart >= range.from);
   // By days, not by weeks: a week with one weigh-in must not count as much as a week with seven.
-  const mean = average(days.flatMap(({ day, value }) => (day >= from && day <= to && value !== null ? [value] : [])));
-  return { weeks, shown: { latest: latest(weeks), average: mean === null ? null : round(mean, 1), series } };
+  const mean = average(days.flatMap(({ day, value }) => (day >= range.from && value !== null ? [value] : [])));
+  return {
+    weeks,
+    shown: {
+      latest: latest(weeks),
+      average: mean === null ? null : round(mean, 1),
+      series: weeklySeries(weeks, missing),
+      context: key === '7d' ? weeklySeries(all.filter((w) => w.weekStart < range.from), missing) : null,
+    },
+  };
 }
 
 function latest(weeks: Week[]): LatestWeekDto | null {

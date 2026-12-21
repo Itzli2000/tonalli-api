@@ -101,6 +101,12 @@ export function comparedRanges(all: Compared[]): { beforeRange: DayRange | null;
   };
 }
 
+/** The ranges of a whole screen: those of the scope in an average, and those of its metrics in first against last. */
+export function comparisonOf(scope: Scope, all: Compared[]): { kind: Scope['kind']; beforeRange: DayRange | null; nowRange: DayRange | null } {
+  if (scope.kind === 'average') return { kind: scope.kind, beforeRange: scope.before, nowRange: scope.now };
+  return { kind: scope.kind, ...comparedRanges(all) };
+}
+
 /** The two averages, rounded, and the change between them. Neither list is empty: both sides have weeks with data. */
 function figures(beforeValues: number[], nowValues: number[], decimals: number): { before: number; now: number; change: number } {
   const before = round(average(beforeValues)!, decimals);

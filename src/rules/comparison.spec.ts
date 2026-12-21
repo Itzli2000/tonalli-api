@@ -3,6 +3,7 @@ import {
   changeOf,
   type Compared,
   comparedRanges,
+  comparisonOf,
   compareCounts,
   compareDays,
   DAY_METRICS,
@@ -278,5 +279,24 @@ describe('comparedRanges', () => {
   it('is empty when none compares', () => {
     expect(comparedRanges([without])).toEqual({ beforeRange: null, nowRange: null });
     expect(comparedRanges([])).toEqual({ beforeRange: null, nowRange: null });
+  });
+});
+
+describe('comparisonOf', () => {
+  const ok = (before: string, now: string): Compared => ({ status: 'ok', beforeRange: weekOf(before), nowRange: weekOf(now) });
+
+  it('in an average, has the two ranges of the scope, whatever the metrics say', () => {
+    const { before, now } = twoRanges(4, 4);
+    expect(comparisonOf(average({ before, now }), [])).toEqual({ kind: 'average', beforeRange: before, nowRange: now });
+    expect(comparisonOf(average({ before: null, now }), [])).toEqual({ kind: 'average', beforeRange: null, nowRange: now });
+  });
+
+  it('in first against last, goes from the earliest to the latest week of the metrics', () => {
+    const all = [ok('2026-02-02', '2026-04-06'), ok('2026-03-02', '2026-06-01')];
+    expect(comparisonOf(firstLast(range('2026-01-05', LAST_SUNDAY)), all)).toEqual({
+      kind: 'first_last',
+      beforeRange: weekOf('2026-02-02'),
+      nowRange: weekOf('2026-06-01'),
+    });
   });
 });

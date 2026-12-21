@@ -2,6 +2,8 @@ import { HttpStatus } from '@nestjs/common';
 import { ApiError } from '../common/api-error';
 import { PERIOD_KEYS, type PeriodQuery } from '../rules/period';
 
+export const DEFAULT_PERIOD: PeriodQuery = { key: '90d', compare: false };
+
 /**
  * Reads `period` and `compare` from the query of a route; 90 days without comparison by default.
  * Anything malformed is an error, not the default. A route without `compare: true` refuses the parameter.
