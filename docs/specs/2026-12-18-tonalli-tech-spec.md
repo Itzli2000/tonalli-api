@@ -4,8 +4,8 @@
 |---|---|
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
-| **Version** | v1.2 |
-| **Updated** | 2026-12-19 |
+| **Version** | v1.3 |
+| **Updated** | 2026-12-21 |
 | **Reviewer** | Itzli Molina (backend, frontend and infra) |
 | **PRD** | `docs/specs/2026-12-18-tonalli-prd-v1.md` (v1.4, approved) |
 | **Design** | `docs/specs/2026-12-18-tonalli-design.md` (data rules in section 7) |
@@ -97,7 +97,7 @@ In one sentence: a NestJS API on Railway receives and syncs the data, always kee
 | `ReportsModule` | Home, Body, Activity, Workouts, exercise; periods and comparison | Hand-written SQL over `daily_summary` and the workout tables |
 | `SettingsModule` | Goals, stages, source status, full deletion | TypeORM (CRUD) |
 | `HealthModule` | `GET /health` (already in the M2 plan) | Nest |
-| Web | Screens, period, charts, PWA | React 19, Vite, Tailwind 4, Código Obsidiana tokens, visx |
+| Web | Screens, period, charts, PWA | React 19, Vite, Tailwind 4, Código Obsidiana tokens, visx *(moving to shadcn `Chart`, section 12)* |
 | History script | Stream the XML and send daily summaries | Node, `sax`, in `tonalli-api/scripts/` |
 
 ### 5.3 How one data point flows (example: the 5 am weigh-in)
@@ -609,7 +609,7 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 | Style | Tailwind 4 with `@codigo-obsidiana/design-tokens` and `@codigo-obsidiana/themes` (shadcn preset) | Design, section 8 |
 | Routing | React Router 7 in library mode **(default)** | Familiar; five screens do not need more |
 | Data | TanStack Query + `openapi-fetch` with types from `openapi-typescript` **(default)** | Caching, loading and error states, and calls typed by the contract |
-| Charts | visx **(decided by Itzli)** | Full control of the SVG for the Horizon band, gaps and markers |
+| Charts | shadcn `Chart`, on Recharts **(decided by Itzli 2026-12-21, pending the proof in code; before: visx)** | Same rule as every other component: shadcn with the Obsidiana preset. See 13.4 |
 | Period | In the URL (`?period=90d&compare=previous`), and the bar's links keep it **(default)** | Meets "the period is kept when switching screens" and can be shared or reloaded |
 | PWA | `vite-plugin-pwa` with manifest and icons; the service worker does not cache data **(default)** | Install from Chrome or Safari without promising offline use |
 | Format | `Intl.NumberFormat('es-MX')` and `Intl.DateTimeFormat('es-MX')` | No date libraries: days already arrive as `YYYY-MM-DD` |
@@ -618,7 +618,7 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 
 **Screen states:** every chart has three states besides the normal one: loading (a skeleton of the same height), no data in the period, and API error with a retry button. Never a blank screen (PRD).
 
-**Accessibility (findings from the Impeccable review):** every screen has an `h1` and every card its heading; chart text at least 12 px (11 px only in the tab bar); a meter above 100% still shows the goal mark. Added to the M6 design review.
+**Accessibility (findings from the Impeccable review):** every screen has an `h1` and every card its heading; chart text at least 12 px (11 px only in the tab bar); a meter above 100% still shows the goal mark *(changed 2026-12-21: shadcn `Progress` has no mark, the full bar is the goal)*. Added to the M6 design review.
 
 ---
 
@@ -646,6 +646,8 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 **Recharts:** quick for common charts, but the Horizon band, the hatched gaps and the custom annotations fight its closed components.
 **Hand-written D3:** maximum control, but a lot of frontend code, which is not the project's focus.
 **Why visx:** D3's pieces as React components; you control the SVG without writing everything.
+
+**Changed 2026-12-21:** Itzli chose shadcn `Chart` (Recharts), to keep custom UI to a minimum and have one visual line. The objection above still has to be answered: the first web PR of Horizonte 2 must prove the hatched gaps, the margin text and the left-to-right draw. visx stays until then (`docs/specs/2026-12-21-horizonte-2-design.md`, section 6).
 
 ### 13.5 Uploading the full XML or connecting directly to the database for the history
 **Uploading the ZIP to the API:** 1 GB over HTTP to a service with 0.5 to 8 GB of RAM, and a file with clinical data we do not use in the cloud.
@@ -742,7 +744,7 @@ No feature flags: there is a single user and each milestone ships complete. Roll
 | Health Auto Export with REST automations | Third-party app | Trial until 2026-12-25, then a license |
 | Hevy API (Hevy Pro) | Third-party service | Confirmed in M4 |
 | `@nestjs/passport`, `passport-local`, `express-session`, `connect-pg-simple`, `argon2`, `@nestjs/throttler`, `helmet`, `@nestjs/schedule`, `sax`, `csv-parse` | API libraries | Maintained |
-| `@tanstack/react-query`, `openapi-fetch`, `openapi-typescript`, `react-router`, `@visx/*`, `vite-plugin-pwa` | Web libraries | Maintained |
+| `@tanstack/react-query`, `openapi-fetch`, `openapi-typescript`, `react-router`, `@visx/*` (until `recharts` replaces it, section 12), `vite-plugin-pwa` | Web libraries | Maintained |
 | `@codigo-obsidiana/design-tokens` 3 and `@codigo-obsidiana/themes` | Design | Published |
 
 ---
@@ -763,6 +765,7 @@ Decisions worth keeping separately, because someone will ask "why this way?" whe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.3 | 2026-12-21 | Itzli with Claude | Charts move from visx to shadcn `Chart` (Recharts), pending the proof in code; meters without a goal mark. Design: `docs/specs/2026-12-21-horizonte-2-design.md` |
 | v1.2 | 2026-12-19 | Itzli with Claude | Translated to English. API error `message` fields are in English; the web app maps each code to Spanish user-facing text |
 | v1.1 | 2026-12-18 | Itzli with Claude | Text generalized so the repo can be public: stages use generic kinds (deficit, transition, maintenance, other), the weight limit alert has generic text, the limit is set by the user, and there are no medication names or personal data |
 | v1.0 | 2026-12-18 | Itzli with Claude | Approved without changes. ADRs 0001 to 0005 written from section 20 |
