@@ -1,6 +1,6 @@
 # Comparing the daily table with the manual dashboard
 
-Checks that `daily_summary` gives the same numbers as the dashboard Tonalli replaces. Everything stays on the Mac: the script prints counts, dates and percentages, never a value, and the CSV files and the copied data live outside the repo and are deleted at the end.
+Checks that `daily_summary`, and the six indicators of Inicio, give the same numbers as the dashboard Tonalli replaces. Everything stays on the Mac: the script prints counts, dates and percentages, never a value, and the CSV files, the JSON file and the copied data live outside the repo and are deleted at the end.
 
 ## What it needs
 
@@ -48,11 +48,62 @@ And the local database with a full daily table, made from a copy of production's
    pnpm dashboard:compare --from 2025-09-03 --until 2026-12-13 --csv-dir <folder>
    ```
 
-5. Delete the copy, the CSV folder and the local database:
+5. Optional: compare the six indicators of Inicio (next section).
+
+6. Delete the copy, the CSV folder, the JSON file and the local database:
 
    ```bash
-   rm ~/tonalli-clean.sql && docker compose down -v
+   rm -f ~/tonalli-clean.sql ~/tonalli-expected.json; docker compose down -v
    ```
+
+## Comparing the six indicators
+
+Checks the numbers Inicio shows, computed by the API's own code (`HomeService.indicators`), against the ones on the dashboard. It needs steps 1 to 3 and `pnpm daily:rebuild --all` from step 4, but no CSV files. The copied tables are enough: goals do not change these numbers, and the copy has all the history (the indicators read 17 weeks back).
+
+1. Create the JSON file in an editor, so that no figure stays in the shell history:
+
+   ```bash
+   (umask 077; nano ~/tonalli-expected.json)
+   ```
+
+   These numbers are made up:
+
+   ```json
+   { "weight": 200.5, "bodyFat": 40.1, "energy": 1000, "sleep": 500, "steps": 4000, "strength": 5 }
+   ```
+
+   | Key | Figure on the dashboard | Unit |
+   |---|---|---|
+   | `weight` | average of the latest week with weigh-ins | kg |
+   | `bodyFat` | the same, for body fat | % |
+   | `energy` | average total energy of the last 30 days | kcal per day |
+   | `sleep` | average of the last 14 nights | **minutes** (hours × 60) |
+   | `steps` | average of the last 30 days | steps per day |
+   | `strength` | strength sessions of the calendar month so far | sessions |
+
+   Leave out a key, or set it to `null`, when the dashboard does not show that figure for that period.
+
+2. Compare:
+
+   ```bash
+   pnpm dashboard:compare --indicators --as-of 2026-12-14 --expected ~/tonalli-expected.json
+   ```
+
+   `--as-of` is the **last day included**. If the dashboard was updated on the 14th with data up to the 13th, use `2026-12-13`. It matters most for `weight` and `bodyFat`: the 14th is a Monday, so with that date a weigh-in that morning is the whole week.
+
+3. Delete everything with step 6 above.
+
+Each line gives the difference as a percentage of the dashboard's figure:
+
+- `within 1%`: it matches.
+- `OVER 1%`: it needs a fix or a written reason. If the dashboard has a 0 and Tonalli does not, it says 100%.
+- `not compared`: one side has no figure, and the line says which. `Tonalli has no data` also needs a reason.
+
+A difference is not an error: the exit code is 1 only when the comparison could not run.
+
+Only percentages go in the PR. For `strength` write just "equal" or "differs" and the reason, because the percentage of a small count gives the count away.
+
+Known reasons for a difference, explained in the table below: sleep split at midnight, the first weigh-in before noon, and strength workouts recorded only on the watch or duplicated.
 
 ## Reading the result
 
