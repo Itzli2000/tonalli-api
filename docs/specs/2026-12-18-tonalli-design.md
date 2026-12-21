@@ -131,7 +131,7 @@ Before designing final tables: get a real Health Auto Export JSON and a real Hev
 - **Weight:** up to two weigh-ins per day (early morning and night). Rule 1 is confirmed.
 - **Energy:** arrives in kJ unless configured; kcal is requested.
 - **Workouts:** duplicates confirmed (rule 7).
-- **Hevy:** 78 sessions since Apr 18, 2026, 1,457 sets, 47 exercises, normal sets only. The CSV has no identifiers or muscle groups, and dates come as Spanish text ("17 dic 2026, 06:21"). The sync uses the API (identifiers, catalog with muscle groups, change events). Workouts before April 2026 only exist in Health.
+- **Hevy:** history since April 2026, normal sets only. The CSV has no identifiers or muscle groups, and dates come as Spanish text ("17 dic 2026, 06:21"). The sync uses the API (identifiers, catalog with muscle groups, change events). Workouts before April 2026 only exist in Health.
 - **Data minimization:** the export includes categories the app does not use (medications, symptoms, mood, sexual activity). The Health Auto Export automation is configured to send only the metrics in section 7.
 
 **Second round, 2026-12-18 (Health Auto Export aggregated by day and the Health app's full XML export):**
@@ -140,7 +140,7 @@ Before designing final tables: get a real Health Auto Export JSON and a real Hev
 - **Health Auto Export automation setup:** three REST automations in JSON and kcal, because each automation exports a single data type: Health Metrics aggregated by day (steps, active and basal energy, exercise minutes, sleep, resting HR, HRV, VO2max), Health Metrics non-aggregated (weight, body fat %, lean mass) and Workouts (without route data). None sends medications, symptoms, mood, cycle, ECG or sexual activity. *Corrected 2026-12-20: the M1 sample came from a manual export, which can mix types; an automation cannot.*
 - **Full Health export (history):** 1 GB XML (plus 415 MB of clinical documents that are not used), with date, time and time zone (`2026-12-11 04:39:03 -0600`) and the source device on every record. It is read as a stream, never fully in memory. The original file is kept outside the database (on Itzli's Mac), not in Postgres.
 - **Start date:** the Apple Watch starts on September 3, 2025; that is day 1 of the history. There is iPhone data since January 2023 (steps, energy, walking), but it is left out of version 1 because it comes from another device and is not comparable.
-- **Workouts in the history:** 924 from the Apple Watch and 80 from Hevy since September 3, 2025.
+- **Workouts in the history:** from the watch since September 2025 and from Hevy since April 2026.
 
 **Health Auto Export JSON (confirmed):** every data point carries its source (`"source": "Apple Watch de Usuario|iPhone de Usuario"`) and its time zone (`2026-12-12 12:00:00 am -0600`). Watch out for the 12-hour format: in workouts, a special space (U+202F) comes before "am/pm"; the date parser must accept it and has tests for it. Sleep includes start, end and the night's stages, and is dated by the wake-up day (rule 11 confirmed). Each workout carries its own Health identifier (`id`), used to avoid duplicates when it is received twice (rule 10). By default energy arrives in kJ and the file includes `medications`: both are fixed in the automation's settings.
 
