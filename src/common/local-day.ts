@@ -11,3 +11,10 @@ const formatter = new Intl.DateTimeFormat('en-CA', {
 export function toLocalDay(at: Date): string {
   return formatter.format(at);
 }
+
+/** The day `count` days after a YYYY-MM-DD (before it, if negative). Computed in UTC, where every day lasts 24 h. */
+export function addDays(day: string, count: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
+}
