@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
-| **Version** | v1.6 |
+| **Version** | v1.7 |
 | **Updated** | 2026-12-21 |
 | **Reviewer** | Itzli Molina (product, frontend and backend) |
 
@@ -104,8 +104,11 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 - [ ] All health data can be deleted from Settings, with a typed confirmation.
 
 **Period and comparison (in Body, Activity and Workouts)**
-- [ ] Periods: 7 days, 30 days, 90 days, this year, all time and custom range.
-- [ ] The default comparison is against the previous period of the same length; comparing against another range or against a stage is also possible.
+- [ ] Periods: 7 days, 30 days, 90 days (the default), this year, all time and custom range. The charts of Exercise follow the period too, without comparison; its records and the list of workouts do not.
+- [ ] Comparison is off by default *(changed 2026-12-21, before: on)*. Turned on, each card shows before, now and change. 7, 30 and 90 days and a custom range compare their average with the one of the previous period; this year and all time compare their first week with data with the last one.
+- [ ] Comparisons use complete weeks, Monday to Sunday: 90 days are 13 weeks and 30 days are 4. Workouts and sets are weekly averages.
+- [ ] A report on its own screen compares 10 metrics by period, or two stages, or a stage with its own first week *(changed 2026-12-21, before: a period could also be compared with another range or with a stage)*.
+- [ ] The change is the difference of the two figures as shown, without red or green. Body fat changes in points.
 - [ ] The chosen period is kept when switching screens.
 
 **Home**
@@ -115,7 +118,7 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 - [ ] A visible mark if any source is behind.
 
 **Body**
-- [ ] Weekly weight and body fat, with the weight limit line and stages as colored bands.
+- [ ] Weekly weight and body fat, with the weight limit line and the stages as bands with their name under the weight chart, all in one color *(changed 2026-12-21, before: colored bands)*.
 - [ ] Renpho's extra metrics (visceral fat, water, muscle and bone mass, protein, BMR, metabolic age) with their latest date.
 
 **Activity**
@@ -124,11 +127,11 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 
 **Workouts**
 - [ ] Workouts per month and type, in three rows with one scale *(changed 2026-12-21, before: stacked)*, and a list of workouts with their detail. A Hevy workout and its copy in Health show as one.
-- [ ] Weekly volume per muscle group, counted in sets: 1 for the group of the exercise's primary muscle and 0.5 for each other group with a secondary one *(changed 2026-12-21, before: 0.5 for each secondary muscle)*.
+- [ ] Weekly volume per muscle group, counted in sets: 1 for the group of the exercise's primary muscle and 0.5 for each other group with a secondary one *(changed 2026-12-21, before: 0.5 for each secondary muscle)*. The comparison adds the total, where each set counts once.
 - [ ] Exercise detail: weight and estimated 1RM progression, tonnage (kg × reps) per session and records. The 1RM uses the Epley formula (weight × (1 + reps / 30)) and only sets of 15 reps or fewer *(changed 2026-12-21, before: 10)*. Records are heaviest weight, highest estimated 1RM and best set (weight × reps).
 
 **Settings**
-- [ ] Stages: name, kind (deficit, transition, maintenance or other), start, optional end and note. Only one at a time: they do not overlap, and there can be days without a stage.
+- [ ] Stages: name, kind (deficit, transition, maintenance or other), start, optional end and note. Only one at a time: they do not overlap, and there can be days without a stage. If the previous one is still open, a button ends it the day before the new one starts.
 - [ ] Status of each source with the date of its last data. Health is marked as behind with no new data in 36 hours; Hevy, if its sync fails or does not run for 1 day; Renpho gets a soft notice at 45 days.
 
 **Weight limit alert**
@@ -143,12 +146,12 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 - [ ] A weight week counts with at least one weigh-in; with fewer than 3 it is marked as lower-confidence data.
 - [ ] 7-day moving averages break if there are fewer than 4 days with data in the window.
 - [ ] Home, with no weigh-ins this week: shows the last weekly average dimmed, with its date, and the summary sentence says how many days since the last weigh-in.
-- [ ] If the previous period does not have enough data, the comparison says "Sin datos para comparar" ("No data to compare") instead of a change.
+- [ ] A comparison needs data in at least half of the weeks of each side, and never in more than 4. If either side does not have it, it says "Sin datos para comparar" ("No data to compare") instead of the figures.
 - [ ] Weight limit alert: weeks without weigh-ins neither count nor break the streak; only weeks with data count.
 - [ ] A weight gap does not mark the source as behind: source status measures whether data arrives, not whether you weighed in.
 
 ### Should
-- [ ] Compare two stages side by side with the same indicators.
+- [ ] Compare two stages side by side with the same indicators *(in the report, M7)*.
 - [ ] Install the app on the iPhone home screen from Chrome or Safari (its own icon, opens without the browser bar).
 - [ ] Tapping a point on a chart shows its exact value and date.
 
@@ -186,7 +189,7 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 1. At 5 am I weigh in; Renpho sends it to Health and Health Auto Export sends it to Tonalli.
 2. I open Tonalli from the home screen: Home shows the 6 indicators up to date and, if it applies, the weight limit alert.
 3. After training, within 2 hours the workout shows up in Workouts, already merged with its Health copy.
-4. On the computer I pick "90 days" against "the deficit stage" and see what changed in weight, body fat and volume.
+4. On the computer I open the report, pick the deficit stage and the maintenance stage, and see what changed in weight, body fat and volume.
 5. Once a month I upload the Renpho CSV from Settings.
 
 ---
@@ -237,6 +240,7 @@ By sessions, not by dates (detail in `docs/roadmap.md`): PRD approved; wireframe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.7 | 2026-12-21 | Itzli with Claude | M7 design (`2026-12-21-m7-design.md`), waiting for Itzli's review: comparison off by default, with complete weeks and a rule for enough data; the report by periods or stages replaces comparing a period with another range or a stage; stages in one color |
 | v1.6 | 2026-12-21 | Itzli with Claude | The 1RM takes sets of up to 15 reps, not 10: with 10, exercises trained with 12 to 15 had no estimate |
 | v1.5 | 2026-12-21 | Itzli with Claude | Two decisions of M6b: a set counts once per muscle group, and workouts per month are three rows instead of a stacked bar |
 | v1.4 | 2026-12-19 | Itzli with Claude | Translated to English: everything in the repositories is in English; only the app's user-facing text stays in Spanish |
