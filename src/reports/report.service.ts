@@ -1,8 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { ApiError } from '../common/api-error';
 import { yesterdayInMexicoCity } from '../daily/yesterday';
 import { compareCounts, compareDays, comparisonOf, type MetricComparison, type RowsComparison, scopeOf, type Scope } from '../rules/comparison';
-import { type DayRange, type PeriodQuery, resolvePeriod, weekCount } from '../rules/period';
+import { type DayRange, type PeriodQuery, resolvePeriod, stageWeeks, weekCount } from '../rules/period';
+import type { Stage } from '../stages/stage';
+import { StagesRepository } from '../stages/stages.repository';
 import { firstDay } from './first-day';
 import type { ReportDto, ReportMetricDto, ReportSideDto } from './report.dto';
 import { setWeeks, workoutWeeks } from './training-weeks';
@@ -19,6 +22,9 @@ interface DailyRow {
   hrvSdnn: number | null;
 }
 
+/** In `against`, the stage's own first week instead of another stage. */
+export const FIRST_WEEK = 'first_week';
+
 const DAILY_METRICS = ['weight', 'bodyFat', 'steps', 'totalKcal', 'sleepMin', 'vo2max', 'restingHr', 'hrvSdnn'] as const;
 
 /**
@@ -27,7 +33,10 @@ const DAILY_METRICS = ['weight', 'bodyFat', 'steps', 'totalKcal', 'sleepMin', 'v
  */
 @Injectable()
 export class ReportService {
-  constructor(private readonly db: DataSource) {}
+  constructor(
+    private readonly db: DataSource,
+    private readonly stages: StagesRepository,
+  ) {}
 
   /** A period against the one before, or its first week against its last one. In all, from the first row of daily_summary. */
   async byPeriod(userId: string, query: PeriodQuery, now = new Date()): Promise<ReportDto> {
@@ -37,6 +46,30 @@ export class ReportService {
     const metrics = await this.metrics(userId, scope);
     const { beforeRange, nowRange } = comparisonOf(scope, metrics);
     return { asOf, kind: scope.kind, before: side(beforeRange), now: side(nowRange), metrics };
+  }
+
+  /**
+   * Two stages, average against average: `against` is Antes and `stageId` is Ahora. With first_week,
+   * the first week with data of the stage against its last one.
+   */
+  async byStages(userId: string, stageId: string, against: string, now = new Date()): Promise<ReportDto> {
+    const asOf = yesterdayInMexicoCity(now);
+    const [stage, before] = await Promise.all([
+      this.stage(userId, stageId),
+      against === FIRST_WEEK ? null : this.stage(userId, against),
+    ]);
+    const within = stageWeeks(stage, asOf);
+    const scope: Scope = before ? { kind: 'average', before: stageWeeks(before, asOf), now: within } : { kind: 'first_last', within };
+    const metrics = await this.metrics(userId, scope);
+    const { beforeRange, nowRange } = comparisonOf(scope, metrics);
+    return { asOf, kind: scope.kind, before: side(beforeRange, before ?? stage), now: side(nowRange, stage), metrics };
+  }
+
+  /** The same 404 for an unknown id, a malformed one and one of another user. */
+  private async stage(userId: string, id: string): Promise<Stage> {
+    const stage = await this.stages.find(userId, id);
+    if (!stage) throw new ApiError('NOT_FOUND', HttpStatus.NOT_FOUND, 'No such stage');
+    return stage;
   }
 
   private async metrics(userId: string, scope: Scope): Promise<ReportMetricDto[]> {
@@ -67,15 +100,19 @@ export class ReportService {
   }
 }
 
-/** Both sides of an average, or the weeks inside the range in first against last. null without any week. */
+/**
+ * Both sides of an average, or the weeks inside the range in first against last. null without any week.
+ * Two stages can come in any order, so Antes may be after Ahora.
+ */
 function rangeRead(scope: Scope): DayRange | null {
   const ranges = (scope.kind === 'average' ? [scope.before, scope.now] : [scope.within]).filter((range) => range !== null);
   if (ranges.length === 0) return null;
-  return { from: ranges[0].from, to: ranges[ranges.length - 1].to };
+  return { from: ranges.map(({ from }) => from).sort()[0], to: ranges.map(({ to }) => to).sort().at(-1)! };
 }
 
-function side(range: DayRange | null): ReportSideDto {
-  return { range, weeks: weekCount(range), stage: null };
+function side(range: DayRange | null, stage: Stage | null = null): ReportSideDto {
+  const summary = stage && { id: stage.id, name: stage.name, kind: stage.kind, startsOn: stage.startsOn, endsOn: stage.endsOn };
+  return { range, weeks: weekCount(range), stage: summary };
 }
 
 /** The only row of a comparison of counts as one metric; null figures without it. */

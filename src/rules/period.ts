@@ -79,3 +79,12 @@ function daysUntil(key: PeriodKey, lastDay: string, firstDay: string | null): Da
   if (key === 'all' && firstDay !== null) return { from: firstDay, to: lastDay };
   return { from: addDays(lastDay, 1 - FIXED[key === 'all' ? '90d' : key].days), to: lastDay };
 }
+
+/**
+ * The complete weeks of a stage: from its first Monday to its last Sunday, and never after the last
+ * complete week. An open stage reaches that week. null when no whole week fits, or it has not started.
+ */
+export function stageWeeks({ startsOn, endsOn }: { startsOn: string; endsOn: string | null }, asOf: string): DayRange | null {
+  const to = endsOn !== null && endsOn < asOf ? endsOn : asOf;
+  return startsOn > to ? null : completeWeeks({ from: startsOn, to });
+}

@@ -941,6 +941,25 @@
         "operationId": "ReportController_get",
         "parameters": [
           {
+            "name": "against",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Antes: the id of another stage, or first_week."
+          },
+          {
+            "name": "stage",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Ahora. Only with against, and without period."
+          },
+          {
             "name": "period",
             "required": false,
             "in": "query",
@@ -980,6 +999,16 @@
           },
           "401": {
             "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "stage or against is not a stage of the user (NOT_FOUND).",
             "content": {
               "application/json": {
                 "schema": {

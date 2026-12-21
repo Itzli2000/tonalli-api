@@ -1,4 +1,4 @@
-import { completeWeeks, type DayRange, exerciseRange, lastSunday, type Period, type PeriodKey, resolvePeriod, weekCount } from './period';
+import { completeWeeks, type DayRange, exerciseRange, lastSunday, type Period, type PeriodKey, resolvePeriod, stageWeeks, weekCount } from './period';
 
 const resolve = (key: PeriodKey, asOf: string, firstDay: string | null = '2025-10-15'): Period =>
   resolvePeriod({ key, compare: false }, asOf, firstDay);
@@ -128,5 +128,23 @@ describe('exerciseRange', () => {
 
   it('without sessions, all covers the same as 90d', () => {
     expect(exercise('all', '2026-06-17', null)).toEqual(range('2026-03-20', '2026-06-17'));
+  });
+});
+
+describe('stageWeeks', () => {
+  // asOf is Tuesday 2026-12-22, so the last complete week ends on Sunday the 20th.
+  const weeksOf = (startsOn: string, endsOn: string | null) => stageWeeks({ startsOn, endsOn }, '2026-12-22');
+
+  it.each<[string, string, string | null, DayRange | null]>([
+    ['an open stage reaches the last complete week', '2026-11-02', null, range('2026-11-02', '2026-12-20')],
+    ['a stage that starts on a Wednesday starts the next Monday', '2026-11-04', '2026-11-29', range('2026-11-09', '2026-11-29')],
+    ['a stage that ends on a Saturday ends the Sunday before', '2026-11-02', '2026-11-21', range('2026-11-02', '2026-11-15')],
+    ['a stage whose end is after asOf stops at the last complete week', '2026-12-01', '2027-01-10', range('2026-12-07', '2026-12-20')],
+    ['a stage of 6 days has no week', '2026-11-02', '2026-11-07', null],
+    ['a stage of exactly one week has it', '2026-11-02', '2026-11-08', range('2026-11-02', '2026-11-08')],
+    ['a stage that starts in the future has no week', '2026-12-28', null, null],
+    ['an open stage that starts in the current week has no week yet', '2026-12-21', null, null],
+  ])('%s', (_, startsOn, endsOn, expected) => {
+    expect(weeksOf(startsOn, endsOn)).toEqual(expected);
   });
 });
