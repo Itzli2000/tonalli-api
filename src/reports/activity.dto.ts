@@ -42,8 +42,11 @@ export class ActivityDayDto {
 }
 
 export class ActivityBarDto extends RangeDto {
-  @ApiProperty({ type: Number, nullable: true, description: 'The day, or the average of the days with data of the week.' })
+  @ApiProperty({ type: Number, nullable: true, description: 'The day, or the average of the days with data of the bar.' })
   value!: number | null;
+
+  @ApiProperty({ enum: ['day', 'week', 'month'], description: 'How the bar is grouped: the dates of a cut week can be those of one day.' })
+  unit!: 'day' | 'week' | 'month';
 }
 
 export class GoalCountDto {
