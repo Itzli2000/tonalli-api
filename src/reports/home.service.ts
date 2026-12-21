@@ -3,11 +3,12 @@ import { DataSource } from 'typeorm';
 import { addDays } from '../common/local-day';
 import { yesterdayInMexicoCity } from '../daily/yesterday';
 import { summarySentence } from '../rules/summary-sentence';
-import { average, usualRange, Week, weeklyAverages } from '../rules/weekly';
+import { average, type DayValue, round } from '../rules/weekly';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
 import type { UserSettings } from '../settings/user-settings';
 import type { HomeDto, HomeIndicatorsDto, StaleSourceDto, WeeklyIndicatorDto } from './home.dto';
-import type { ComparisonDto, GapDto, SeriesDto } from './series.dto';
+import type { ComparisonDto } from './series.dto';
+import { roundedWeeks, weeklySeries } from './weekly-series';
 
 interface DailyRow {
   day: string;
@@ -41,7 +42,7 @@ export class HomeService {
       this.staleSources(userId, now),
     ]);
     const indicators = buildIndicators(days, asOf, settings);
-    const weeks = weekly(days, 'weight', asOf).filter((w) => w.complete).slice(-SERIES_WEEKS);
+    const weeks = roundedWeeks(daily(days, 'weight'), asOf).filter((w) => w.complete).slice(-SERIES_WEEKS);
     const { weightLimitKg, sleepGoalMin } = settings;
     const weight = indicators.weight.value;
     return {
@@ -49,8 +50,7 @@ export class HomeService {
       indicators,
       marginToLimitKg: weightLimitKg === null || weight === null ? null : round(weightLimitKg - weight, 1),
       weightLimitKg,
-      weightSeries: weightSeries(weeks),
-      usualRange: usualRange(weeks),
+      weightSeries: weeklySeries(weeks, 'Sin pesajes'),
       summary: summarySentence({
         weightDeltaKg4w: indicators.weight.comparison.delta,
         shortSleepNights7: shortNights(days.slice(-7), sleepGoalMin),
@@ -118,7 +118,7 @@ function buildIndicators(days: DailyRow[], asOf: string, settings: UserSettings)
 
 /** The latest week with data, even if it is the current one, against the week 4 weeks earlier. */
 function weeklyIndicator(days: DailyRow[], metric: Metric, unit: 'kg' | '%', asOf: string): WeeklyIndicatorDto {
-  const weeks = weekly(days, metric, asOf);
+  const weeks = roundedWeeks(daily(days, metric), asOf);
   const week = weeks.findLast((w) => w.value !== null);
   if (!week) return { value: null, unit, asOf: null, stale: false, comparison: compare(null, null, '4w') };
   const sunday = addDays(week.weekStart, 6);
@@ -129,36 +129,6 @@ function weeklyIndicator(days: DailyRow[], metric: Metric, unit: 'kg' | '%', asO
     asOf: days.findLast((d) => d.day <= sunday && d[metric] !== null)?.day ?? null,
     stale: sunday < addDays(asOf, -7),
     comparison: compare(week.value, earlier?.value ?? null, '4w'),
-  };
-}
-
-/** Weekly averages with one decimal, as they are shown. */
-function weekly(days: DailyRow[], metric: Metric, asOf: string): Week[] {
-  return weeklyAverages(days.map((d) => ({ day: d.day, value: d[metric] })), asOf).map((week) => ({
-    ...week,
-    value: week.value === null ? null : round(week.value, 1),
-  }));
-}
-
-function weightSeries(weeks: Week[]): SeriesDto {
-  const gaps: (GapDto & { weeks: number })[] = [];
-  for (const { weekStart, value } of weeks) {
-    if (value !== null) continue;
-    const last = gaps.at(-1);
-    if (last && addDays(last.to, 1) === weekStart) {
-      last.to = addDays(weekStart, 6);
-      last.weeks++;
-    } else gaps.push({ from: weekStart, to: addDays(weekStart, 6), kind: 'no_weigh_ins', label: '', weeks: 1 });
-  }
-  return {
-    range: { from: weeks[0].weekStart, to: addDays(weeks[weeks.length - 1].weekStart, 6) },
-    points: weeks.map(({ weekStart, value, lowConfidence }) =>
-      value === null ? { date: weekStart, value } : { date: weekStart, value, lowConfidence },
-    ),
-    gaps: gaps.map(({ weeks: count, ...gap }) => ({
-      ...gap,
-      label: `Sin pesajes, ${count} ${count === 1 ? 'semana' : 'semanas'}`,
-    })),
   };
 }
 
@@ -175,6 +145,10 @@ function shortNights(nights: DailyRow[], goalMin: number): number | null {
   return minutes.length < nights.length ? null : minutes.filter((m) => m < goalMin).length;
 }
 
+function daily(days: DailyRow[], metric: Metric): DayValue[] {
+  return days.map((d) => ({ day: d.day, value: d[metric] }));
+}
+
 function valuesOf(days: DailyRow[], metric: Metric): number[] {
   return days.flatMap((d) => d[metric] ?? []);
 }
@@ -182,8 +156,4 @@ function valuesOf(days: DailyRow[], metric: Metric): number[] {
 function mean(days: DailyRow[], metric: Metric): number | null {
   const value = average(valuesOf(days, metric));
   return value === null ? null : Math.round(value);
-}
-
-function round(value: number, decimals: number): number {
-  return Number(value.toFixed(decimals));
 }

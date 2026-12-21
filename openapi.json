@@ -1325,21 +1325,6 @@
           "gaps"
         ]
       },
-      "UsualRangeDto": {
-        "type": "object",
-        "properties": {
-          "low": {
-            "type": "number"
-          },
-          "high": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "low",
-          "high"
-        ]
-      },
       "WeightAlertDto": {
         "type": "object",
         "properties": {
@@ -1409,16 +1394,6 @@
               }
             ]
           },
-          "usualRange": {
-            "nullable": true,
-            "description": "Lowest and highest week of the series.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsualRangeDto"
-              }
-            ]
-          },
           "summary": {
             "type": "string",
             "description": "Text for the user, in Spanish."
@@ -1446,7 +1421,6 @@
           "marginToLimitKg",
           "weightLimitKg",
           "weightSeries",
-          "usualRange",
           "summary",
           "weightAlert",
           "staleSources"
