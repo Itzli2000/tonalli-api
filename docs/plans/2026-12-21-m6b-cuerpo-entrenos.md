@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status:** Itzli approved the 13 decisions on 2026-12-21 (spec, section 2). The boards of Task 0 are not drawn yet. **[D4]** in a title means the task depends on decision 4: if that answer changes, change the task before starting it.
+> **Status:** Itzli approved the 13 decisions on 2026-12-21 (spec, section 2). He approved the boards of Task 0 the same day, with the changes written there. **[D4]** in a title means the task depends on decision 4: if that answer changes, change the task before starting it.
 
 **Goal:** Cuerpo, Entrenos and Ejercicio live on the iPhone with real data, each one API plus web.
 
@@ -42,8 +42,14 @@
 ## Task 0 (before any code): decisions and drawings
 
 - [x] **Step 1 (Itzli):** answer the 13 decisions of the spec, section 2. Write the answers in the spec, and change its status to approved.
-- [ ] **Step 2:** draw the three boards of the spec, section 6, in the canvas, with made-up data: Cuerpo, Entrenos, Ejercicio. Both themes at 390 px; Entrenos also at 1280 px.
-- [ ] **Step 3 (Itzli):** approve the images. Each board blocks only its own screen: Cuerpo blocks Task 3, Entrenos blocks Tasks 10 and 11, Ejercicio blocks Tasks 13 and 14. The API tasks need only Step 1.
+- [x] **Step 2:** draw the three boards of the spec, section 6, in the canvas, with made-up data: Cuerpo, Entrenos, Ejercicio. Both themes at 390 px; Entrenos also at 1280 px.
+- [x] **Step 3 (Itzli):** approve the images. Each board blocks only its own screen: Cuerpo blocks Task 3, Entrenos blocks Tasks 10 and 11, Ejercicio blocks Tasks 13 and 14. The API tasks need only Step 1.
+
+  *Approved 2026-12-21, with two changes to what was drawn:*
+  - *Cuerpo: no note with the dates of a gap under the chart. The chart already says it over the gap. The accessible label keeps the dates.*
+  - *Ejercicio without sessions in 90 days: one empty card, not two.*
+
+  *Approved as drawn: the open session at 1280 px has the background of the active navigation item and a bold name; without a Hevy key, "Conectar Hevy" takes the place of the button; "Hevy, hace 2 horas" instead of the long sentence.*
 
 ---
 
@@ -93,7 +99,7 @@
 
 **Interfaces:**
 - Consumes: `GET /body`; `gapsOf`, `monthTicks`, `HatchPattern`, `useSize`, `useFirstTime`.
-- Produces: `WeeklyLine({ name, series, format, limit?, band?, animate? })`. `lineScale(values: number[], limit: number | null): { bottom: number; top: number; lines: number[] }`: 1 to 3 round lines, does not start at 0, always includes the limit. Route `/cuerpo`, **without** a link in the navigation yet.
+- Produces: `WeeklyLine({ name, series, format, limit?, band?, animate? })`. `lineScale(values: number[], limit: number | null): { bottom: number; top: number; lines: number[] }`: 1 to 3 round lines, does not start at 0, always includes the limit. A line too close to the limit is left out, so its number does not touch the text of the limit. Route `/cuerpo`, **without** a link in the navigation yet.
 
 - [ ] **Step 1: Failing tests:** `lineScale` with equal values, with a range of 0.4 and of 12, and with the limit above and below the data; the line breaks at a null week and the gap is hatched; a `lowConfidence` week has a hollow dot and its note; no band → no label and no note; no limit → no line and a link to Ajustes; the card says which week its figure is; the note does not mention stages; `aria-label` says the first and last value, the limit and the gaps.
 - [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, and compare with the reference in both themes and sizes, with the edge cases of the board.
@@ -252,7 +258,7 @@
   - `isRecord`: 1RM of 70, 75, 75, 74, 80 → no, yes, no, no, yes. A better session from before the 90 days → no record inside them.
   - Records keep the **first** day they were reached. A warm-up is never one.
   - The exercise twice in one session → one session in the list, with both added.
-  - No sessions in 90 days → `sessions: []`, with records.
+  - No sessions in 90 days → `sessions: []`, with records, and `lastDay` with the day of the last session of the whole history. The empty card says it.
   - A session of today appears; a workout deleted in Hevy does not.
   - Never done by this user, done only by another one, unknown, or not `weight_reps` → 404 `NOT_FOUND`.
 - [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation checks (`>=` in the record; records only from the 90 days), all checks.
