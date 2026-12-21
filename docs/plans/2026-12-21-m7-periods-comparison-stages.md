@@ -67,8 +67,8 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 
 ## Task 0 (before any code): boards, branches and one check in production
 
-- [ ] **Step 1 (Itzli):** merge the PR with the design and this plan. Then create `feat/m7` from a fresh `main` in both repos.
-- [ ] **Step 2: can `btree_gist` be created in Railway's Postgres?** Read-only, from the `tonalli-api` folder. It lists what the server offers and creates nothing:
+- [x] **Step 1 (Itzli):** merge the PR with the design and this plan. Then create `feat/m7` from a fresh `main` in both repos. Branches created 2026-12-21.
+- [x] **Step 2: can `btree_gist` be created in Railway's Postgres?** Read-only, from the `tonalli-api` folder. It lists what the server offers and creates nothing:
 
   ```bash
   railway ssh --service Postgres -- sh -c 'psql -U "$PGUSER" -d "$PGDATABASE" -tAc "SELECT name, version, trusted, superuser FROM pg_available_extension_versions"' | grep btree_gist
@@ -76,6 +76,8 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   ```
 
   Good: one line for `btree_gist`, and it is trusted (`t` in the third column) or the user is a superuser. The API must connect with that same user: compare only the user name of its `DATABASE_URL`, and do not print the variable. **If it is not there, stop and tell Itzli before Task 8:** without it the constraint of design 8.4 does not exist, and the lock alone would be the only guarantee.
+
+  2026-12-21: `btree_gist` is available in production and trusted, and the user of the database is a superuser.
 - [ ] **Step 3:** draw these boards in the canvas, with made-up data, in both themes. They are design 7.4:
 
   | Board | What it draws | Blocks |
@@ -120,7 +122,7 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Produces, in `period-query.ts`: `parsePeriodQuery(query: Record<string, unknown>, options?: { compare?: boolean }): PeriodQuery`. Without parameters, `{ key: '90d', compare: false }`. With `compare: false` in the options, the default, a `compare` in the query is refused.
 - `weeks` is `null` without a complete week. `previous` is `null` in `ytd` and `all`, and without weeks.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - The table of design 5.2, rows `7d`, `30d`, `90d` and `ytd`, with `asOf` 2026-06-16.
   - Today Sunday 2026-06-14 (`asOf` 06-13) → `7d` is 06-01 to 06-07. Today Monday 06-15 (`asOf` 06-14) → 06-08 to 06-14.
   - `ytd` with `asOf` 2026-01-01 → `days` is one day, `weeks: null`. With `asOf` 2026-01-10 → `weeks: null`; with 2026-01-11 → 01-05 to 01-11. With `asOf` 2025-12-31 (today is January 1) → the year is 2025.
@@ -129,8 +131,8 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   - `exerciseRange`: `7d` ends today; `ytd` starts on January 1 of the year of today.
   - `completeWeeks`: Monday to Sunday → itself; Wednesday to Wednesday → what is inside; six days → `null`.
   - `parsePeriodQuery`: `period=8d`, an empty one, a repeated one (an array), `compare=yes`, `compare` when refused, and `from` or `to` with any of these keys → `INVALID_PERIOD`, 400. `compare=none` → `false`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count the current week as complete), all checks.
-- [ ] **Step 5: PR** `feat: turn a period into its days and weeks`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count the current week as complete), all checks.
+- [x] **Step 5: PR** `feat: turn a period into its days and weeks`.
 
 ### Task 2 (API): before, now and change
 
