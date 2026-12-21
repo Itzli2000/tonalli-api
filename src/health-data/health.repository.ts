@@ -1,16 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { toLocalDay } from '../common/local-day';
+import { HEALTH_CUTOVER } from './cutover';
 import type { BodyMeasurementRow, DailyValueRow, HealthOrigin, SleepNightRow } from './health-rows';
 
 /**
  * Writes the clean Health tables with plain SQL, one statement per call. Every write is an
  * upsert by a natural key, so receiving the same data again changes nothing (rule 10).
  *
- * "Health Auto Export wins" (tech spec 8.3) is the WHERE on the DO UPDATE: a row is replaced
- * when it came from the XML history, or when the new value comes from Health Auto Export.
+ * One row per day, and the day decides which source it belongs to (cutover.ts). The owner always
+ * writes; the other source only fills a day the owner does not have, or updates its own row.
  */
-const HAE_WINS = (table: string) => `${table}.origin = 'xml_watch' OR EXCLUDED.origin = 'hae_aggregate'`;
+const OWNER_WINS = (table: string, day: string) =>
+  `${table}.origin = EXCLUDED.origin
+   OR EXCLUDED.origin = CASE WHEN EXCLUDED.${day} < '${HEALTH_CUTOVER}' THEN 'xml_watch' ELSE 'hae_aggregate' END`;
 
 @Injectable()
 export class HealthRepository {
@@ -25,7 +28,7 @@ export class HealthRepository {
        ON CONFLICT (user_id, day, metric) DO UPDATE SET
          value = EXCLUDED.value, origin = EXCLUDED.origin,
          raw_payload_id = EXCLUDED.raw_payload_id, updated_at = now()
-       WHERE ${HAE_WINS('daily_metric_values')}`,
+       WHERE ${OWNER_WINS('daily_metric_values', 'day')}`,
       [userId, origin, rawPayloadId, JSON.stringify(rows)],
     );
   }
@@ -57,7 +60,7 @@ export class HealthRepository {
          sleep_start = EXCLUDED.sleep_start, sleep_end = EXCLUDED.sleep_end, asleep_min = EXCLUDED.asleep_min,
          core_min = EXCLUDED.core_min, deep_min = EXCLUDED.deep_min, rem_min = EXCLUDED.rem_min,
          awake_min = EXCLUDED.awake_min, origin = EXCLUDED.origin, raw_payload_id = EXCLUDED.raw_payload_id
-       WHERE ${HAE_WINS('sleep_nights')}`,
+       WHERE ${OWNER_WINS('sleep_nights', 'wake_day')}`,
       [userId, origin, rawPayloadId, JSON.stringify(rows)],
     );
   }

@@ -17,7 +17,7 @@
 - **No real health data, and no real weight limit, in repos, PRs, tests, fixtures or logs.** Fixtures use made-up numbers. The comparison script's output stays in the terminal.
 - Days in `America/Mexico_City` (`toLocalDay`); "yesterday" means yesterday there. The current day is never written to `daily_summary` nor shown in averages (rule 3).
 - **Null means no data; 0 is a value.** Averages divide by days that have data, never by calendar days.
-- **Activity cutover:** `daily_metric_values` rows with origin `xml_watch` for days `<= 2026-12-17`, `hae_aggregate` for days `>= 2026-12-18`. A constant `ACTIVITY_CUTOVER = '2026-12-18'` in `src/daily/cutover.ts`, commented with the M5 plan's decision.
+- **Activity cutover:** applied on write by `HealthRepository` (Task 1b): the XML owns days `<= 2026-12-17`, Health Auto Export days `>= 2026-12-18`, and the other source only fills gaps. The rebuild reads one row per day and metric and never looks at `origin`. Constant `HEALTH_CUTOVER = '2026-12-18'` in `src/health-data/cutover.ts`.
 - Strength session: an effective Hevy workout, or an `apple_health` workout with `activity_type = 'strength'` and `source_name <> 'Hevy'` that started before `2026-04-18` (tech spec 10).
 - Series use tech spec 11.2: `{ range: { from, to }, points: [{ date, value | null, lowConfidence? }], gaps: [{ from, to, kind, label }] }`; `label` in Spanish.
 - Errors `{ error: CODE, message }`. New code: none expected; `PUT /settings` validation failures use the existing `INVALID_PAYLOAD` 422 handling pattern of the settings module.
@@ -29,7 +29,7 @@
 
 1. **A user with no data yet** (fresh local database): `GET /home` and `GET /activity` answer 200 with `null` values and empty series, and the screens show their no-data state, never a crash or `NaN`.
 2. **No weight limit set:** `marginToLimitKg` is `null`; Inicio hides the limit line and the margin and links to Ajustes.
-3. **Days that overlap the cutover:** a day before 2026-12-18 with both `xml_watch` and `hae_aggregate` rows takes the XML value; a day after takes Health Auto Export.
+3. **Days that overlap the cutover:** a day before 2026-12-18 that arrives from both sources keeps the XML value; a day after keeps Health Auto Export's, in any order of arrival (Task 1b).
 4. **Gaps:** a week without weigh-ins or days without watch data come out as `null` points plus a named gap, and the 7-day average is `null` with fewer than 4 days of data.
 5. **Midnight in Mexico City vs UTC:** a request at 23:30 Mexico City (05:30 UTC next day) still treats "yesterday" in Mexico City as the last day.
 
@@ -54,19 +54,27 @@ Each line has its test in the task that owns the code (Tasks 2, 3, 5, 6, 9).
 - [x] **Step 4:** tests pass; migration revert + run; `pnpm openapi:export`; full checks.
 - [x] **Step 5: Commit and PR** `feat: add user settings for goals and weight limit`.
 
+### Task 1b: the cutover decides on write (added 2026-12-21)
+
+The plan assumed a day could hold both origins; the tables keep one row, and Health Auto Export always won. Its 7-day resend had replaced the history of 2026-12-13 to 12-17 and duplicated 13 workouts.
+
+- [x] `HealthRepository` picks the owner by day; `HealthIngestService` leaves out Health Auto Export workouts from before the cutover; a data migration restores the days from `raw_payloads` and deletes the duplicated workouts.
+- [ ] After the merge: in production, no `hae_aggregate` row before 2026-12-18 except `resting_hr`, and no duplicated workouts.
+- [ ] **Follow-up, own PR:** the XML's resting heart rate records have no `device`, so the history script dropped all of them. Accept them and import again.
+
 ### Task 2: `daily_summary` and `rebuildDays` for body and activity
 
 **Files:**
-- Create: `src/database/migrations/<ts>-create-daily-summary.ts`, `src/daily/daily.module.ts`, `src/daily/daily.repository.ts`, `src/daily/cutover.ts`, `src/daily/yesterday.ts`, `src/daily/yesterday.spec.ts`, `test/daily-rebuild.e2e-spec.ts`
+- Create: `src/database/migrations/<ts>-create-daily-summary.ts`, `src/daily/daily.module.ts`, `src/daily/daily.repository.ts`, `src/daily/yesterday.ts`, `src/daily/yesterday.spec.ts`, `test/daily-rebuild.e2e-spec.ts`
 
 **Interfaces:**
 - Consumes: `daily_metric_values`, `body_measurements` (M5).
 - Produces: table `daily_summary` exactly as tech spec 8.6 **without** `stage_id`. `yesterdayInMexicoCity(now: Date): string` (YYYY-MM-DD). `DailyRepository.rebuildDays(userId: string, from: string, to: string): Promise<number>` (days written); `to` is clamped to yesterday.
 
-- [ ] **Step 1: Failing tests:** `yesterdayInMexicoCity(new Date('2026-12-21T05:30:00Z'))` → `'2026-12-19'` (Review Focus 5). E2e with made-up rows: two weigh-ins on one day at 07:10 and 09:00 local plus one at 13:00 → `weight_kg` is the 07:10 one (rule 1); a day with only a 13:00 weigh-in → `weight_kg` null; `2026-12-15` with `xml_watch` steps 9000 and `hae_aggregate` 9500 → 9000; `2026-12-19` with both → the `hae_aggregate` value (Review Focus 3); `total_kcal` = active + basal, null if either is missing; a day with no activity rows → `steps` null and `has_watch_data` false; rebuilding the same range twice gives the same rows; `to` = today is clamped and today has no row.
+- [ ] **Step 1: Failing tests:** `yesterdayInMexicoCity(new Date('2026-12-21T05:30:00Z'))` → `'2026-12-19'` (Review Focus 5). E2e with made-up rows: two weigh-ins on one day at 07:10 and 09:00 local plus one at 13:00 → `weight_kg` is the 07:10 one (rule 1); a day with only a 13:00 weigh-in → `weight_kg` null; `total_kcal` = active + basal, null if either is missing; a day with no activity rows → `steps` null and `has_watch_data` false; rebuilding the same range twice gives the same rows; `to` = today is clamped and today has no row.
 - [ ] **Step 2:** watch them fail.
-- [ ] **Step 3:** one transaction: `DELETE` the range, `INSERT … SELECT` from `generate_series(from, to)` left-joined to one subquery per block. Weight: `DISTINCT ON (local_day) … WHERE (measured_at AT TIME ZONE 'America/Mexico_City')::time < '12:00' ORDER BY local_day, measured_at`. Activity: pivot `daily_metric_values` with the origin chosen by `day < ACTIVITY_CUTOVER`.
-- [ ] **Step 4:** mutation checks (use `<=` 12:00; flip the cutover comparison), tests pass, full checks, migration revert + run.
+- [ ] **Step 3:** one transaction: `DELETE` the range, `INSERT … SELECT` from `generate_series(from, to)` left-joined to one subquery per block. Weight: `DISTINCT ON (local_day) … WHERE (measured_at AT TIME ZONE 'America/Mexico_City')::time < '12:00' ORDER BY local_day, measured_at`. Activity: pivot `daily_metric_values`.
+- [ ] **Step 4:** mutation checks (use `<=` 12:00), tests pass, full checks, migration revert + run.
 - [ ] **Step 5: Commit and PR** `feat: rebuild the daily table for body and activity`.
 
 ### Task 3: sleep, fitness and workouts in the rebuild; who calls it

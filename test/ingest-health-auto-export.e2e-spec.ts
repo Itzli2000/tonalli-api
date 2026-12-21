@@ -84,10 +84,10 @@ describe('POST /ingest/health-auto-export', () => {
       mapWorkout({
         id: 'hevy-1',
         title: 'Pierna',
-        start_time: '2026-12-11T13:00:00Z',
-        end_time: '2026-12-11T14:05:00Z',
-        created_at: '2026-12-11T14:05:00Z',
-        updated_at: '2026-12-11T14:05:00Z',
+        start_time: '2026-12-19T13:00:00Z',
+        end_time: '2026-12-19T14:05:00Z',
+        created_at: '2026-12-19T14:05:00Z',
+        updated_at: '2026-12-19T14:05:00Z',
         exercises: [],
       }),
       null,
@@ -101,6 +101,41 @@ describe('POST /ingest/health-auto-export', () => {
       { activity_type: 'strength', merged: true },
       { activity_type: 'cardio_dance', merged: false },
     ]);
+  });
+
+  // Health Auto Export resends the last 7 days with its own ids; the history already has those workouts.
+  it('leaves out workouts from before the cutover', async () => {
+    const [strength, dance] = workoutsBody.data.workouts;
+    const start = strength.start.replace('2026-12-19', '2026-12-17');
+    const end = strength.end.replace('2026-12-19', '2026-12-17');
+    await send({ data: { workouts: [{ ...strength, start, end }, dance] } });
+    expect(await db.query(`SELECT activity_type, local_day::text AS day FROM workouts`)).toEqual([
+      { activity_type: 'cardio_dance', day: '2026-12-19' },
+    ]);
+  });
+
+  // The user picks the window in the app (7 days, 30...), so consecutive runs overlap by any amount.
+  it('windows of different sizes that overlap keep one row per day, weigh-in and workout', async () => {
+    const onDay = <T>(body: T, day: string): T =>
+      JSON.parse(JSON.stringify(body).replace(/2026-12-1[89]/g, day)) as T;
+    const window = (days: string[], steps: number) => {
+      const parts = days.map((day) => ({ day, daily: onDay(aggregatedBody, day), body: onDay(samplesBody, day), workouts: onDay(workoutsBody, day) }));
+      return [
+        { data: { metrics: parts.flatMap((p) => p.daily.data.metrics.map((m) => (m.name === 'step_count' ? { ...m, data: [{ ...m.data[0], qty: steps }] } : m))) } },
+        { data: { metrics: parts.flatMap((p) => p.body.data.metrics) } },
+        { data: { workouts: parts.flatMap((p) => p.workouts.data.workouts.map((w) => ({ ...w, id: `${w.id}-${p.day}` }))) } },
+      ];
+    };
+    const small = window(['2026-12-20', '2026-12-21'], 5000);
+    const large = window(['2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22'], 6000);
+    for (const body of [...small, ...large, ...small.slice(1)]) expect((await send(body)).status).toBe(200);
+
+    expect(await count('daily_metric_values')).toBe(4 * 7);
+    expect(await count('sleep_nights')).toBe(4);
+    expect(await count('body_measurements')).toBe(4 * 4);
+    expect(await count('workouts')).toBe(4 * 2);
+    // The newest run also corrects the days it repeats.
+    expect(await db.query(`SELECT DISTINCT value::int AS steps FROM daily_metric_values WHERE metric = 'steps'`)).toEqual([{ steps: 6000 }]);
   });
 
   it('a malformed body answers 422 and keeps the raw row with its error', async () => {

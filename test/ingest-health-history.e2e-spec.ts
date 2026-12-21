@@ -48,7 +48,7 @@ describe('POST /ingest/health-history', () => {
     expect((await send(historyBatch)).body).toEqual({ stored: false, duplicate: true });
   });
 
-  it('never overwrites a day Health Auto Export already sent', async () => {
+  it('replaces a day before the cutover that Health Auto Export had filled', async () => {
     const [{ id: userId }] = await db.query('SELECT id FROM users');
     await db.query(
       `INSERT INTO daily_metric_values (user_id, day, metric, value, origin) VALUES ($1, '2025-09-03', 'steps', 8100, 'hae_aggregate')`,
@@ -56,7 +56,7 @@ describe('POST /ingest/health-history', () => {
     );
     await send(historyBatch);
     expect(await db.query(`SELECT value::float AS value, origin FROM daily_metric_values WHERE metric = 'steps'`)).toEqual([
-      { value: 8100, origin: 'hae_aggregate' },
+      { value: 8000, origin: 'xml_watch' },
     ]);
   });
 

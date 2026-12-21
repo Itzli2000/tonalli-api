@@ -1,4 +1,4 @@
-/** Where a day of Health data came from (tech spec 8.3). Health Auto Export wins over the XML history. */
+/** Where a day of Health data came from (tech spec 8.3). The day decides which one wins (cutover.ts). */
 export type HealthOrigin = 'hae_aggregate' | 'xml_watch';
 
 export type DailyMetric = 'steps' | 'active_kcal' | 'basal_kcal' | 'exercise_min' | 'resting_hr' | 'hrv_sdnn' | 'vo2max';
