@@ -9,7 +9,7 @@ import { compareDays, readColumn, Values } from './compare-dashboard/compare';
 import { compareIndicators, parseExpected } from './compare-dashboard/indicators';
 
 // pnpm dashboard:compare --from 2025-09-04 --until 2026-12-13 --csv-dir <folder outside the repo>
-// pnpm dashboard:compare --indicators --as-of 2026-12-14 --expected <JSON file outside the repo>
+// pnpm dashboard:compare --indicators --as-of 2026-12-13 --expected <JSON file outside the repo>
 // Compares daily_summary (DATABASE_URL, the local database) with the CSVs of the manual dashboard,
 // or the six indicators of Inicio with the figures it shows.
 // It prints counts, dates and percentages, never a value. Steps: docs/runbooks/compare-dashboard.md.

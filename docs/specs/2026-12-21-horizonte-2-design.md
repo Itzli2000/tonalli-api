@@ -1,6 +1,6 @@
 # Horizonte 2: the design of Inicio and Actividad
 
-Date: 2026-12-21. Status: approved by Itzli, not built yet. Parent documents: visual research (`2026-12-18-tonalli-visual-research.md`), M6a design (`2026-12-20-m6a-design.md`), tech spec (section 12). Build order: M6a plan, Task 10.
+Date: 2026-12-21. Status: approved by Itzli; Inicio, Actividad and the navigation are live since 2026-12-21, the other screens are not built yet. Parent documents: visual research (`2026-12-18-tonalli-visual-research.md`), M6a design (`2026-12-20-m6a-design.md`), tech spec (section 12). Build order: M6a plan, Task 10.
 
 **All data in the images is made up**, the weight limit included. The images show the final state, without motion, at twice their size in pixels. UI text is quoted in Spanish, as it appears in the app.
 

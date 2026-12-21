@@ -113,7 +113,7 @@ TOKEN=$(openssl rand -hex 32)                      # goes into Health Auto Expor
 printf %s "$TOKEN" | shasum -a 256 | cut -d' ' -f1 # goes into HAE_TOKEN_SHA256 on Railway
 ```
 
-For now (M3) the endpoint only checks the token and counts what it receives; it stores nothing. Bodies up to 5 MB are accepted there; every other route keeps a 100 KB limit.
+The endpoint checks the token, stores the body as it came in `raw_payloads`, fills the clean tables from it and rebuilds the daily table. Bodies up to 5 MB are accepted there; every other route keeps a 100 KB limit.
 
 ## Hevy
 
