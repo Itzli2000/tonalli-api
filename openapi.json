@@ -547,7 +547,58 @@
     "/activity": {
       "get": {
         "operationId": "ActivityController_get",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "90d by default.",
+            "schema": {
+              "enum": [
+                "7d",
+                "30d",
+                "90d",
+                "ytd",
+                "all",
+                "custom"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it."
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from."
+          },
+          {
+            "name": "compare",
+            "required": false,
+            "in": "query",
+            "description": "none by default. previous compares with the period before, or the first week with the last one.",
+            "schema": {
+              "enum": [
+                "previous",
+                "none"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "What Actividad shows. Without data, 200 with nulls.",
@@ -555,6 +606,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ActivityDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed or repeated parameter (INVALID_PERIOD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
                 }
               }
             }
@@ -578,7 +639,58 @@
     "/body": {
       "get": {
         "operationId": "BodyController_get",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "90d by default.",
+            "schema": {
+              "enum": [
+                "7d",
+                "30d",
+                "90d",
+                "ytd",
+                "all",
+                "custom"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it."
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from."
+          },
+          {
+            "name": "compare",
+            "required": false,
+            "in": "query",
+            "description": "none by default. previous compares with the period before, or the first week with the last one.",
+            "schema": {
+              "enum": [
+                "previous",
+                "none"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "What Cuerpo shows. Without data, 200 with nulls.",
@@ -586,6 +698,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BodyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed or repeated parameter (INVALID_PERIOD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
                 }
               }
             }
@@ -609,7 +731,58 @@
     "/training": {
       "get": {
         "operationId": "TrainingController_get",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "90d by default.",
+            "schema": {
+              "enum": [
+                "7d",
+                "30d",
+                "90d",
+                "ytd",
+                "all",
+                "custom"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it."
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from."
+          },
+          {
+            "name": "compare",
+            "required": false,
+            "in": "query",
+            "description": "none by default. previous compares with the period before, or the first week with the last one.",
+            "schema": {
+              "enum": [
+                "previous",
+                "none"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The two cards of Entrenos and the state of Hevy. Without data, 200 with nulls.",
@@ -617,6 +790,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TrainingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed or repeated parameter (INVALID_PERIOD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
                 }
               }
             }
@@ -751,15 +934,62 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "90d by default.",
+            "schema": {
+              "enum": [
+                "7d",
+                "30d",
+                "90d",
+                "ytd",
+                "all",
+                "custom"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it."
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from."
           }
         ],
         "responses": {
           "200": {
-            "description": "The records of an exercise and its sessions of the last 90 days.",
+            "description": "The records of an exercise, of the whole history, and its sessions of the period.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExerciseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed or repeated parameter (INVALID_PERIOD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
                 }
               }
             }
@@ -787,6 +1017,337 @@
         },
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/report": {
+      "get": {
+        "operationId": "ReportController_get",
+        "parameters": [
+          {
+            "name": "against",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Antes: the id of another stage, or first_week."
+          },
+          {
+            "name": "stage",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Ahora. Only with against, and without period."
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "90d by default.",
+            "schema": {
+              "enum": [
+                "7d",
+                "30d",
+                "90d",
+                "ytd",
+                "all",
+                "custom"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it."
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The 10 metrics, before and now. Without data, 200 with no_data_to_compare.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed or repeated parameter (INVALID_PERIOD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "stage or against is not a stage of the user (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/stages": {
+      "get": {
+        "operationId": "StagesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Without stages, an empty list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StagesDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stages"
+        ]
+      },
+      "post": {
+        "operationId": "StagesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostStageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`closeStageId` is not a stage of the user (NOT_FOUND); nothing is saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STAGE_OVERLAP, with the earliest `stage` it overlaps; nothing is saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_PAYLOAD; nothing is saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stages"
+        ]
+      }
+    },
+    "/stages/{id}": {
+      "patch": {
+        "operationId": "StagesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchStageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a stage of the user (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STAGE_OVERLAP, with the earliest `stage` it overlaps; nothing changes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_PAYLOAD; nothing changes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stages"
+        ]
+      },
+      "delete": {
+        "operationId": "StagesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The stage is deleted."
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a stage of the user (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stages"
         ]
       }
     }
@@ -878,6 +1439,34 @@
           "email"
         ]
       },
+      "OverlappedStageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "null while it is open."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "startsOn",
+          "endsOn"
+        ]
+      },
       "ApiErrorDto": {
         "type": "object",
         "properties": {
@@ -892,16 +1481,26 @@
               "RATE_LIMITED",
               "PAYLOAD_TOO_LARGE",
               "INVALID_PAYLOAD",
+              "INVALID_PERIOD",
               "INVALID_HEVY_KEY",
               "HEVY_UNAVAILABLE",
               "HEVY_NOT_CONFIGURED",
               "SYNC_IN_PROGRESS",
+              "STAGE_OVERLAP",
               "INGEST_USER_UNRESOLVED",
               "INTERNAL"
             ]
           },
           "message": {
             "type": "string"
+          },
+          "stage": {
+            "description": "Only with STAGE_OVERLAP.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OverlappedStageDto"
+              }
+            ]
           }
         },
         "required": [
@@ -1642,6 +2241,168 @@
           "staleSources"
         ]
       },
+      "PeriodDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "90d",
+              "ytd",
+              "all",
+              "custom"
+            ]
+          },
+          "range": {
+            "nullable": true,
+            "description": "What the charts cover; null when they are by weeks and none is complete.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "firstDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "First day with data of the screen, whatever the period; null without any."
+          }
+        },
+        "required": [
+          "key",
+          "range",
+          "firstDay"
+        ]
+      },
+      "PeriodComparisonDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "average",
+              "first_last"
+            ],
+            "description": "Average against average, or the first week with data against the last one."
+          },
+          "beforeRange": {
+            "nullable": true,
+            "description": "In first_last, the earliest week of the metrics that compare.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "nowRange": {
+            "nullable": true,
+            "description": "In first_last, the latest week of the metrics that compare.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "beforeRange",
+          "nowRange"
+        ]
+      },
+      "MetricComparisonDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "no_data_to_compare"
+            ]
+          },
+          "beforeRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "nowRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "before": {
+            "type": "number",
+            "nullable": true
+          },
+          "now": {
+            "type": "number",
+            "nullable": true
+          },
+          "change": {
+            "type": "number",
+            "nullable": true,
+            "description": "Now minus before, as both are shown."
+          }
+        },
+        "required": [
+          "status",
+          "beforeRange",
+          "nowRange",
+          "before",
+          "now",
+          "change"
+        ]
+      },
+      "ActivityComparisonsDto": {
+        "type": "object",
+        "properties": {
+          "totalKcal": {
+            "description": "Of total_kcal, active plus basal.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetricComparisonDto"
+              }
+            ]
+          },
+          "steps": {
+            "$ref": "#/components/schemas/MetricComparisonDto"
+          },
+          "sleepMin": {
+            "$ref": "#/components/schemas/MetricComparisonDto"
+          },
+          "vo2max": {
+            "$ref": "#/components/schemas/MetricComparisonDto"
+          },
+          "restingHr": {
+            "$ref": "#/components/schemas/MetricComparisonDto"
+          },
+          "hrvSdnn": {
+            "$ref": "#/components/schemas/MetricComparisonDto"
+          }
+        },
+        "required": [
+          "totalKcal",
+          "steps",
+          "sleepMin",
+          "vo2max",
+          "restingHr",
+          "hrvSdnn"
+        ]
+      },
       "ActivityBarDto": {
         "type": "object",
         "properties": {
@@ -1656,13 +2417,23 @@
           "value": {
             "type": "number",
             "nullable": true,
-            "description": "The day, or the average of the days with data of the week."
+            "description": "The day, or the average of the days with data of the bar."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "description": "How the bar is grouped: the dates of a cut week can be those of one day."
           }
         },
         "required": [
           "from",
           "to",
-          "value"
+          "value",
+          "unit"
         ]
       },
       "GoalCountDto": {
@@ -1673,7 +2444,7 @@
           },
           "withData": {
             "type": "number",
-            "description": "Days with data in the 90 days."
+            "description": "Days with data in the days of the period."
           }
         },
         "required": [
@@ -1765,13 +2536,41 @@
           "asOf": {
             "type": "string",
             "format": "date",
-            "description": "The last complete day in Mexico City. Every series covers the 90 days that end on it."
+            "description": "The last complete day in Mexico City. Every series covers the days of the period, which end on it."
+          },
+          "period": {
+            "description": "range is the days of the charts.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodDto"
+              }
+            ]
+          },
+          "comparison": {
+            "nullable": true,
+            "description": "null without compare=previous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodComparisonDto"
+              }
+            ]
+          },
+          "comparisons": {
+            "nullable": true,
+            "description": "null without compare=previous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActivityComparisonsDto"
+              }
+            ]
           },
           "activeKcal": {
             "$ref": "#/components/schemas/SeriesDto"
           },
           "activeKcalBars": {
-            "description": "Oldest first: 9 bars of 7 days, then 27 of one day. A week with fewer than 4 days with data is null.",
+            "description": "Oldest first. In 90d, 9 bars of 7 days and then 27 of one day. Otherwise one per day up to 31 days, one per week up to 26 weeks, and one per calendar month after that. A bar with data in fewer than half of its days is null.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ActivityBarDto"
@@ -1789,7 +2588,7 @@
             "$ref": "#/components/schemas/SeriesDto"
           },
           "stepsBars": {
-            "description": "Oldest first: 9 bars of 7 days, then 27 of one day. A week with fewer than 4 days with data is null.",
+            "description": "Oldest first. In 90d, 9 bars of 7 days and then 27 of one day. Otherwise one per day up to 31 days, one per week up to 26 weeks, and one per calendar month after that. A bar with data in fewer than half of its days is null.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ActivityBarDto"
@@ -1818,7 +2617,7 @@
             ]
           },
           "sleepBars": {
-            "description": "Oldest first: 9 bars of 7 days, then 27 of one day. A week with fewer than 4 days with data is null.",
+            "description": "Oldest first. In 90d, 9 bars of 7 days and then 27 of one day. Otherwise one per day up to 31 days, one per week up to 26 weeks, and one per calendar month after that. A bar with data in fewer than half of its days is null.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ActivityBarDto"
@@ -1855,6 +2654,9 @@
         },
         "required": [
           "asOf",
+          "period",
+          "comparison",
+          "comparisons",
           "activeKcal",
           "activeKcalBars",
           "totalKcalAvg7",
@@ -1925,13 +2727,35 @@
           "average": {
             "type": "number",
             "nullable": true,
-            "description": "Average of the days with data in the series."
+            "description": "Average of the days with data in the weeks of the period."
           },
           "series": {
-            "description": "The last 13 complete weeks.",
+            "nullable": true,
+            "description": "The complete weeks of the period; null without any.",
+            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "context": {
+            "nullable": true,
+            "description": "Only in 7d: the four weeks before, to draw in grey. They count for nothing else.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "comparison": {
+            "nullable": true,
+            "description": "null without compare=previous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetricComparisonDto"
               }
             ]
           },
@@ -1941,7 +2765,7 @@
           },
           "usualRange": {
             "nullable": true,
-            "description": "Middle half of the weeks; null with fewer than 4 with data.",
+            "description": "Middle half of the weeks of the period; null with fewer than 4 with data.",
             "type": "object",
             "allOf": [
               {
@@ -1954,6 +2778,8 @@
           "latest",
           "average",
           "series",
+          "context",
+          "comparison",
           "limitKg",
           "usualRange"
         ]
@@ -1991,13 +2817,35 @@
           "average": {
             "type": "number",
             "nullable": true,
-            "description": "Average of the days with data in the series."
+            "description": "Average of the days with data in the weeks of the period."
           },
           "series": {
-            "description": "The last 13 complete weeks.",
+            "nullable": true,
+            "description": "The complete weeks of the period; null without any.",
+            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "context": {
+            "nullable": true,
+            "description": "Only in 7d: the four weeks before, to draw in grey. They count for nothing else.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "comparison": {
+            "nullable": true,
+            "description": "null without compare=previous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetricComparisonDto"
               }
             ]
           },
@@ -2016,7 +2864,50 @@
           "latest",
           "average",
           "series",
+          "context",
+          "comparison",
           "change"
+        ]
+      },
+      "StageSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "deficit",
+              "transition",
+              "maintenance",
+              "other"
+            ]
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the stage."
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day of the stage; null while it is open."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "startsOn",
+          "endsOn"
         ]
       },
       "BodyDto": {
@@ -2027,17 +2918,40 @@
             "format": "date",
             "description": "The last complete day in Mexico City; nothing after it counts."
           },
+          "period": {
+            "$ref": "#/components/schemas/PeriodDto"
+          },
+          "comparison": {
+            "nullable": true,
+            "description": "null without compare=previous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodComparisonDto"
+              }
+            ]
+          },
           "weight": {
             "$ref": "#/components/schemas/BodyWeightDto"
           },
           "bodyFat": {
             "$ref": "#/components/schemas/BodyFatDto"
+          },
+          "stages": {
+            "description": "The stages that touch the weeks of the period, oldest first, with their real dates. Empty in 7d and without a complete week.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageSummaryDto"
+            }
           }
         },
         "required": [
           "asOf",
+          "period",
+          "comparison",
           "weight",
-          "bodyFat"
+          "bodyFat",
+          "stages"
         ]
       },
       "TrainingMonthDto": {
@@ -2105,7 +3019,7 @@
         "properties": {
           "weeks": {
             "type": "integer",
-            "description": "Complete weeks behind the average: 13, or fewer since the first Hevy workout."
+            "description": "Complete weeks of the period behind the average, from the week of the first Hevy workout on."
           },
           "groups": {
             "description": "Most sets first. Always the six groups; other only above 0.",
@@ -2144,6 +3058,73 @@
           "failing"
         ]
       },
+      "ComparisonRowDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "before": {
+            "type": "number"
+          },
+          "now": {
+            "type": "number"
+          },
+          "change": {
+            "type": "number",
+            "description": "Now minus before, as both are shown."
+          }
+        },
+        "required": [
+          "key",
+          "before",
+          "now",
+          "change"
+        ]
+      },
+      "RowsComparisonDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "no_data_to_compare"
+            ]
+          },
+          "beforeRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "nowRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "rows": {
+            "description": "Empty with no_data_to_compare.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComparisonRowDto"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "beforeRange",
+          "nowRange",
+          "rows"
+        ]
+      },
       "TrainingDto": {
         "type": "object",
         "properties": {
@@ -2153,7 +3134,7 @@
             "description": "The last complete day in Mexico City; nothing after it counts."
           },
           "months": {
-            "description": "Six months, oldest first, up to asOf. null before the first day with data; 0 is a month without workouts.",
+            "description": "Oldest first, up to asOf: 6 months, the months of the year in ytd and 12 in all. null before the first day with data; 0 is a month without workouts.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TrainingMonthDto"
@@ -2161,7 +3142,7 @@
           },
           "muscles": {
             "nullable": true,
-            "description": "null without Hevy workouts in those weeks.",
+            "description": "null without a Hevy workout up to the end of the period, or without a complete week in it. A week without sets is 0.",
             "type": "object",
             "allOf": [
               {
@@ -2171,13 +3152,55 @@
           },
           "hevy": {
             "$ref": "#/components/schemas/HevyStateDto"
+          },
+          "period": {
+            "description": "range is whole weeks: those of muscles and of the comparison.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodDto"
+              }
+            ]
+          },
+          "comparison": {
+            "nullable": true,
+            "description": "null without compare.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodComparisonDto"
+              }
+            ]
+          },
+          "workoutsComparison": {
+            "nullable": true,
+            "description": "strength, cardio and other per week. null without compare.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RowsComparisonDto"
+              }
+            ]
+          },
+          "setsComparison": {
+            "nullable": true,
+            "description": "Sets per week: all first, then the groups in the order of muscles; other only above 0 on a side. null without compare.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RowsComparisonDto"
+              }
+            ]
           }
         },
         "required": [
           "asOf",
           "months",
           "muscles",
-          "hevy"
+          "hevy",
+          "period",
+          "comparison",
+          "workoutsComparison",
+          "setsComparison"
         ]
       },
       "WorkoutRowDto": {
@@ -2529,6 +3552,58 @@
           "isRecord"
         ]
       },
+      "ExercisePointDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Its first day, cut by the period."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Its last day, cut by the period."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "session",
+              "week",
+              "month"
+            ],
+            "description": "One session; or a week, Monday to Sunday; or a calendar month."
+          },
+          "oneRepMaxKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "The best of its sessions."
+          },
+          "heaviestKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "The heaviest of its sessions."
+          },
+          "volumeKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "Per session: the average of its sessions with tonnage."
+          },
+          "isRecord": {
+            "type": "boolean",
+            "description": "Whether any of its sessions is a record, against the whole history."
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "unit",
+          "oneRepMaxKg",
+          "heaviestKg",
+          "volumeKg",
+          "isRecord"
+        ]
+      },
       "ExerciseDto": {
         "type": "object",
         "properties": {
@@ -2553,10 +3628,18 @@
             }
           },
           "range": {
-            "description": "The 90 days of `sessions`.",
+            "description": "The days of `sessions` and `points`, today included.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/ExerciseRangeDto"
+              }
+            ]
+          },
+          "period": {
+            "description": "range is the same as above; firstDay is the day of the first session.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodDto"
               }
             ]
           },
@@ -2579,6 +3662,13 @@
             "items": {
               "$ref": "#/components/schemas/ExerciseSessionDto"
             }
+          },
+          "points": {
+            "description": "What the charts draw, oldest first: one per session up to 40 sessions, then one per week, and one per month above 40 weeks.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExercisePointDto"
+            }
           }
         },
         "required": [
@@ -2587,10 +3677,303 @@
           "primaryMuscle",
           "secondaryMuscles",
           "range",
+          "period",
           "lastDay",
           "records",
-          "sessions"
+          "sessions",
+          "points"
         ]
+      },
+      "ReportSideDto": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "nullable": true,
+            "description": "null with 0 weeks. In first_last, as comparison in the screens.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "weeks": {
+            "type": "integer",
+            "description": "Complete weeks used. In first_last, 1 or 0."
+          },
+          "stage": {
+            "nullable": true,
+            "description": "null by periods.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StageSummaryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "range",
+          "weeks",
+          "stage"
+        ]
+      },
+      "ReportMetricDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "no_data_to_compare"
+            ]
+          },
+          "beforeRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "nowRange": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RangeDto"
+              }
+            ]
+          },
+          "before": {
+            "type": "number",
+            "nullable": true
+          },
+          "now": {
+            "type": "number",
+            "nullable": true
+          },
+          "change": {
+            "type": "number",
+            "nullable": true,
+            "description": "Now minus before, as both are shown."
+          },
+          "key": {
+            "type": "string",
+            "enum": [
+              "weight",
+              "bodyFat",
+              "steps",
+              "totalKcal",
+              "sleepMin",
+              "vo2max",
+              "restingHr",
+              "hrvSdnn",
+              "strengthSessions",
+              "sets"
+            ],
+            "description": "sets is \"Todas\" of Entrenos: each set once."
+          }
+        },
+        "required": [
+          "status",
+          "beforeRange",
+          "nowRange",
+          "before",
+          "now",
+          "change",
+          "key"
+        ]
+      },
+      "ReportDto": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date",
+            "description": "The last complete day in Mexico City."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "average",
+              "first_last"
+            ]
+          },
+          "before": {
+            "description": "Antes.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReportSideDto"
+              }
+            ]
+          },
+          "now": {
+            "description": "Ahora.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReportSideDto"
+              }
+            ]
+          },
+          "metrics": {
+            "description": "Always the 10, in this order: weight, bodyFat, steps, totalKcal, sleepMin, vo2max, restingHr, hrvSdnn, strengthSessions, sets.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportMetricDto"
+            }
+          }
+        },
+        "required": [
+          "asOf",
+          "kind",
+          "before",
+          "now",
+          "metrics"
+        ]
+      },
+      "StageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "deficit",
+              "transition",
+              "maintenance",
+              "other"
+            ]
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the stage."
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day of the stage; null while it is open."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "startsOn",
+          "endsOn",
+          "note"
+        ]
+      },
+      "StagesDto": {
+        "type": "object",
+        "properties": {
+          "stages": {
+            "description": "Newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageDto"
+            }
+          }
+        },
+        "required": [
+          "stages"
+        ]
+      },
+      "PostStageDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "deficit",
+              "transition",
+              "maintenance",
+              "other"
+            ]
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the stage."
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day of the stage; null while it is open."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "closeStageId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The open stage to end the day before this one starts, in the same step."
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "startsOn"
+        ]
+      },
+      "PatchStageDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "deficit",
+              "transition",
+              "maintenance",
+              "other"
+            ]
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the stage."
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day of the stage; null while it is open."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        }
       }
     }
   }

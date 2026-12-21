@@ -29,6 +29,8 @@ Design: `docs/specs/2026-12-18-tonalli-design.md`. Sessions of 1 to 2 hours, one
 
 **M5 closed 2026-12-21:** the Health history is imported and the three Health Auto Export automations feed production (`docs/plans/2026-12-20-m5-apple-health.md`). It closed after M6 because it was waiting for a run made by the app on its own, not by hand. One is confirmed, on 2026-12-21; how regularly iOS runs them over several days is not known. Next: M7.
 
+**M7 built 2026-12-21, not closed yet:** periods, comparison, stages and the report are merged into `feat/m7` in both repos (`docs/specs/2026-12-21-m7-design.md`, `docs/plans/2026-12-21-m7-periods-comparison-stages.md`). It closes after the deploy and Itzli's check on the iPhone (Task 32). Next: M8, the version 1 wrap-up (Renpho CSV, source status, weight limit alert), with its plan written right before it starts. The move to Hobby is due before the trial ends in mid-January 2027.
+
 **Change 2026-12-20:** M4 went live while the workspace is still on Railway's 30-day trial, which does not sleep services, so the hourly sync runs. The move to Hobby with a 10 USD limit is still due before the trial ends (mid-January 2027). Backups are a weekly encrypted `pg_dump` from the Mac (`docs/runbooks/backups.md`), because Railway's backups are a Pro feature.
 
 **Change 2026-12-18 (tech spec, ADR-0002):** Hobby moves up to **the start of M3**, because login on the iPhone needs the custom domain `api.tonalli.codigo-obsidiana.dev`, which the Free plan does not offer. M2 stays on the free plan.

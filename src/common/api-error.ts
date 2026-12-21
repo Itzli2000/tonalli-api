@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /** Machine-readable error codes. Stable: the web app maps each one to Spanish text. */
 export const API_ERROR_CODES = [
@@ -11,15 +11,32 @@ export const API_ERROR_CODES = [
   'RATE_LIMITED',
   'PAYLOAD_TOO_LARGE',
   'INVALID_PAYLOAD',
+  'INVALID_PERIOD',
   'INVALID_HEVY_KEY',
   'HEVY_UNAVAILABLE',
   'HEVY_NOT_CONFIGURED',
   'SYNC_IN_PROGRESS',
+  'STAGE_OVERLAP',
   'INGEST_USER_UNRESOLVED',
   'INTERNAL',
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+/** The stage a new one overlaps. The web writes its sentence with it. */
+export class OverlappedStageDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ format: 'date' })
+  startsOn!: string;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true, description: 'null while it is open.' })
+  endsOn!: string | null;
+}
 
 /** Body of every error the API raises on purpose. */
 export class ApiErrorDto {
@@ -29,6 +46,9 @@ export class ApiErrorDto {
   /** English text for logs and developers; never shown to the user as is. */
   @ApiProperty()
   message!: string;
+
+  @ApiPropertyOptional({ type: OverlappedStageDto, description: 'Only with STAGE_OVERLAP.' })
+  stage?: OverlappedStageDto;
 }
 
 /** An error with a stable code; ApiExceptionFilter turns it into ApiErrorDto. */
@@ -37,6 +57,7 @@ export class ApiError extends HttpException {
     readonly code: ApiErrorCode,
     status: HttpStatus,
     message: string,
+    readonly stage?: OverlappedStageDto,
   ) {
     super(message, status);
   }

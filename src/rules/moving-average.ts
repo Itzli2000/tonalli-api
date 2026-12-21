@@ -2,7 +2,7 @@ import { addDays } from '../common/local-day';
 import { average, DayValue } from './weekly';
 
 const WINDOW_DAYS = 7;
-export const MIN_DAYS_WITH_DATA = 4;
+const MIN_DAYS_WITH_DATA = 4;
 
 /**
  * For each day received, the average of the 7 days that end on it; null with fewer than 4 days with

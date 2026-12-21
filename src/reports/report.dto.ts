@@ -1,0 +1,42 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { StageSummaryDto } from '../stages/stages.dto';
+import { MetricComparisonDto } from './period.dto';
+import { RangeDto } from './series.dto';
+
+export const REPORT_METRICS = [
+  'weight', 'bodyFat', 'steps', 'totalKcal', 'sleepMin', 'vo2max', 'restingHr', 'hrvSdnn', 'strengthSessions', 'sets',
+] as const;
+export type ReportMetricKey = (typeof REPORT_METRICS)[number];
+
+export class ReportSideDto {
+  @ApiProperty({ type: RangeDto, nullable: true, description: 'null with 0 weeks. In first_last, as comparison in the screens.' })
+  range!: RangeDto | null;
+
+  @ApiProperty({ type: 'integer', description: 'Complete weeks used. In first_last, 1 or 0.' })
+  weeks!: number;
+
+  @ApiProperty({ type: StageSummaryDto, nullable: true, description: 'null by periods.' })
+  stage!: StageSummaryDto | null;
+}
+
+export class ReportMetricDto extends MetricComparisonDto {
+  @ApiProperty({ enum: REPORT_METRICS, description: 'sets is "Todas" of Entrenos: each set once.' })
+  key!: ReportMetricKey;
+}
+
+export class ReportDto {
+  @ApiProperty({ format: 'date', description: 'The last complete day in Mexico City.' })
+  asOf!: string;
+
+  @ApiProperty({ enum: ['average', 'first_last'] })
+  kind!: 'average' | 'first_last';
+
+  @ApiProperty({ description: 'Antes.' })
+  before!: ReportSideDto;
+
+  @ApiProperty({ description: 'Ahora.' })
+  now!: ReportSideDto;
+
+  @ApiProperty({ type: [ReportMetricDto], description: 'Always the 10, in this order: ' + REPORT_METRICS.join(', ') + '.' })
+  metrics!: ReportMetricDto[];
+}

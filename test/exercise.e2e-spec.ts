@@ -4,8 +4,11 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { addDays } from '../src/common/local-day';
 import type { SetRow } from '../src/hevy/hevy-mapper';
 import { ExerciseService } from '../src/reports/exercise.service';
+import { DEFAULT_PERIOD } from '../src/reports/period-query';
+import type { PeriodQuery } from '../src/rules/period';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
 import { healthWorkout, hevyWorkout, template } from './fixtures/workouts';
@@ -57,7 +60,12 @@ describe('GET /exercises/:templateId', () => {
     workouts.upsertHevyWorkout(
       user, hevyWorkout(day, day.includes('T') ? day : `${day}T14:00:00Z`, [{ templateId: 'press', sets }]), null,
     );
-  const progress = () => app.get(ExerciseService).exercise(userId, 'press', NOW);
+  const progress = (query: PeriodQuery = DEFAULT_PERIOD) => app.get(ExerciseService).exercise(userId, 'press', query, NOW);
+  const login = async () => {
+    const agent = request.agent(app.getHttpServer());
+    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.208' }).send({ email: EMAIL, password: PASSWORD });
+    return agent;
+  };
 
   it('gives the exercise, its records and its sessions, oldest first', async () => {
     await press('2026-12-10', [warmup(20, 10), lift(40, 9), lift(42.5, 5)]);
@@ -66,6 +74,7 @@ describe('GET /exercises/:templateId', () => {
     expect(await progress()).toEqual({
       templateId: 'press', title: 'Made-up press', primaryMuscle: 'chest', secondaryMuscles: ['triceps'],
       range: { from: '2026-09-25', to: '2026-12-23' },
+      period: { key: '90d', range: { from: '2026-09-25', to: '2026-12-23' }, firstDay: '2026-12-03' },
       lastDay: '2026-12-10',
       records: {
         heaviest: { weightKg: 45, day: '2026-12-03' },
@@ -75,6 +84,10 @@ describe('GET /exercises/:templateId', () => {
       sessions: [
         { workoutId: first, day: '2026-12-03', oneRepMaxKg: 46.7, heaviestKg: 45, volumeKg: 395, isRecord: false },
         { workoutId: second, day: '2026-12-10', oneRepMaxKg: 52, heaviestKg: 42.5, volumeKg: 772.5, isRecord: true },
+      ],
+      points: [
+        { from: '2026-12-03', to: '2026-12-03', unit: 'session', oneRepMaxKg: 46.7, heaviestKg: 45, volumeKg: 395, isRecord: false },
+        { from: '2026-12-10', to: '2026-12-10', unit: 'session', oneRepMaxKg: 52, heaviestKg: 42.5, volumeKg: 772.5, isRecord: true },
       ],
     });
   });
@@ -213,5 +226,84 @@ describe('GET /exercises/:templateId', () => {
 
     await workouts.markHevyWorkoutDeleted(userId, '2026-12-01', new Date());
     expect((await agent.get('/exercises/press')).status).toBe(404);
+  });
+
+  describe('by period', () => {
+    it('changes the range and the sessions, but never the records or the last day', async () => {
+      await press('2025-06-02', [lift(70, 10)]); // the record, outside every period but all
+      await press('2026-01-05', [lift(40, 10)]);
+      await press('2026-12-01', [lift(50, 10)]);
+      await press('2026-12-20', [lift(55, 10)]);
+      const days = async (query: PeriodQuery) => {
+        const { range, sessions, records, lastDay } = await progress(query);
+        expect({ records, lastDay }).toEqual({ records: expect.objectContaining({ oneRepMax: { kg: 93.3, day: '2025-06-02' } }), lastDay: '2026-12-20' });
+        return { range, days: sessions.map(({ day }) => day) };
+      };
+      expect(await days({ key: '7d', compare: false })).toEqual({ range: { from: '2026-12-17', to: '2026-12-23' }, days: ['2026-12-20'] });
+      expect(await days({ key: 'ytd', compare: false })).toEqual({
+        range: { from: '2026-01-01', to: '2026-12-23' },
+        days: ['2026-01-05', '2026-12-01', '2026-12-20'],
+      });
+      expect(await days({ key: 'all', compare: false })).toEqual({
+        range: { from: '2025-06-02', to: '2026-12-23' },
+        days: ['2025-06-02', '2026-01-05', '2026-12-01', '2026-12-20'],
+      });
+      expect((await progress({ key: 'all', compare: false })).period).toEqual({
+        key: 'all', range: { from: '2025-06-02', to: '2026-12-23' }, firstDay: '2025-06-02',
+      });
+    });
+
+    it('a session that beats an older one of the period is not a record when the history has a higher one', async () => {
+      await press('2026-12-01', [lift(60, 10)]);
+      await press('2026-12-18', [lift(45, 10)]);
+      await press('2026-12-20', [lift(50, 10)]);
+      const { sessions } = await progress({ key: '7d', compare: false });
+      expect(sessions.map(({ day, isRecord }) => [day, isRecord])).toEqual([['2026-12-18', false], ['2026-12-20', false]]);
+    });
+
+    it('includes a session of today in every period', async () => {
+      await press('2026-12-24T05:15:00Z', [lift(40, 9)]);
+      for (const key of ['7d', '30d', '90d', 'ytd', 'all'] as const) {
+        expect((await progress({ key, compare: false })).sessions.map(({ day }) => day)).toEqual(['2026-12-23']);
+      }
+    });
+
+    it('groups more than 40 sessions of the period by week', async () => {
+      // 2026-10-05 is a record: a higher 1RM than every earlier session.
+      for (let i = 0; i < 41; i++) await press(addDays('2026-09-25', 2 * i), [lift(i === 5 ? 50 : 40, 9)]);
+      const { sessions, points } = await progress();
+      expect(sessions).toHaveLength(41);
+      expect(points.every(({ unit }) => unit === 'week')).toBe(true);
+      expect(points[0]).toEqual({
+        from: '2026-09-25', to: '2026-09-27', unit: 'week', oneRepMaxKg: 52, heaviestKg: 40, volumeKg: 360, isRecord: false,
+      });
+      expect(points.map(({ isRecord }) => isRecord).slice(0, 4)).toEqual([false, false, true, false]);
+    });
+
+    it('reads the period over HTTP, and refuses compare and a malformed period', async () => {
+      await press('2026-12-20', [lift(40, 9)]);
+      await press('2026-12-01', [lift(40, 9)]);
+      const agent = await login();
+      const res = await agent.get('/exercises/press').query({ period: '7d' });
+      expect(res.status).toBe(200);
+      expect(res.body.period.key).toBe('7d');
+      expect(res.body.sessions).toHaveLength(1);
+      for (const query of ['compare=previous', 'compare=none', 'period=2w', 'period=7d&to=2026-12-23']) {
+        const bad = await agent.get(`/exercises/press?${query}`);
+        expect(bad.status).toBe(400);
+        expect(bad.body.error).toBe('INVALID_PERIOD');
+      }
+    });
+
+    it('custom draws the sessions of its two dates', async () => {
+      await press('2026-11-03', [lift(40, 9)]);
+      await press('2026-11-10', [lift(42.5, 9)]);
+      await press('2026-12-20', [lift(45, 9)]);
+      const result = await progress({ key: 'custom', compare: false, from: '2026-11-04', to: '2026-12-16' });
+      expect(result.range).toEqual({ from: '2026-11-04', to: '2026-12-16' });
+      expect(result.period).toEqual({ key: 'custom', range: { from: '2026-11-04', to: '2026-12-16' }, firstDay: '2026-11-03' });
+      expect(result.sessions.map(({ day }) => day)).toEqual(['2026-11-10']);
+      expect(result.lastDay).toBe('2026-12-20');
+    });
   });
 });

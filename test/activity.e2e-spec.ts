@@ -6,6 +6,8 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { addDays } from '../src/common/local-day';
 import { ActivityService } from '../src/reports/activity.service';
+import { DEFAULT_PERIOD } from '../src/reports/period-query';
+import type { PeriodQuery } from '../src/rules/period';
 import { UserSettingsRepository } from '../src/settings/user-settings.repository';
 import { UsersService } from '../src/users/users.service';
 
@@ -20,7 +22,7 @@ const FIRST_DAY = '2026-09-22'; // 90 days, both included
 
 type Column =
   | 'active_kcal' | 'basal_kcal' | 'total_kcal' | 'steps' | 'exercise_min' | 'sleep_min'
-  | 'resting_hr' | 'hrv_sdnn' | 'vo2max';
+  | 'resting_hr' | 'hrv_sdnn' | 'vo2max' | 'weight_kg';
 
 describe('GET /activity', () => {
   let app: INestApplication;
@@ -52,7 +54,15 @@ describe('GET /activity', () => {
       [user, date, ...Object.values(values)],
     );
   };
-  const activity = () => app.get(ActivityService).activity(userId, NOW);
+  const activity = (query: PeriodQuery = DEFAULT_PERIOD, now = NOW) => app.get(ActivityService).activity(userId, query, now);
+  const login = async () => {
+    const agent = request.agent(app.getHttpServer());
+    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.205' }).send({ email: EMAIL, password: PASSWORD });
+    return agent;
+  };
+  const everyDay = async (from: string, to: string, values: (date: string) => Partial<Record<Column, number>>) => {
+    for (let date = from; date <= to; date = addDays(date, 1)) await day(date, values(date));
+  };
   const valueOn = (series: { points: { date: string; value: number | null }[] }, date: string) =>
     series.points.find((p) => p.date === date)?.value;
 
@@ -127,8 +137,8 @@ describe('GET /activity', () => {
     await day(addDays(FIRST_DAY, -1), { steps: 99999 }); // read for the averages, never part of a bar
     await day(LAST_DAY, { active_kcal: 500.6, steps: 9000, sleep_min: 430 });
     const { activeKcalBars, stepsBars, sleepBars } = await activity();
-    const week = { from: FIRST_DAY, to: '2026-09-28' };
-    const last = { from: LAST_DAY, to: LAST_DAY };
+    const week = { from: FIRST_DAY, to: '2026-09-28', unit: 'week' };
+    const last = { from: LAST_DAY, to: LAST_DAY, unit: 'day' };
     expect([activeKcalBars[0], activeKcalBars.at(-1)]).toEqual([{ ...week, value: 402 }, { ...last, value: 501 }]); // 401.5
     expect([stepsBars[0], stepsBars.at(-1)]).toEqual([{ ...week, value: 5000 }, { ...last, value: 9000 }]);
     expect([sleepBars[0], sleepBars.at(-1)]).toEqual([{ ...week, value: 403 }, { ...last, value: 430 }]); // 402.5
@@ -195,5 +205,137 @@ describe('GET /activity', () => {
   it('sends the goals of the user', async () => {
     await app.get(UserSettingsRepository).update(userId, { stepsGoal: 8000, sleepGoalMin: 450 });
     expect(await activity()).toMatchObject({ stepsGoal: 8000, sleepGoalMin: 450 });
+  });
+
+  describe('by period', () => {
+    // A Wednesday: the last day is Tuesday 2026-12-15 and the last complete week ends on Sunday the 13th.
+    const WEDNESDAY = new Date('2026-12-16T18:00:00Z');
+
+    it('without parameters is 90 days, with the period and without comparisons', async () => {
+      await day('2026-10-01', { steps: 5000 });
+      await day('2026-10-02', { weight_kg: 80 });
+      expect(await activity()).toMatchObject({
+        period: { key: '90d', range: { from: FIRST_DAY, to: LAST_DAY }, firstDay: '2026-10-01' },
+        comparison: null,
+        comparisons: null,
+      });
+    });
+
+    it('7d on a Wednesday draws the days up to yesterday and compares the last complete week', async () => {
+      await everyDay('2026-11-23', '2026-12-15', (date) => ({ steps: date < '2026-12-02' ? 3000 : date < '2026-12-07' ? 6000 : 8000 }));
+      const result = await activity({ key: '7d', compare: true }, WEDNESDAY);
+      const days = { from: '2026-12-09', to: '2026-12-15' };
+      expect(result.period).toEqual({ key: '7d', range: days, firstDay: '2026-11-23' });
+      for (const series of [result.steps, result.stepsAvg7, result.activeKcal, result.sleep]) expect(series.range).toEqual(days);
+      expect(result.stepsBars).toHaveLength(7);
+      expect(result.stepsBars.every(({ unit }) => unit === 'day')).toBe(true);
+      const before = { from: '2026-11-30', to: '2026-12-06' };
+      const now = { from: '2026-12-07', to: '2026-12-13' };
+      expect(result.comparison).toEqual({ kind: 'average', beforeRange: before, nowRange: now });
+      expect(result.comparisons?.steps).toEqual({ status: 'ok', before: 5143, now: 8000, change: 2857, beforeRange: before, nowRange: now });
+      expect(result.comparisons?.sleepMin).toMatchObject({ status: 'no_data_to_compare', before: null });
+    });
+
+    it('the 7-day average of the first day of the period uses the 6 days before it', async () => {
+      const first = addDays(LAST_DAY, -29);
+      for (let back = 0; back < 7; back++) await day(addDays(first, -back), { steps: 1000 * (back + 1) });
+      const { stepsAvg7, steps } = await activity({ key: '30d', compare: false });
+      expect(steps.range.from).toBe(first);
+      expect(stepsAvg7.points[0]).toEqual({ date: first, value: 4000 });
+    });
+
+    it('counts the goals only in the days of the period, and keeps the fixed months and days', async () => {
+      await app.get(UserSettingsRepository).update(userId, { stepsGoal: 8000, sleepGoalMin: 450 });
+      await day(addDays(LAST_DAY, -7), { steps: 9000, sleep_min: 500 }); // the day before the 7 days
+      await day(addDays(LAST_DAY, -6), { steps: 9000, sleep_min: 400 });
+      await day(LAST_DAY, { steps: 7000, sleep_min: 460 });
+      const result = await activity({ key: '7d', compare: false });
+      expect(result.stepsGoalDays).toEqual({ reached: 1, withData: 2 });
+      expect(result.sleepGoalNights).toEqual({ reached: 1, withData: 2 });
+      expect(result.fitnessMonthly).toHaveLength(12);
+      expect(result.last14).toHaveLength(14);
+      expect(result.last14[6]).toMatchObject({ day: addDays(LAST_DAY, -7), steps: 9000 });
+    });
+
+    it('in all, draws months and compares the first week of each metric with its last one', async () => {
+      // A Monday, 15 months before the last day.
+      await everyDay('2025-09-01', '2025-09-07', () => ({ active_kcal: 100, total_kcal: 2000, vo2max: 40 }));
+      await everyDay('2025-09-08', '2025-09-14', () => ({ total_kcal: 2100 }));
+      await everyDay('2026-12-14', '2026-12-20', () => ({ active_kcal: 900, total_kcal: 2500, resting_hr: 60 }));
+      const result = await activity({ key: 'all', compare: true });
+      expect(result.period).toEqual({ key: 'all', range: { from: '2025-09-01', to: LAST_DAY }, firstDay: '2025-09-01' });
+      expect(result.activeKcalBars).toHaveLength(16);
+      expect(result.activeKcalBars.every(({ unit }) => unit === 'month')).toBe(true);
+      const first = { from: '2025-09-01', to: '2025-09-07' };
+      const last = { from: '2026-12-14', to: LAST_DAY };
+      expect(result.comparisons?.totalKcal).toEqual({ status: 'ok', before: 2000, now: 2500, change: 500, beforeRange: first, nowRange: last });
+      expect(result.comparisons?.vo2max).toMatchObject({ status: 'no_data_to_compare', beforeRange: null, nowRange: null });
+      expect(result.comparison).toEqual({ kind: 'first_last', beforeRange: first, nowRange: last });
+    });
+
+    it.each([
+      ['January 1', '2026-01-02T18:00:00Z', 1],
+      ['January 2', '2026-01-03T18:00:00Z', 2],
+    ])('in ytd, on %s, draws its days without a week to compare', async (_, now, length) => {
+      await everyDay('2025-12-20', '2026-01-02', () => ({ steps: 7000 }));
+      const result = await activity({ key: 'ytd', compare: true }, new Date(now));
+      expect(result.steps.points).toHaveLength(length);
+      expect(result.steps.range.from).toBe('2026-01-01');
+      expect(result.comparison).toEqual({ kind: 'first_last', beforeRange: null, nowRange: null });
+      expect(result.comparisons?.steps).toMatchObject({ status: 'no_data_to_compare' });
+    });
+
+    it('answers 200 in every period for a user without data, and reads the query', async () => {
+      const agent = await login();
+      for (const period of ['7d', '30d', '90d', 'ytd', 'all']) {
+        for (const compare of ['previous', 'none']) {
+          const res = await agent.get('/activity').query({ period, compare });
+          expect(res.status).toBe(200);
+          expect(res.body.period).toMatchObject({ key: period, firstDay: null });
+          expect(res.body.comparisons === null).toBe(compare === 'none');
+          expect(res.body.last14).toHaveLength(14);
+        }
+      }
+    });
+
+    it('answers 400 to a malformed period', async () => {
+      const agent = await login();
+      for (const query of ['period=1y', 'compare=yes', 'compare=previous&compare=none']) {
+        const res = await agent.get(`/activity?${query}`);
+        expect(res.status).toBe(400);
+        expect(res.body.error).toBe('INVALID_PERIOD');
+      }
+    });
+
+    it('custom of 90 days draws 13 weekly bars, not those of 90d', async () => {
+      await everyDay(FIRST_DAY, LAST_DAY, () => ({ steps: 7000 }));
+      const result = await activity({ key: 'custom', compare: true, from: FIRST_DAY, to: LAST_DAY });
+      expect(result.period).toEqual({ key: 'custom', range: { from: FIRST_DAY, to: LAST_DAY }, firstDay: FIRST_DAY });
+      expect(result.stepsBars).toHaveLength(13);
+      expect(result.stepsBars.every(({ unit }) => unit === 'week')).toBe(true);
+      expect(result.steps.points).toHaveLength(90);
+      expect(result.comparison).toEqual({
+        kind: 'average',
+        // From a Tuesday, the 90 days hold 12 complete weeks.
+        beforeRange: { from: '2026-07-06', to: '2026-09-27' },
+        nowRange: { from: '2026-09-28', to: LAST_DAY },
+      });
+    });
+
+    it('custom that ends in the past keeps everything inside its dates', async () => {
+      // Days with data before, inside and after the period, which ends a year before yesterday.
+      await everyDay('2025-11-10', '2025-12-20', (date) => ({ steps: date <= '2025-12-02' ? 9000 : 12000, sleep_min: 480 }));
+      await app.get(UserSettingsRepository).update(userId, { stepsGoal: 10000, sleepGoalMin: 450 });
+      const result = await activity({ key: 'custom', compare: false, from: '2025-11-21', to: '2025-12-02' });
+      expect(result.stepsBars).toHaveLength(12);
+      expect(result.stepsBars.every(({ unit }) => unit === 'day')).toBe(true);
+      expect(result.stepsBars.at(-1)).toMatchObject({ from: '2025-12-02', to: '2025-12-02', value: 9000 });
+      for (const series of [result.steps, result.stepsAvg7, result.sleep, result.activeKcal, result.totalKcalAvg7]) {
+        expect(series.points.filter(({ date }) => date < '2025-11-21' || date > '2025-12-02')).toEqual([]);
+      }
+      expect(result.stepsAvg7.points).toHaveLength(12);
+      expect(result.stepsGoalDays).toEqual({ reached: 0, withData: 12 });
+      expect(result.sleepGoalNights).toEqual({ reached: 12, withData: 12 });
+    });
   });
 });

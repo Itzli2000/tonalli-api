@@ -6,7 +6,9 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { addDays } from '../src/common/local-day';
 import { BodyService } from '../src/reports/body.service';
+import { DEFAULT_PERIOD } from '../src/reports/period-query';
 import { HomeService } from '../src/reports/home.service';
+import type { PeriodQuery } from '../src/rules/period';
 import { UserSettingsRepository } from '../src/settings/user-settings.repository';
 import { UsersService } from '../src/users/users.service';
 
@@ -47,7 +49,12 @@ describe('GET /body', () => {
     db.query('INSERT INTO daily_summary (user_id, day, weight_kg, body_fat_pct) VALUES ($1, $2, $3, $4)', [
       user, date, weight, bodyFat,
     ]);
-  const body = () => app.get(BodyService).body(userId, NOW);
+  const body = (query: PeriodQuery = DEFAULT_PERIOD, now = NOW) => app.get(BodyService).body(userId, query, now);
+  const login = async () => {
+    const agent = request.agent(app.getHttpServer());
+    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.204' }).send({ email: EMAIL, password: PASSWORD });
+    return agent;
+  };
 
   it('answers 401 without a session', async () => {
     expect((await request(app.getHttpServer()).get('/body')).status).toBe(401);
@@ -74,8 +81,8 @@ describe('GET /body', () => {
     await day('2026-12-21', 70, 10);
     const { asOf, weight, bodyFat } = await body();
     expect(asOf).toBe('2026-12-22');
-    expect(weight.series.range).toEqual({ from: FIRST_WEEK, to: '2026-12-20' });
-    expect(weight.series.points.map((p) => p.value)).toEqual([80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92]);
+    expect(weight.series?.range).toEqual({ from: FIRST_WEEK, to: '2026-12-20' });
+    expect(weight.series?.points.map((p) => p.value)).toEqual([80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92]);
     expect(weight).toMatchObject({
       latest: { value: 92, weekStart: LAST_WEEK, lowConfidence: true },
       average: 86,
@@ -106,8 +113,8 @@ describe('GET /body', () => {
   it('a week with weight and no body fat is a gap only in body fat', async () => {
     for (let week = 0; week < 13; week++) await day(addDays(FIRST_WEEK, 7 * week), 80, week === 5 ? null : 25);
     const { weight, bodyFat } = await body();
-    expect(weight.series.gaps).toEqual([]);
-    expect(bodyFat.series.gaps).toEqual([
+    expect(weight.series?.gaps).toEqual([]);
+    expect(bodyFat.series?.gaps).toEqual([
       { from: '2026-10-26', to: '2026-11-01', kind: 'no_weigh_ins', label: 'Sin mediciones, 1 semana' },
     ]);
   });
@@ -129,6 +136,181 @@ describe('GET /body', () => {
     for (let i = 0; i < 100; i += 3) await day(addDays('2026-12-22', -i), 80 + (i % 7) / 10);
     const { weightSeries } = await app.get(HomeService).home(userId, NOW);
     expect(weightSeries.points.every((p) => p.value !== null)).toBe(true);
-    expect((await body()).weight.series.points.slice(-12)).toEqual(weightSeries.points);
+    expect((await body()).weight.series?.points.slice(-12)).toEqual(weightSeries.points);
+  });
+
+  describe('by period', () => {
+    const RANGE_90D = { from: FIRST_WEEK, to: '2026-12-20' };
+    const BEFORE_90D = { from: '2026-06-22', to: '2026-09-20' };
+
+    it('without parameters is 90 days, with the period and without comparison or context', async () => {
+      await day('2026-09-02', 80, 25);
+      const result = await body();
+      expect(result).toMatchObject({
+        period: { key: '90d', range: RANGE_90D, firstDay: '2026-09-02' },
+        comparison: null,
+        weight: { context: null, comparison: null },
+        bodyFat: { context: null, comparison: null },
+      });
+    });
+
+    it('7d is the last complete week, with the four weeks before as context', async () => {
+      for (let week = 0; week < 13; week++) await day(addDays(FIRST_WEEK, 7 * week), 80 + week);
+      await day('2026-12-16', 93);
+      const { period, weight } = await body({ key: '7d', compare: false });
+      expect(period.range).toEqual({ from: LAST_WEEK, to: '2026-12-20' });
+      expect(weight.series?.points).toEqual([{ date: LAST_WEEK, value: 92.5, lowConfidence: true }]);
+      expect(weight).toMatchObject({ average: 92.5, usualRange: null });
+      expect(weight.context).toEqual({
+        range: { from: '2026-11-16', to: '2026-12-13' },
+        points: [88, 89, 90, 91].map((value, i) => ({ date: addDays('2026-11-16', 7 * i), value, lowConfidence: true })),
+        gaps: [],
+      });
+    });
+
+    it('compares 90 days with the 13 weeks before them, day by day', async () => {
+      // Antes: 93 every Monday and on its last Sunday. Ahora: 88 on its first Monday, then 92.
+      for (let week = 0; week < 13; week++) await day(addDays(BEFORE_90D.from, 7 * week), 93);
+      await day(BEFORE_90D.to, 93);
+      for (let week = 0; week < 13; week++) await day(addDays(FIRST_WEEK, 7 * week), week === 0 ? 88 : 92);
+      // Body fat: 3 weeks before, 4 are needed.
+      for (let week = 0; week < 3; week++) await db.query('UPDATE daily_summary SET body_fat_pct = 25 WHERE user_id = $1 AND day = $2', [userId, addDays(BEFORE_90D.from, 7 * week)]);
+      for (let week = 0; week < 13; week++) await db.query('UPDATE daily_summary SET body_fat_pct = 24 WHERE user_id = $1 AND day = $2', [userId, addDays(FIRST_WEEK, 7 * week)]);
+
+      const { comparison, weight, bodyFat } = await body({ key: '90d', compare: true });
+      expect(comparison).toEqual({ kind: 'average', beforeRange: BEFORE_90D, nowRange: RANGE_90D });
+      expect(weight.comparison).toEqual({ status: 'ok', before: 93, now: 91.7, change: -1.3, beforeRange: BEFORE_90D, nowRange: RANGE_90D });
+      expect(weight.comparison?.now).toBe(weight.average);
+      expect([weight.context, bodyFat.context]).toEqual([null, null]);
+      expect(bodyFat.comparison).toEqual({
+        status: 'no_data_to_compare', before: null, now: null, change: null, beforeRange: BEFORE_90D, nowRange: RANGE_90D,
+      });
+    });
+
+    it('in all, starts on the week of the first weight or body fat, and compares the first week with the last', async () => {
+      await db.query('INSERT INTO daily_summary (user_id, day, steps) VALUES ($1, $2, 9000)', [userId, '2026-01-01']);
+      await day('2026-08-12', null, 26);
+      await day('2026-09-02', 82);
+      await day('2026-11-03', 81, 25.5);
+      await day('2026-12-15', 80);
+      const { period, comparison, weight, bodyFat } = await body({ key: 'all', compare: true });
+      expect(period).toEqual({ key: 'all', range: { from: '2026-08-10', to: '2026-12-20' }, firstDay: '2026-08-12' });
+      expect(weight.series?.points).toHaveLength(19);
+      expect(weight.comparison).toMatchObject({ before: 82, now: 80, change: -2, beforeRange: { from: '2026-08-31', to: '2026-09-06' }, nowRange: { from: LAST_WEEK, to: '2026-12-20' } });
+      expect(bodyFat.comparison).toMatchObject({ before: 26, now: 25.5, change: -0.5, beforeRange: { from: '2026-08-10', to: '2026-08-16' } });
+      expect(comparison).toEqual({ kind: 'first_last', beforeRange: { from: '2026-08-10', to: '2026-08-16' }, nowRange: { from: LAST_WEEK, to: '2026-12-20' } });
+    });
+
+    it('in the first days of January, has no complete week of the year and does not fail', async () => {
+      await day('2025-12-29', 80, 25);
+      const result = await body({ key: 'ytd', compare: true }, new Date('2026-01-04T18:00:00Z'));
+      expect(result).toMatchObject({
+        asOf: '2026-01-03',
+        period: { key: 'ytd', range: null, firstDay: '2025-12-29' },
+        comparison: { kind: 'first_last', beforeRange: null, nowRange: null },
+        weight: { latest: null, average: null, usualRange: null, series: null, context: null },
+        bodyFat: { latest: null, average: null, change: null, series: null, context: null },
+      });
+      expect(result.weight.comparison).toEqual({ status: 'no_data_to_compare', before: null, now: null, change: null, beforeRange: null, nowRange: null });
+    });
+
+    it('answers 200 in every period for a user without data, and reads the query', async () => {
+      const agent = await login();
+      for (const period of ['7d', '30d', '90d', 'ytd', 'all']) {
+        for (const compare of ['previous', 'none']) {
+          const res = await agent.get('/body').query({ period, compare });
+          expect(res.status).toBe(200);
+          expect(res.body.period).toMatchObject({ key: period, firstDay: null });
+          expect(res.body.comparison === null).toBe(compare === 'none');
+        }
+      }
+    });
+
+    describe('stages', () => {
+      const stage = (name: string, startsOn: string, endsOn: string | null, user = userId) =>
+        db.query(`INSERT INTO stages (user_id, name, kind, starts_on, ends_on) VALUES ($1, $2, 'other', $3, $4)`, [user, name, startsOn, endsOn]);
+      const named = (name: string, startsOn: string, endsOn: string | null) => ({ id: expect.any(String), name, kind: 'other', startsOn, endsOn });
+
+      it('has the stages that touch the weeks of the period, oldest first, with their real dates and no note', async () => {
+        const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
+        await stage('Etapa C', '2026-12-20', '2026-12-20'); // its only day is the last day of the period
+        await stage('Etapa A', '2026-08-03', FIRST_WEEK); // its last day is the first day of the period
+        await stage('Etapa B', '2026-10-05', '2026-11-01');
+        await stage('Etapa futura', '2027-01-04', null);
+        await stage('Etapa ajena', '2026-10-01', null, other);
+        await db.query(`UPDATE stages SET note = 'Nota inventada' WHERE name = 'Etapa B'`);
+        expect((await body()).stages).toEqual([
+          named('Etapa A', '2026-08-03', FIRST_WEEK),
+          named('Etapa B', '2026-10-05', '2026-11-01'),
+          named('Etapa C', '2026-12-20', '2026-12-20'),
+        ]);
+      });
+
+      it('leaves out one that ends the day before the period and one that starts after it', async () => {
+        await stage('Etapa antes', '2026-06-01', '2026-09-20');
+        await stage('Etapa futura', '2026-12-21', null);
+        expect((await body()).stages).toEqual([]);
+      });
+
+      it('has an open stage that started before the period', async () => {
+        await stage('Etapa A', '2026-01-05', null);
+        expect((await body({ key: '30d', compare: false })).stages).toEqual([named('Etapa A', '2026-01-05', null)]);
+      });
+
+      it('has none in 7d, or in a period without a complete week', async () => {
+        await stage('Etapa A', '2025-12-01', null);
+        expect((await body({ key: '7d', compare: false })).stages).toEqual([]);
+        expect((await body({ key: 'ytd', compare: false }, new Date('2026-01-04T18:00:00Z'))).stages).toEqual([]);
+        expect((await body({ key: '90d', compare: false })).stages).toHaveLength(1);
+      });
+
+      it('answers them over HTTP', async () => {
+        await stage('Etapa A', '2026-10-05', null);
+        const res = await (await login()).get('/body');
+        expect(res.body.stages).toEqual([named('Etapa A', '2026-10-05', null)]);
+      });
+    });
+
+    it('answers 400 to a malformed period', async () => {
+      const agent = await login();
+      for (const query of ['period=x', 'compare=yes', 'period=7d&period=30d', 'period=30d&from=2026-01-01']) {
+        const res = await agent.get(`/body?${query}`);
+        expect(res.status).toBe(400);
+        expect(res.body.error).toBe('INVALID_PERIOD');
+      }
+    });
+
+    it('custom takes the complete weeks inside its dates, against as many before', async () => {
+      for (let week = 0; week < 13; week++) await day(addDays(FIRST_WEEK, 7 * week), 80 + week);
+      const query = { key: 'custom' as const, compare: true, from: '2026-11-04', to: '2026-12-16' };
+      const { period, comparison, weight } = await body(query);
+      const now = { from: '2026-11-09', to: '2026-12-13' };
+      const before = { from: '2026-10-05', to: '2026-11-08' };
+      expect(period).toEqual({ key: 'custom', range: now, firstDay: FIRST_WEEK });
+      expect(weight.series?.points).toHaveLength(5);
+      expect(comparison).toEqual({ kind: 'average', beforeRange: before, nowRange: now });
+      expect(weight.comparison).toEqual({ status: 'ok', before: 84, now: 89, change: 5, beforeRange: before, nowRange: now });
+    });
+
+    it('custom without a complete week answers 200 with nulls and no ranges to compare', async () => {
+      await day('2026-12-16', 80);
+      const result = await body({ key: 'custom', compare: true, from: '2026-12-16', to: '2026-12-16' });
+      expect(result).toMatchObject({
+        period: { key: 'custom', range: null },
+        comparison: { kind: 'average', beforeRange: null, nowRange: null },
+        weight: { series: null, average: null, comparison: { status: 'no_data_to_compare', beforeRange: null, nowRange: null } },
+      });
+    });
+
+    it('reads custom over HTTP, and refuses its bad dates', async () => {
+      const agent = await login();
+      const ok = await agent.get('/body').query({ period: 'custom', from: '2026-11-04', to: '2026-12-16', compare: 'previous' });
+      expect([ok.status, ok.body.period.key]).toEqual([200, 'custom']);
+      // Today is 2026-12-23 in Mexico City; the tests run on their own date, so only bad shapes are asked here.
+      for (const query of ['period=custom', 'period=custom&from=2026-11-04', 'period=custom&from=2026-02-30&to=2026-03-04', 'period=custom&from=2026-12-16&to=2026-11-04']) {
+        const res = await agent.get(`/body?${query}`);
+        expect([query, res.status, res.body.error]).toEqual([query, 400, 'INVALID_PERIOD']);
+      }
+    });
   });
 });

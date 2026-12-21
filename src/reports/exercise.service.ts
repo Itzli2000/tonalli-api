@@ -1,10 +1,13 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ApiError } from '../common/api-error';
-import { addDays, toLocalDay } from '../common/local-day';
+import { toLocalDay } from '../common/local-day';
 import { epley } from '../rules/one-rep-max';
 import { bestSet, type TrainingSet, volumeKg, workingSets } from '../rules/sets';
+import { exercisePoints } from '../rules/exercise-points';
+import { exerciseRange, type PeriodQuery } from '../rules/period';
 import { round } from '../rules/weekly';
+import { DEFAULT_PERIOD } from './period-query';
 import type { ExerciseDto, ExerciseRecordsDto, ExerciseSessionDto } from './exercise.dto';
 
 interface SessionRow {
@@ -19,14 +22,12 @@ interface Lift extends TrainingSet {
   reps: number;
 }
 
-const DAYS = 90;
-
-/** Ejercicio: the records of one exercise and its last 90 days, today included. */
+/** Ejercicio: the records of one exercise and its sessions of the period, today included. */
 @Injectable()
 export class ExerciseService {
   constructor(private readonly db: DataSource) {}
 
-  async exercise(userId: string, templateId: string, now = new Date()): Promise<ExerciseDto> {
+  async exercise(userId: string, templateId: string, query: PeriodQuery = DEFAULT_PERIOD, now = new Date()): Promise<ExerciseDto> {
     // Postgres refuses this character in a text, so it would be a 500.
     if (templateId.includes('\0')) throw exerciseNotFound();
     const [[template], rows] = await Promise.all([
@@ -54,15 +55,19 @@ export class ExerciseService {
     ]);
     if (!template || !rows.length) throw exerciseNotFound();
 
-    const to = toLocalDay(now);
-    const from = addDays(to, 1 - DAYS);
+    const firstDay = rows[0].day;
+    const range = exerciseRange(query, toLocalDay(now), firstDay);
     const { sessions, records } = progress(rows);
+    // Records and isRecord come from the whole history: the period only chooses what is drawn.
+    const shown = sessions.filter(({ day }) => day >= range.from && day <= range.to);
     return {
       ...template,
-      range: { from, to },
+      range,
+      period: { key: query.key, range, firstDay },
       lastDay: rows[rows.length - 1].day,
       records,
-      sessions: sessions.filter(({ day }) => day >= from),
+      sessions: shown,
+      points: exercisePoints(shown, range),
     };
   }
 }

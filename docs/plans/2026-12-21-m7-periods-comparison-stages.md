@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status:** the design is approved (2026-12-21). Nothing is built. **[B1] to [B6]** in a title are the boards of Task 0 that block the task: without Itzli's OK on them, do not start it.
+> **Status:** the design is approved (2026-12-21). The boxes say what is built. **[B1] to [B6]** were the boards of Task 0 that blocked some tasks. Itzli approved all of them on 2026-12-21, and their decisions are in design 7.5.
 
 **Goal:** choose the period of Cuerpo, Actividad and Entrenos, see what changed against the period before, and compare two stages.
 
@@ -41,15 +41,15 @@
 
 ## Order
 
-| Group | Tasks | Can start | Blocked by a board |
+| Group | Tasks | Can start | Boards |
 |---|---|---|---|
 | Before any code | 0 | Now | — |
 | API: rules and screens | 1 to 7 | After the branches of Task 0 | No |
 | API: stages and report | 8 to 12 | 8 at once; the rest in order | No |
 | Web: base | 13 to 16 | 13 and 16 at once; 14 after Task 12 | No |
 | Web: Cuerpo | 17 to 19 | After 13 to 16 | No |
-| Web: Actividad, Entrenos, Ejercicio | 20 to 23 | After 17 | **B1, B2, B3, B5** |
-| Web: stages and report | 24 to 28 | 24 after 14; 26 after 17; 28 after 17, 20 to 22 and 26 | **B4, B5, B6** |
+| Web: Actividad, Entrenos, Ejercicio | 20 to 23 | After 17 | B1, B2, B3, B5: approved 2026-12-21 |
+| Web: stages and report | 24 to 28 | 24 after 14; 26 after 17; 28 after 17, 20 to 22 and 26 | B4, B5, B6: approved 2026-12-21 |
 | Dates of your choice | 29, 30 | After everything above | No |
 | Close | 31, 32 | Last | — |
 
@@ -67,8 +67,8 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 
 ## Task 0 (before any code): boards, branches and one check in production
 
-- [ ] **Step 1 (Itzli):** merge the PR with the design and this plan. Then create `feat/m7` from a fresh `main` in both repos.
-- [ ] **Step 2: can `btree_gist` be created in Railway's Postgres?** Read-only, from the `tonalli-api` folder. It lists what the server offers and creates nothing:
+- [x] **Step 1 (Itzli):** merge the PR with the design and this plan. Then create `feat/m7` from a fresh `main` in both repos. Branches created 2026-12-21.
+- [x] **Step 2: can `btree_gist` be created in Railway's Postgres?** Read-only, from the `tonalli-api` folder. It lists what the server offers and creates nothing:
 
   ```bash
   railway ssh --service Postgres -- sh -c 'psql -U "$PGUSER" -d "$PGDATABASE" -tAc "SELECT name, version, trusted, superuser FROM pg_available_extension_versions"' | grep btree_gist
@@ -76,7 +76,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   ```
 
   Good: one line for `btree_gist`, and it is trusted (`t` in the third column) or the user is a superuser. The API must connect with that same user: compare only the user name of its `DATABASE_URL`, and do not print the variable. **If it is not there, stop and tell Itzli before Task 8:** without it the constraint of design 8.4 does not exist, and the lock alone would be the only guarantee.
-- [ ] **Step 3:** draw these boards in the canvas, with made-up data, in both themes. They are design 7.4:
+
+  2026-12-21: `btree_gist` is available in production and trusted, and the user of the database is a superuser.
+- [x] **Step 3:** draw these boards in the canvas, with made-up data, in both themes. They are design 7.4:
 
   | Board | What it draws | Blocks |
   |---|---|---|
@@ -87,7 +89,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   | **B5** | Actividad, Entrenos and the Etapas card at 1280 px | 20, 21, 22, 24, 25 |
   | **B6** | "Comparar" off with "Ver informe" visible, 390 and 1280 px, also over an empty period | 28 |
 
-- [ ] **Step 4 (Itzli):** approve them. Each board blocks only its tasks. **Tasks 1 to 19 need no board.** If he changes one, write the change in the design before its task.
+- [x] **Step 4 (Itzli):** approve them. Each board blocks only its tasks. **Tasks 1 to 19 need no board.** If he changes one, write the change in the design before its task.
+
+  2026-12-21: Itzli approved B1 to B6, with every recommendation. What they decided is in design 7.5.
 
 **Done when:** the result of Step 2 is written here, and each board has its date of approval.
 
@@ -120,7 +124,7 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Produces, in `period-query.ts`: `parsePeriodQuery(query: Record<string, unknown>, options?: { compare?: boolean }): PeriodQuery`. Without parameters, `{ key: '90d', compare: false }`. With `compare: false` in the options, the default, a `compare` in the query is refused.
 - `weeks` is `null` without a complete week. `previous` is `null` in `ytd` and `all`, and without weeks.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - The table of design 5.2, rows `7d`, `30d`, `90d` and `ytd`, with `asOf` 2026-06-16.
   - Today Sunday 2026-06-14 (`asOf` 06-13) → `7d` is 06-01 to 06-07. Today Monday 06-15 (`asOf` 06-14) → 06-08 to 06-14.
   - `ytd` with `asOf` 2026-01-01 → `days` is one day, `weeks: null`. With `asOf` 2026-01-10 → `weeks: null`; with 2026-01-11 → 01-05 to 01-11. With `asOf` 2025-12-31 (today is January 1) → the year is 2025.
@@ -129,8 +133,8 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   - `exerciseRange`: `7d` ends today; `ytd` starts on January 1 of the year of today.
   - `completeWeeks`: Monday to Sunday → itself; Wednesday to Wednesday → what is inside; six days → `null`.
   - `parsePeriodQuery`: `period=8d`, an empty one, a repeated one (an array), `compare=yes`, `compare` when refused, and `from` or `to` with any of these keys → `INVALID_PERIOD`, 400. `compare=none` → `false`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count the current week as complete), all checks.
-- [ ] **Step 5: PR** `feat: turn a period into its days and weeks`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count the current week as complete), all checks.
+- [x] **Step 5: PR** `feat: turn a period into its days and weeks`.
 
 ### Task 2 (API): before, now and change
 
@@ -158,7 +162,7 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   function comparedRanges(all: Compared[]): { beforeRange: DayRange | null; nowRange: DayRange | null };  // for first_last, design 8.2
   ```
 
-- [ ] **Step 1: Failing tests:** every line of the worked examples of design 6.2 is a case, and also:
+- [x] **Step 1: Failing tests:** every line of the worked examples of design 6.2 is a case, and also:
   - Every column of its table, exactly at the limit and one week below; the two sides with different `N`; a side without weeks → `no_data_to_compare`.
   - 3 and 4 days of steps in a week → without data and with data. The average uses also the days of a week that did not reach 4.
   - The average is by days: a week with 1 weigh-in of 90 and a week with 3 of 86 → 87.
@@ -166,8 +170,8 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   - `first_last`: a metric that starts later finds its own first week; one week with data → `no_data_to_compare` with both ranges `null`; a last week older than `L`; workouts of one week, not averaged.
   - `compareCounts`: 12 sessions in the 6 weeks that exist and 39 in 13 → 2.0 and 3.0. No status `ok` → `rows: []`.
   - `comparedRanges`: the earliest and the latest week of those with `ok`; none → both `null`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation checks (the change from the exact figures; divide by `N` and not by the weeks with data), all checks, 100% branches in `src/rules/`.
-- [ ] **Step 5: PR** `feat: compare two ranges by complete weeks`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation checks (the change from the exact figures; divide by `N` and not by the weeks with data), all checks, 100% branches in `src/rules/`.
+- [x] **Step 5: PR** `feat: compare two ranges by complete weeks`.
 
 ### Task 3 (API): the bars of any period
 
@@ -176,9 +180,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 
 **Interfaces:**
 - Produces: `ActivityBar` gains `unit: 'day' | 'week' | 'month'`, also in `ActivityBarDto`. `activityBars(days: DayValue[], as90d: boolean): ActivityBar[]`: with `true`, the 9 weeks and 27 days of today; with `false`, the rule of design 5.3. The service passes `true` until Task 5.
-- [ ] **Step 1: Failing tests:** 7, 30 and 31 days → one bar per day. 32 → 5 weekly bars, the first one of 4 days, the last one ending on the last day. 90 with `false` → 13 weekly; 90 with `true` → the same bars as today, now with `unit`. 182 → 26 weekly; 183 → monthly, with the first and the last month cut by the period. A first week of 4 days needs 2 with data and a whole one 4; a month of 31 needs 16.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count the weeks from the first day), all checks.
-- [ ] **Step 5: PR** `feat: group the activity bars by day, week or month`.
+- [x] **Step 1: Failing tests:** 7, 30 and 31 days → one bar per day. 32 → 5 weekly bars, the first one of 4 days, the last one ending on the last day. 90 with `false` → 13 weekly; 90 with `true` → the same bars as today, now with `unit`. 182 → 26 weekly; 183 → monthly, with the first and the last month cut by the period. A first week of 4 days needs 2 with data and a whole one 4; a month of 31 needs 16.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count the weeks from the first day), all checks.
+- [x] **Step 5: PR** `feat: group the activity bars by day, week or month`.
 
 ### Task 4 (API): `GET /body` by period
 
@@ -193,15 +197,15 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - `BodyService.body(userId: string, query: PeriodQuery = DEFAULT_PERIOD, now = new Date())`, with `DEFAULT_PERIOD = { key: '90d', compare: false }` exported by `period-query.ts`. The calls with `now` as second argument in `test/` move it to the third place; what they expect does not change.
 - The days read go from the earliest range needed (`previous`, or the 4 weeks before in `7d`) to `asOf`.
 
-- [ ] **Step 1: Failing e2e tests:**
+- [x] **Step 1: Failing e2e tests:**
   - Without parameters: every test of today passes, and there is `period`, `comparison: null` and `context: null`.
   - `7d` → one point, `context` with the four weeks before in the shape of `series`, `usualRange: null`. Other periods → `context: null`.
   - `compare=previous` in `90d`: a made-up history gives the shape of design 8.2, `now` equals `average`, and `now − before` is `change`.
   - `ytd` with `asOf` 2026-01-03 → 200, `series: null`, `period.range: null`, and no crash.
   - `all` starts at the first week with weight or body fat. A user without data, in every period → 200 with nulls and `firstDay: null`.
   - `?period=x` → 400 `INVALID_PERIOD`; no session → 401.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement; `weeklySeries()` answers `null` with an empty list. **Step 4:** mutation check (compare against the 13 weeks before, but in days from `asOf`), all checks.
-- [ ] **Step 5: PR** `feat: serve body by period with its comparison`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement; `weeklySeries()` answers `null` with an empty list. **Step 4:** mutation check (compare against the 13 weeks before, but in days from `asOf`), all checks.
+- [x] **Step 5: PR** `feat: serve body by period with its comparison`.
 
 *`stages` joins this route in Task 10.*
 
@@ -214,15 +218,15 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: Tasks 1 to 4.
 - Produces: `ActivityService.activity(userId, query = DEFAULT_PERIOD, now = new Date())`; `comparisons: Record<'totalKcal' | 'steps' | 'sleepMin' | 'vo2max' | 'restingHr' | 'hrvSdnn', MetricComparisonDto> | null`.
 
-- [ ] **Step 1: Failing e2e tests:**
+- [x] **Step 1: Failing e2e tests:**
   - Without parameters: the series, bars, goals, months and table of today.
   - `7d` on a Wednesday → the days reach yesterday and `nowRange` ends on the last Sunday.
   - The 7-day average of the first day of any period uses the 6 days before it.
   - Goals count only the days of the period. `fitnessMonthly` has 12 months and `last14` 14 days in every period.
   - `all` → monthly bars with `unit: 'month'`. The total of the comparison is `total_kcal`, not the active one.
   - `ytd` on January 1 and 2, and a user without data in every period → 200.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count the goals over all the days read), all checks.
-- [ ] **Step 5: PR** `feat: serve activity by period with its comparison`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count the goals over all the days read), all checks.
+- [x] **Step 5: PR** `feat: serve activity by period with its comparison`.
 
 ### Task 6 (API): `GET /training` by period
 
@@ -237,15 +241,15 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   - `setWeeks(db, userId, range: DayRange): Promise<WeekCounts<'all' | MuscleGroup>[]>`: from the week of the first Hevy workout on. `all` counts each `normal` and `failure` set once.
 - `TrainingService.training(userId, query = DEFAULT_PERIOD, now = new Date())`; `workoutsComparison` and `setsComparison`, `null` without `compare`.
 
-- [ ] **Step 1: Failing e2e tests:**
+- [x] **Step 1: Failing e2e tests:**
   - Without parameters: the tests of today, except the one that expects `muscles: null` with an old Hevy history and no sets in 13 weeks. Now it is `weeks: 13` and six groups at 0 (P11). Without any Hevy workout it is still `null`.
   - `muscles.groups` of the period are the "Ahora" of `setsComparison` in `7d`, `30d` and `90d`.
   - A set of chest with triceps and shoulders → `all` 1, chest 1, arms 0.5, shoulders 0.5. A set of "Otro" is in `all`.
   - `setsComparison.rows`: `all` first, then the order of `muscles.groups`, and `other` only if one side is above 0.
   - The week in which the history starts, with fewer than 7 days, does not count for workouts.
   - Months: 6 in `7d`, `30d` and `90d`; in `ytd`, January to the month of `asOf`; 12 in `all`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (`all` as the sum of the groups), all checks.
-- [ ] **Step 5: PR** `feat: serve training by period with its comparison`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (`all` as the sum of the groups), all checks.
+- [x] **Step 5: PR** `feat: serve training by period with its comparison`.
 
 ### Task 7 (API): `GET /exercises/:templateId` by period
 
@@ -256,9 +260,11 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `exerciseRange` and `parsePeriodQuery` (Task 1), `PeriodDto` (Task 4). `firstDay` is the first session of the exercise.
 - Produces: `ExerciseService.exercise(userId, templateId, query = DEFAULT_PERIOD, now = new Date())`.
 
-- [ ] **Step 1: Failing e2e tests:** `7d`, `ytd` and `all` change `range` and `sessions`; `records` and `lastDay` are the same in every period; a session that beat an older one outside the period is not a record because of the cut; a session of today is in all of them; `compare` → 400.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (records from the sessions of the period), all checks.
-- [ ] **Step 5: PR** `feat: serve an exercise by period`.
+- [x] **Step 1: Failing e2e tests:** `7d`, `ytd` and `all` change `range` and `sessions`; `records` and `lastDay` are the same in every period; a session that beat an older one outside the period is not a record because of the cut; a session of today is in all of them; `compare` → 400.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (records from the sessions of the period), all checks.
+- [x] **Step 5: PR** `feat: serve an exercise by period`.
+
+  2026-12-21: with board B3 approved, the route also sends `points`, grouped by week above 40 sessions and by month above 40 weeks (design 7.4). Each point says whether it holds a record (`isRecord`), decided on 2026-12-21.
 
 ---
 
@@ -279,7 +285,7 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - `ApiErrorDto.stage?: { id; name; startsOn; endsOn }`, only with `STAGE_OVERLAP`. `ApiError` takes it as a fourth, optional argument, and the filter sends it.
 - The table is the SQL of design 8.4. `down()` drops the table and leaves the extension.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `parseNewStage`: each limit of design 8.4 and one step past it; a name with spaces around; February 30; an empty note → `null`; an unknown field.
   - `GET` → newest first, and `[]` without any. `POST` → 201 with the stage.
   - One that ends on the 26th and one that starts on the 27th → both saved; both on the 26th → 409. A second open one → 409. `stage` is the earliest one that overlaps, and its name is not in `message`.
@@ -287,8 +293,10 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   - The constraint alone, with an `INSERT` that goes around the repository → `23P01`.
   - Another user's stage: not in the list, not an overlap, and 404 on delete. Unknown and malformed id → 404.
   - No session → 401. Wrong `Origin` in `POST` and `DELETE` → 403.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement, with the lock of design 8.4 in every write and `23P01` turned into the same 409. **Step 4:** mutation checks (`'[)'` in the range; no lock), all checks, and the migration down and up.
-- [ ] **Step 5: PR** `feat: save the stages of the process`. If it passes the size limit, split it in two: the table with `GET` and `DELETE`, then `POST`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement, with the lock of design 8.4 in every write and `23P01` turned into the same 409. **Step 4:** mutation checks (`'[)'` in the range; no lock), all checks, and the migration down and up.
+- [x] **Step 5: PR** `feat: save the stages of the process`. If it passes the size limit, split it in two: the table with `GET` and `DELETE`, then `POST`.
+
+  2026-12-21: it was split into #75 (the table with `GET` and `DELETE`) and #76 (`POST`).
 
 ### Task 9 (API): edit a stage, and close the one before
 
@@ -298,9 +306,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 **Interfaces:**
 - Produces: `PATCH /stages/:id`; `closeStageId` in `POST`. `parseStagePatch(body: unknown): Partial<StageInput>`. `create(userId, input, closeStageId?)`, `update(userId, id, patch)`.
 
-- [ ] **Step 1: Failing tests:** only the fields sent change; `null` clears `endsOn` and `note`; an `endsOn` before the saved `startsOn` → 422; a stage keeps its own dates → 200; moving it over another → 409. `closeStageId`: closes the day before and creates; if the new one overlaps a third, 409 and the old one is still open; already closed → decided by the overlap; of another user, unknown or malformed → 404 and nothing is created; in `PATCH` → 422. Wrong `Origin` in `PATCH` → 403.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement, in one transaction. **Step 4:** mutation check (close outside the transaction), all checks.
-- [ ] **Step 5: PR** `feat: edit a stage and close the previous one`.
+- [x] **Step 1: Failing tests:** only the fields sent change; `null` clears `endsOn` and `note`; an `endsOn` before the saved `startsOn` → 422; a stage keeps its own dates → 200; moving it over another → 409. `closeStageId`: closes the day before and creates; if the new one overlaps a third, 409 and the old one is still open; already closed → decided by the overlap; of another user, unknown or malformed → 404 and nothing is created; in `PATCH` → 422. Wrong `Origin` in `PATCH` → 403.
+- [x] **Step 2:** watch them fail. **Step 3:** implement, in one transaction. **Step 4:** mutation check (close outside the transaction), all checks.
+- [x] **Step 5: PR** `feat: edit a stage and close the previous one`.
 
 ### Task 10 (API): the stages of the period in `/body`
 
@@ -311,9 +319,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: Tasks 4 and 8.
 - Produces: `StagesRepository.touching(userId, range: DayRange): Promise<Stage[]>`, oldest first; `BodyDto.stages`, without the note.
 
-- [ ] **Step 1: Failing e2e tests:** one that touches only the first or the last day is in; one that ends the day before is not; they keep their real dates; a future one is not in; `7d` and a period without weeks → `[]`; another user's never.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (drop the `user_id` filter), all checks.
-- [ ] **Step 5: PR** `feat: add the stages to body`.
+- [x] **Step 1: Failing e2e tests:** one that touches only the first or the last day is in; one that ends the day before is not; they keep their real dates; a future one is not in; `7d` and a period without weeks → `[]`; another user's never.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (drop the `user_id` filter), all checks.
+- [x] **Step 5: PR** `feat: add the stages to body`.
 
 ### Task 11 (API): `GET /report` by period
 
@@ -325,12 +333,12 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `resolvePeriod`, `scopeOf`, `compareDays`, `compareCounts`, `comparedRanges`, `workoutWeeks`, `setWeeks`. For `all`, `firstDay` is the first row of `daily_summary`.
 - Produces: `GET /report` → `ReportDto` as design 8.3, with `stage: null`. `ReportService.byPeriod(userId, query, now = new Date())`, over a private `metrics(userId, scope: Scope)` that Task 12 also uses.
 
-- [ ] **Step 1: Failing e2e tests:**
+- [x] **Step 1: Failing e2e tests:**
   - **In every period, with a history that has gaps and metrics that start on different days, the 10 figures equal those of `/body`, `/activity` and `/training` with `compare=previous`**, ranges included. "Ahora" of `sets` is the row `all`.
   - The 10 metrics, in order, also without data: 200, all `no_data_to_compare`.
   - `ytd` without a complete week → `range: null`, `weeks: 0`. `compare`, and an unknown `period` → 400. No session → 401.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (move the ranges of the report by one day), all checks.
-- [ ] **Step 5: PR** `feat: serve the report of a period`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (move the ranges of the report by one day), all checks.
+- [x] **Step 5: PR** `feat: serve the report of a period`.
 
 ### Task 12 (API): `GET /report` by stages
 
@@ -341,9 +349,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: Task 11; `StagesRepository.find`; `completeWeeks`, `lastSunday`.
 - Produces: `ReportService.byStages(userId, stageId, against: string | 'first_week', now)`. `stageWeeks(stage, asOf): DayRange | null`, in `src/rules/period.ts`.
 
-- [ ] **Step 1: Failing tests:** `stageWeeks` with an open stage, one that starts on a Wednesday, one of 6 days and a future one → up to `L`, from the next Monday, `null`, `null`. Two stages, in both orders; `first_week` → `first_last` inside the stage; a stage without weeks → `weeks: 0` and ten `no_data_to_compare`. `stage` with `period`, one of the two alone, the same id twice, a repeated one → 400. Unknown, malformed and another user's, in both parameters → 404.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (`L` ignored in an open stage), all checks.
-- [ ] **Step 5: PR** `feat: compare two stages in the report`.
+- [x] **Step 1: Failing tests:** `stageWeeks` with an open stage, one that starts on a Wednesday, one of 6 days and a future one → up to `L`, from the next Monday, `null`, `null`. Two stages, in both orders; `first_week` → `first_last` inside the stage; a stage without weeks → `weeks: 0` and ten `no_data_to_compare`. `stage` with `period`, one of the two alone, the same id twice, a repeated one → 400. Unknown, malformed and another user's, in both parameters → 404.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (`L` ignored in an open stage), all checks.
+- [x] **Step 5: PR** `feat: compare two stages in the report`.
 
 ---
 
@@ -369,9 +377,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 
 - Produces, in `use-period.ts`: `usePeriod(): [Period, (next: Period) => void]`, which replaces the entry of the history and keeps the scroll; `useKeepPeriod(): (pathname: string, extra?: Record<string, string>) => To`. Every internal link uses it.
 
-- [ ] **Step 1: Failing tests:** every value of design 5.4 in both directions; an unknown value, `comparar=no`, and `desde` without `periodo=fechas` → the default, and the address is corrected without a new entry; `/cuerpo` alone is not rewritten; `sesion` survives a change of period, and the period survives opening a session, an exercise and its way back; the five sections, the wordmark and every link to Ajustes keep it; after an expired session it is still there; signing out clears it.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement; nothing on the screen changes yet. **Step 4:** mutation check (`setParams({ sesion: id })` as today), checks.
-- [ ] **Step 5: PR** `feat: keep the period in the address`.
+- [x] **Step 1: Failing tests:** every value of design 5.4 in both directions; an unknown value, `comparar=no`, and `desde` without `periodo=fechas` → the default, and the address is corrected without a new entry; `/cuerpo` alone is not rewritten; `sesion` survives a change of period, and the period survives opening a session, an exercise and its way back; the five sections, the wordmark and every link to Ajustes keep it; after an expired session it is still there; signing out clears it.
+- [x] **Step 2:** watch them fail. **Step 3:** implement; nothing on the screen changes yet. **Step 4:** mutation check (`setParams({ sesion: id })` as today), checks.
+- [x] **Step 5: PR** `feat: keep the period in the address`.
 
 **Done when:** `grep -rnE 'to="/|to=\{\{|setParams\(' src --include='*.tsx'` finds no internal link outside the helper, except the redirect of `routes.tsx`.
 
@@ -386,9 +394,11 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Produces: `getBody(period = DEFAULT, baseUrl = apiUrl)`, and the same in `getActivity`, `getTraining` and `getExercise(templateId, period)`. `getReport(query: { period: Period } | { stage: string; against: string })`. `getStages`, `createStage(input, closeStageId?)`, `updateStage(id, patch)`, `deleteStage(id)`. `ApiCallError.stage`, the stage of `STAGE_OVERLAP`.
 - `series` of `/body` can be `null` now: Cuerpo treats it as a card without data until Task 17.
 
-- [ ] **Step 1: Failing tests:** the default asks for `/body`, without a query; another period adds it; `compare` never goes to `/exercises` or `/report`; `ApiCallError` keeps `stage` only when it comes; `DELETE` accepts a 204 without a body.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, with `pnpm verify:contract`.
-- [ ] **Step 5: PR** `feat: read the period, report and stages routes`.
+- [x] **Step 1: Failing tests:** the default asks for `/body`, without a query; another period adds it; `compare` never goes to `/exercises` or `/report`; `ApiCallError` keeps `stage` only when it comes; `DELETE` accepts a 204 without a body.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, with `pnpm verify:contract`.
+- [x] **Step 5: PR** `feat: read the period, report and stages routes`. Part 1 is tonalli-web#42; part 2 is #45 and #46.
+
+  Split in two on 2026-12-21. Part 1 covers `/body` and `/stages`, so that Tasks 17 to 19 can start. Part 2 covers `/activity`, `/training`, `/exercises` and `/report`, after Task 12. Part 1 is tonalli-web#42.
 
 ### Task 15 (web): the selector and "Comparar"
 
@@ -400,9 +410,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: Task 13.
 - Produces: `PeriodBar({ period, onChange, comparable = true })`. Without `comparable` there is no switch (Ejercicio, Informe). The references are the approved images of Cuerpo; "Ver informe" and the dates join in Task 28.
 
-- [ ] **Step 1: Failing tests:** five options and one always chosen, also when it is tapped again; the texts of design 7.1; changing the option keeps the switch; the group has a name for screen readers, and it works by keyboard; no switch without `comparable`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement: 44 px high, the switch under the selector on a phone and to its right from `lg`. **Step 4:** checks; 320, 390 and 1280 px, without sideways scroll.
-- [ ] **Step 5: PR** `feat: add the period selector`.
+- [x] **Step 1: Failing tests:** five options and one always chosen, also when it is tapped again; the texts of design 7.1; changing the option keeps the switch; the group has a name for screen readers, and it works by keyboard; no switch without `comparable`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement: 44 px high, the switch under the selector on a phone and to its right from `lg`. **Step 4:** checks; 320, 390 and 1280 px, without sideways scroll.
+- [x] **Step 5: PR** `feat: add the period selector`.
 
 ### Task 16 (web): the table with before, now and change
 
@@ -413,9 +423,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Produces: `formatChange(change: number, format: (value: number) => string, unit?: string): string` ("+0.5", "−1.4 kg", "Igual", "−1.0 puntos"). `ComparisonFigures({ comparison, format, unit, changeUnit? })`, the three columns under a chart. `ComparisonTable({ caption, rows, status, format })`, four columns, for Entrenos. Both take plain objects with the shape of design 8.2, declared here, so this task does not need the contract.
 - With `first_last`, the dates of the weeks go under "Antes" and "Ahora".
 
-- [ ] **Step 1: Failing tests:** the real minus sign; "Igual" with 0; the change of the sleep in hours and minutes, also under one hour; no class of color in the change, up or down; `no_data_to_compare` → "Sin datos para comparar" in place of the figures; the dates only in `first_last`; each figure has its header for a screen reader.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (the hyphen as minus sign), checks.
-- [ ] **Step 5: PR** `feat: add the comparison table`.
+- [x] **Step 1: Failing tests:** the real minus sign; "Igual" with 0; the change of the sleep in hours and minutes, also under one hour; no class of color in the change, up or down; `no_data_to_compare` → "Sin datos para comparar" in place of the figures; the dates only in `first_last`; each figure has its header for a screen reader.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (the hyphen as minus sign), checks.
+- [x] **Step 5: PR** `feat: add the comparison table`.
 
 ### Task 17 (web): Cuerpo by period
 
@@ -427,14 +437,14 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: Tasks 13 to 16.
 - Produces: `usePeriodData<T>(load: () => Promise<T>, key: string): { state, retry, reload }`: loading, error, ready, and only the last answer counts. `reload` keeps what is on the screen. The next screens use it.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - Changing the period shows the skeleton with the selector in place, and asks for the new one; **two quick changes with the answers in the wrong order show the last one** (Review Focus 1).
   - "Comparar": the table takes the place of "Promedio de las N semanas" and of the sentence about body fat; the note about the usual range stays.
   - One week → no "Promedio de las 1 semanas".
   - States of design 9: without any data, no selector; an empty period, "Sin pesajes en este periodo" with the selector; no complete week, its sentence; only one card with enough data to compare.
   - The first drawing is animated once, and not again on changing the period.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots: 30 d, 90 d, Año and Todo, with and without "Comparar", against the approved images.
-- [ ] **Step 5: PR** `feat: choose the period of cuerpo and compare it`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots: 30 d, 90 d, Año and Todo, with and without "Comparar", against the approved images.
+- [x] **Step 5: PR** `feat: choose the period of cuerpo and compare it`.
 
 ### Task 18 (web): "7 d" in Cuerpo
 
@@ -443,9 +453,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 
 **Interfaces:**
 - Produces: `WeeklyLine` takes `context?: Series | null`: the weeks before, in grey, on the same scale.
-- [ ] **Step 1: Failing tests:** four small grey dots and one blue; the grey line breaks at a week without data; the scale includes the grey weeks; the note explains them; no usual range; the week without weigh-ins → the empty card, although the ones before have data; `aria-label` separates the week from the ones before.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
-- [ ] **Step 5: PR** `feat: show the last week next to the four before`.
+- [x] **Step 1: Failing tests:** four small grey dots and one blue; the grey line breaks at a week without data; the scale includes the grey weeks; the note explains them; no usual range; the week without weigh-ins → the empty card, although the ones before have data; `aria-label` separates the week from the ones before.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
+- [x] **Step 5: PR** `feat: show the last week next to the four before`.
 
 ### Task 19 (web): the stages under the weight chart
 
@@ -457,15 +467,15 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `BodyDto.stages`; `CHARACTER` of `weekly-line-geometry.ts`.
 - Produces: `placeStages(stages, mondays: string[], left: number, right: number): { id; name; text: string | null; left; right; continues: boolean }[]`. The week `i` goes from `i − 0.5` to `i + 0.5`. `text` is cut with "…" and `null` when there is no room.
 
-- [ ] **Step 1: Failing tests:** a stage that starts on a Wednesday starts inside its week; one from before the chart is cut at its edge; an open one reaches the end with a straight right side; days between two leave a gap; a name of 60 characters without spaces is cut; without room, the note says "La última es …"; no stages → no room for them and no sentence; a description with every name and its dates; only the weight card has them.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement, one color for every kind. **Step 4:** checks and screenshots with one, three and no stages.
-- [ ] **Step 5: PR** `feat: draw the stages under the weight`.
+- [x] **Step 1: Failing tests:** a stage that starts on a Wednesday starts inside its week; one from before the chart is cut at its edge; an open one reaches the end with a straight right side; days between two leave a gap; a name of 60 characters without spaces is cut; without room, the note says "La última es …"; no stages → no room for them and no sentence; a description with every name and its dates; only the weight card has them.
+- [x] **Step 2:** watch them fail. **Step 3:** implement, one color for every kind. **Step 4:** checks and screenshots with one, three and no stages.
+- [x] **Step 5: PR** `feat: draw the stages under the weight`. Built in tonalli-web#51, with the fix #52.
 
 ---
 
 ## Slice 4 (web): Actividad, Entrenos and Ejercicio
 
-### Task 20 (web): Actividad by period [B1, B5]
+### Task 20 (web): Actividad by period
 
 **Files:**
 - Modify: `src/screens/ActividadScreen.tsx`, its test, `src/charts/BarsWithAverage.tsx`, its test, `src/charts/bars-geometry.ts`, its test, `src/test/activity.ts`
@@ -474,20 +484,20 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `PeriodBar`, `usePeriodData`, `unit` of each bar.
 - Produces: `placeBars` decides the width by `unit` and no longer by comparing the dates.
 
-- [ ] **Step 1: Failing tests:** 7, 30, 36 and 37 bars fit at 390 px without touching; a first week of one day is a week; a month reads "marzo de 2026"; the line that says how the bars are grouped, for each `unit`, with the text of B1; the empty cards say "en este periodo"; "Condición física" and the last 14 days do not change; no data at all → the empty screen of today; a user with only the monthly metrics still sees them; the last of two quick answers wins.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots of the five periods.
-- [ ] **Step 5: PR** `feat: choose the period of actividad`.
+- [x] **Step 1: Failing tests:** 7, 30, 36 and 37 bars fit at 390 px without touching; a first week of one day is a week; a month reads "marzo de 2026"; the line that says how the bars are grouped, for each `unit`, with the text of B1; the empty cards say "en este periodo"; "Condición física" and the last 14 days do not change; no data at all → the empty screen of today; a user with only the monthly metrics still sees them; the last of two quick answers wins.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots of the five periods.
+- [x] **Step 5: PR** `feat: choose the period of actividad`. Built in tonalli-web#48.
 
-### Task 21 (web): the comparison in Actividad [B1, B5]
+### Task 21 (web): the comparison in Actividad
 
 **Files:**
 - Modify: `src/screens/ActividadScreen.tsx`, its test, `src/components/FitnessCard.tsx`, its test
 
-- [ ] **Step 1: Failing tests:** the three figures in each daily card, energy with `totalKcal`; in "Condición física", under each chart in place of the reference to another month, and the subtitle that says that the lines are of 12 months; with "Comparar" off, the reference of today; one metric without enough data and the others with it; cards in a row keep the same height.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
-- [ ] **Step 5: PR** `feat: compare the activity with the period before`.
+- [x] **Step 1: Failing tests:** the three figures in each daily card, energy with `totalKcal`; in "Condición física", under each chart in place of the reference to another month, and the subtitle that says that the lines are of 12 months; with "Comparar" off, the reference of today; one metric without enough data and the others with it; cards in a row keep the same height.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
+- [x] **Step 5: PR** `feat: compare the activity with the period before`. Built in tonalli-web#49.
 
-### Task 22 (web): Entrenos by period [B2, B5]
+### Task 22 (web): Entrenos by period
 
 **Files:**
 - Modify: `src/screens/EntrenosScreen.tsx`, its test, `src/charts/MonthlyCounts.tsx`, its test, `src/components/MuscleSetsCard.tsx`, its test, `src/test/training.ts`
@@ -495,24 +505,24 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 **Interfaces:**
 - Consumes: `ComparisonTable`, `PeriodBar`, `usePeriodData`.
 
-- [ ] **Step 1: Failing tests:** 1, 6 and 12 months; the table of workouts with its three rows; the one of sets with "Todas" first, "Otro" only when it comes, and the note of why they do not add up; the figures of the groups are "Ahora"; the sessions do not change with the period, do not load again, and keep their place and the open one; **"Sincronizar ahora" with 30 d loads 30 d again** (Review Focus 2); a week without training shows 0 and not an empty card; the last of two quick answers wins.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement; `/training` and `/workouts` stop loading as one. **Step 4:** checks and screenshots.
-- [ ] **Step 5: PR** `feat: choose the period of entrenos and compare it`. If it passes the size limit, split it: the period, then the tables.
+- [x] **Step 1: Failing tests:** 1, 6 and 12 months; the table of workouts with its three rows; the one of sets with "Todas" first, "Otro" only when it comes, and the note of why they do not add up; the figures of the groups are "Ahora"; the sessions do not change with the period, do not load again, and keep their place and the open one; **"Sincronizar ahora" with 30 d loads 30 d again** (Review Focus 2); a week without training shows 0 and not an empty card; the last of two quick answers wins.
+- [x] **Step 2:** watch them fail. **Step 3:** implement; `/training` and `/workouts` stop loading as one. **Step 4:** checks and screenshots.
+- [x] **Step 5: PR** `feat: choose the period of entrenos and compare it`. If it passes the size limit, split it: the period, then the tables. Split into tonalli-web#53 and #55.
 
-### Task 23 (web): Ejercicio by period [B3]
+### Task 23 (web): Ejercicio by period
 
 **Files:**
 - Modify: `src/screens/EjercicioScreen.tsx`, its test, `src/charts/SessionLines.tsx`, `src/charts/SessionBars.tsx`, their tests, `src/test/exercise.ts`
 
-- [ ] **Step 1: Failing tests:** the selector without "Comparar"; the records stay in place and do not load again while the charts do; "12 sesiones en este periodo" in place of "en 90 días"; an empty period with the day of the last session; 150 sessions at 390 px, as B3; the way back keeps the period, `comparar` and `sesion`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots of 90 d and Todo.
-- [ ] **Step 5: PR** `feat: choose the period of an exercise`.
+- [x] **Step 1: Failing tests:** the selector without "Comparar"; the records stay in place and do not load again while the charts do; "12 sesiones en este periodo" in place of "en 90 días"; an empty period with the day of the last session; 150 sessions at 390 px, as B3; the way back keeps the period, `comparar` and `sesion`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots of 90 d and Todo.
+- [x] **Step 5: PR** `feat: choose the period of an exercise`. Built in tonalli-web#56.
 
 ---
 
 ## Slice 5 (web): stages and report
 
-### Task 24 (web): Etapas in Ajustes, list and add [B5]
+### Task 24 (web): Etapas in Ajustes, list and add
 
 **Files:**
 - Create: `src/components/StagesSettings.tsx`, `src/components/StageForm.tsx`, `src/stage-names.ts`, `src/test/stages.ts`, tests next to each
@@ -523,11 +533,11 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `getStages`, `createStage`.
 - Produces: `StageForm({ stage?, onSaved, onClose })`; `KIND_NAMES`; `stageDates(stage, today): string`.
 
-- [ ] **Step 1: Failing tests:** loading, error with "Reintentar", "Aún no tienes etapas", and the list, newest first; the card goes after Hevy and Metas, which do not change; Nombre, Tipo and Inicio are required, and each error is next to its field; Fin before Inicio is refused; **two quick taps on "Guardar" send one request** (Review Focus 3); if the API fails, the form stays open with what was written; saved → the dialog closes, the list has it, and the focus goes back to "Agregar etapa"; a name of 60 characters without spaces at 320 px.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, screenshots, and by keyboard.
-- [ ] **Step 5: PR** `feat: add stages in ajustes`.
+- [x] **Step 1: Failing tests:** loading, error with "Reintentar", "Aún no tienes etapas", and the list, newest first; the card goes after Hevy and Metas, which do not change; Nombre, Tipo and Inicio are required, and each error is next to its field; Fin before Inicio is refused; **two quick taps on "Guardar" send one request** (Review Focus 3); if the API fails, the form stays open with what was written; saved → the dialog closes, the list has it, and the focus goes back to "Agregar etapa"; a name of 60 characters without spaces at 320 px.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, screenshots, and by keyboard.
+- [x] **Step 5: PR** `feat: add stages in ajustes`. Built in tonalli-web#47.
 
-### Task 25 (web): edit, delete, and the overlap [B5]
+### Task 25 (web): edit, delete, and the overlap
 
 **Files:**
 - Create: `src/stage-overlap.ts`, `src/stage-overlap.test.ts`
@@ -537,11 +547,11 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `ApiCallError.stage`, `updateStage`, `deleteStage`, `createStage(input, closeStageId)`.
 - Produces: `overlapMessage(other, startsOn: string): { field: 'startsOn' | 'endsOn'; text: string; canClose: boolean }`.
 
-- [ ] **Step 1: Failing tests:** the four sentences of design 8.4, with their field; with a day in another month and in another year; "Terminarla el …" only when adding, and one tap sends the form with `closeStageId`; changing a date removes the error; deleting asks first, with the focus on "Cancelar", and says what goes and what stays; a stage deleted in another tab → "Esta etapa ya no existe" and the list loads again.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots of each error, against the approved images.
-- [ ] **Step 5: PR** `feat: edit stages and solve their overlaps`.
+- [x] **Step 1: Failing tests:** the four sentences of design 8.4, with their field; with a day in another month and in another year; "Terminarla el …" only when adding, and one tap sends the form with `closeStageId`; changing a date removes the error; deleting asks first, with the focus on "Cancelar", and says what goes and what stays; a stage deleted in another tab → "Esta etapa ya no existe" and the list loads again.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots of each error, against the approved images.
+- [x] **Step 5: PR** `feat: edit stages and solve their overlaps`. Built in tonalli-web#50.
 
-### Task 26 (web): Informe by periods [B4]
+### Task 26 (web): Informe by periods
 
 **Files:**
 - Create: `src/screens/InformeScreen.tsx`, `src/components/ReportTable.tsx`, `src/report-metrics.ts`, `src/test/report.ts`, tests next to each
@@ -551,11 +561,11 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `getReport`, `PeriodBar` without `comparable`, `formatChange`, `usePeriodData`.
 - Produces: the route `/informe`; `reportLink(search: string, from: 'cuerpo' | 'actividad' | 'entrenos'): To`, in `period.ts`; the names, units and four groups of the 10 metrics in `report-metrics.ts`.
 
-- [ ] **Step 1: Failing tests:** the 10 rows in their four groups, with the units of design 6.1; the link at the top goes back to the screen of `de`, with the period and `comparar`; without `de`, or with an unknown one, to Cuerpo; no section is marked; the two ranges in one line; in Año and Todo, a row with other weeks says them under its name; under 375 px the name is on its own line and is still the header of its three figures; a report without any data; the last of two quick answers wins.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots, also at 320 px.
-- [ ] **Step 5: PR** `feat: add the report of a period`.
+- [x] **Step 1: Failing tests:** the 10 rows in their four groups, with the units of design 6.1; the link at the top goes back to the screen of `de`, with the period and `comparar`; without `de`, or with an unknown one, to Cuerpo; no section is marked; the two ranges in one line; in Año and Todo, a row with other weeks says them under its name; under 375 px the name is on its own line and is still the header of its three figures; a report without any data; the last of two quick answers wins.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots, also at 320 px.
+- [x] **Step 5: PR** `feat: add the report of a period`. Built in tonalli-web#54.
 
-### Task 27 (web): Informe by stages [B4]
+### Task 27 (web): Informe by stages
 
 **Files:**
 - Create: `src/components/StagePicker.tsx`, its test
@@ -565,11 +575,11 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `getStages`, `getReport({ stage, against })`, `select`.
 - Produces: `vista`, `ahora` and `antes` in the address (design 5.4); `defaultStages(stages, today): { now: string; before: string | 'inicio' }`.
 
-- [ ] **Step 1: Failing tests:** the defaults of design 7.2 with one, two and three stages, and with a future one, which is never the default; only future ones → the latest of them, with "0 semanas"; the first option of "Antes" compares with its own first week; the stage of "Ahora" is disabled in "Antes", and choosing the one of "Antes" in "Ahora" moves "Antes" to the first option; an id that no longer exists → the default, and the address is corrected; no stages → the text and the link to Ajustes; "Periodos" keeps its period on coming back; a name of 60 characters at 320 px.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
-- [ ] **Step 5: PR** `feat: compare two stages in the report`.
+- [x] **Step 1: Failing tests:** the defaults of design 7.2 with one, two and three stages, and with a future one, which is never the default; only future ones → the latest of them, with "0 semanas"; the first option of "Antes" compares with its own first week; the stage of "Ahora" is disabled in "Antes", and choosing the one of "Antes" in "Ahora" moves "Antes" to the first option; an id that no longer exists → the default, and the address is corrected; no stages → the text and the link to Ajustes; "Periodos" keeps its period on coming back; a name of 60 characters at 320 px.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
+- [x] **Step 5: PR** `feat: compare two stages in the report`. Built in tonalli-web#57.
 
-### Task 28 (web): "Ver informe", always visible [B6]
+### Task 28 (web): "Ver informe", always visible
 
 **Files:**
 - Modify: `src/components/PeriodBar.tsx`, its test, `src/screens/CuerpoScreen.tsx`, `src/screens/ActividadScreen.tsx`, `src/screens/EntrenosScreen.tsx`, and their tests
@@ -578,9 +588,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: Tasks 17, 20 to 22 and 26 (`reportLink`).
 - Produces: `PeriodBar` takes `report?: 'cuerpo' | 'actividad' | 'entrenos'` and `dates?: { before: Range; now: Range } | null`. Without `report`, as in Ejercicio and in Informe, there is no button.
 
-- [ ] **Step 1: Failing tests:** the button with the switch on **and off**, while loading, after an error and over an empty period; not without any data, nor in Ejercicio; its link keeps the period and says where it comes from; the dates only with the switch on, and only the button when there are none; turning the switch on does not move the cards; in Año, the dates are those of `comparison`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement as design 7.1. **Step 4:** checks and screenshots, on and off, at 320, 390 and 1280 px.
-- [ ] **Step 5: PR** `feat: open the report from every section`.
+- [x] **Step 1: Failing tests:** the button with the switch on **and off**, while loading, after an error and over an empty period; not without any data, nor in Ejercicio; its link keeps the period and says where it comes from; the dates only with the switch on, and only the button when there are none; turning the switch on does not move the cards; in Año, the dates are those of `comparison`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement as design 7.1. **Step 4:** checks and screenshots, on and off, at 320, 390 and 1280 px.
+- [x] **Step 5: PR** `feat: open the report from every section`. Built in tonalli-web#59.
 
 ---
 
@@ -594,9 +604,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 **Interfaces:**
 - Produces: `PeriodKey` gains `'custom'`, and `PeriodQuery` gains `from?: string; to?: string`. `parsePeriodQuery(query, { compare, now })`: `now` for the limit of yesterday.
 
-- [ ] **Step 1: Failing tests:** the `custom` row of design 5.2; from Wednesday to Wednesday, one day, and six days without a complete week → `weeks: null`, 200, and both ranges `null` in the comparison; whole weeks; 90 days of your choice → 13 weekly bars, not those of `90d`. One date missing, February 30, `from` after `to`, `to` today, 1,831 days, and dates with another key → 400. `/report` equals the screens also here.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (the previous period in days), all checks.
-- [ ] **Step 5: PR** `feat: accept a period of two dates`.
+- [x] **Step 1: Failing tests:** the `custom` row of design 5.2; from Wednesday to Wednesday, one day, and six days without a complete week → `weeks: null`, 200, and both ranges `null` in the comparison; whole weeks; 90 days of your choice → 13 weekly bars, not those of `90d`. One date missing, February 30, `from` after `to`, `to` today, 1,831 days, and dates with another key → 400. `/report` equals the screens also here.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (the previous period in days), all checks.
+- [x] **Step 5: PR** `feat: accept a period of two dates`.
 
 ### Task 30 (web): the calendar button
 
@@ -607,9 +617,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 **Interfaces:**
 - Produces: `PeriodOption` gains `'fechas'`, and `Period` gains `from?: string; to?: string`. `readPeriod(params, today)`: the limit is yesterday.
 
-- [ ] **Step 1: Failing tests:** the button is next to the selector, looks chosen with `fechas`, and is also in Ejercicio and Informe; the dialog with the sentence of design 7.1, yesterday as the maximum, and the dates of the period on the screen; an empty date, out of order or over 1,830 days cannot be sent, and says why; "Cancelar" changes nothing; an address with impossible dates → 90 d, corrected; the text of the switch; the links keep `desde` and `hasta`; the selector and the button fit at 320 px.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, screenshots, and by keyboard.
-- [ ] **Step 5: PR** `feat: choose a period by its dates`.
+- [x] **Step 1: Failing tests:** the button is next to the selector, looks chosen with `fechas`, and is also in Ejercicio and Informe; the dialog with the sentence of design 7.1, yesterday as the maximum, and the dates of the period on the screen; an empty date, out of order or over 1,830 days cannot be sent, and says why; "Cancelar" changes nothing; an address with impossible dates → 90 d, corrected; the text of the switch; the links keep `desde` and `hasta`; the selector and the button fit at 320 px.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, screenshots, and by keyboard.
+- [x] **Step 5: PR** `feat: choose a period by its dates`. Built in tonalli-web#60.
 
 ---
 
@@ -623,10 +633,10 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - `e2e/seed.sql` fills three made-up years of `daily_summary` up to yesterday, some Hevy workouts and three stages, for the user of `E2E_EMAIL`. It refuses a database that is not the local one of `docker-compose.yml`. It is loaded again before each run, because the next rebuild of the API replaces those rows.
 - Only local, never in CI.
 
-- [ ] **Step 1:** the test: sign in, see Inicio, open Cuerpo, change to 30 d, turn "Comparar" on, go to Actividad and see the same period, open the report and come back, reload.
-- [ ] **Step 2:** break it on purpose (a link without the period) and watch it fail.
-- [ ] **Step 3:** measure `/activity?period=all`, `/report?period=all` and `/body?period=all` with that data, 20 times each: time and size. The goal is 300 ms (tech spec 15). Write the figures in the PR. If one does not reach it, stop and tell Itzli before Task 32.
-- [ ] **Step 4: PR** `test: check the period end to end`. Remove the container and the volume.
+- [x] **Step 1:** the test: sign in, see Inicio, open Cuerpo, change to 30 d, turn "Comparar" on, go to Actividad and see the same period, open the report and come back, reload.
+- [x] **Step 2:** break it on purpose (a link without the period) and watch it fail.
+- [x] **Step 3:** measure `/activity?period=all`, `/report?period=all` and `/body?period=all` with that data, 20 times each: time and size. The goal is 300 ms (tech spec 15). Write the figures in the PR. If one does not reach it, stop and tell Itzli before Task 32.
+- [x] **Step 4: PR** `test: check the period end to end`. Remove the container and the volume. Built in tonalli-web#58.
 
 ---
 
@@ -649,6 +659,18 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 
 **PRs:** 13 partial in the API and 18 in the web, 2 final and 1 of documents. The splits allowed in Tasks 8 and 22 would add two.
 
+## What changed while building
+
+- **Task 8 was split** into #75 (the table with `GET` and `DELETE`) and #76 (`POST`), as the task allowed.
+- **Task 14 was split** so that Cuerpo could start before the report existed: part 1 (tonalli-web#42) read `/body` and `/stages`, and part 2 (#45 and #46) read the other screens and `/report`, after Task 12.
+- **Task 22 was split** into tonalli-web#53 (the period) and #55 (the tables), as the task allowed.
+- **Ejercicio groups its points (B3).** With board B3 approved, Task 7 also sends `points`: one per session up to 40, then one per week, then one per month (design 7.5). #86 added `isRecord`, true when any session of the group is a record.
+- **The months of a period of two dates.** Task 29 left `/training` with 6 months in `custom`. #91 shows the months that the two dates touch, at least 6 and at most 12 (design 7.5).
+- **The sets card of a period without sets.** The API still sends the six groups at 0 (P11), and the comparison table shows 0 in "Ahora". When every group is 0, the card says "Sin series de Hevy en estas semanas" in place of six bars at 0 (tonalli-web#63).
+- **The close documents went first.** Step 8 of Task 32 was written into `feat/m7` before the final PRs to `main`, so each final PR carries its documents. Task 32 stays open until the deploy and Itzli's check on the iPhone.
+
+In all, 16 feature PRs in the API and 22 in the web (one of them a fix and one the end-to-end test), plus 4 of documents in the API.
+
 ## Where each part of the design is
 
 | Design | Tasks |
@@ -663,6 +685,7 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 | 7.2 Cards, bands and report | 16 to 23, 26, 27 |
 | 7.3 Etapas in Ajustes | 24, 25 |
 | 7.4 Boards | 0 |
+| 7.5 Decisions of the boards | 7 (API), 22, 23, 24, 26 to 28 |
 | 8.1, 8.2 Period in the routes | 1, 4 to 7, 10, 14, 29 |
 | 8.3 `/report` | 11, 12 |
 | 8.4 `/stages` | 8, 9, 25 |

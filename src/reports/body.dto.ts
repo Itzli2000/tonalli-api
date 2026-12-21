@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { MetricComparisonDto, PeriodComparisonDto, PeriodDto } from './period.dto';
 import { SeriesDto } from './series.dto';
+import { StageSummaryDto } from '../stages/stages.dto';
 
 export class LatestWeekDto {
   @ApiProperty()
@@ -32,18 +34,24 @@ class BodyMetricDto {
   @ApiProperty({ type: LatestWeekDto, nullable: true, description: 'The last complete week with data.' })
   latest!: LatestWeekDto | null;
 
-  @ApiProperty({ type: Number, nullable: true, description: 'Average of the days with data in the series.' })
+  @ApiProperty({ type: Number, nullable: true, description: 'Average of the days with data in the weeks of the period.' })
   average!: number | null;
 
-  @ApiProperty({ description: 'The last 13 complete weeks.' })
-  series!: SeriesDto;
+  @ApiProperty({ type: SeriesDto, nullable: true, description: 'The complete weeks of the period; null without any.' })
+  series!: SeriesDto | null;
+
+  @ApiProperty({ type: SeriesDto, nullable: true, description: 'Only in 7d: the four weeks before, to draw in grey. They count for nothing else.' })
+  context!: SeriesDto | null;
+
+  @ApiProperty({ type: MetricComparisonDto, nullable: true, description: 'null without compare=previous.' })
+  comparison!: MetricComparisonDto | null;
 }
 
 export class BodyWeightDto extends BodyMetricDto {
   @ApiProperty({ type: Number, nullable: true })
   limitKg!: number | null;
 
-  @ApiProperty({ type: UsualRangeDto, nullable: true, description: 'Middle half of the weeks; null with fewer than 4 with data.' })
+  @ApiProperty({ type: UsualRangeDto, nullable: true, description: 'Middle half of the weeks of the period; null with fewer than 4 with data.' })
   usualRange!: UsualRangeDto | null;
 }
 
@@ -57,8 +65,20 @@ export class BodyDto {
   asOf!: string;
 
   @ApiProperty()
+  period!: PeriodDto;
+
+  @ApiProperty({ type: PeriodComparisonDto, nullable: true, description: 'null without compare=previous.' })
+  comparison!: PeriodComparisonDto | null;
+
+  @ApiProperty()
   weight!: BodyWeightDto;
 
   @ApiProperty()
   bodyFat!: BodyFatDto;
+
+  @ApiProperty({
+    type: [StageSummaryDto],
+    description: 'The stages that touch the weeks of the period, oldest first, with their real dates. Empty in 7d and without a complete week.',
+  })
+  stages!: StageSummaryDto[];
 }
