@@ -86,6 +86,9 @@ export class ExercisePointDto {
 
   @ApiProperty({ type: Number, nullable: true, description: 'Per session: the average of its sessions with tonnage.' })
   volumeKg!: number | null;
+
+  @ApiProperty({ description: 'Whether any of its sessions is a record, against the whole history.' })
+  isRecord!: boolean;
 }
 
 /** Every weight comes in kilos with one decimal at most, and records compare those rounded weights. */

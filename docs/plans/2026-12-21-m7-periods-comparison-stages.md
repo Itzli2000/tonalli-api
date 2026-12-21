@@ -264,7 +264,7 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (records from the sessions of the period), all checks.
 - [x] **Step 5: PR** `feat: serve an exercise by period`.
 
-  2026-12-21: with board B3 approved, the route also sends `points`, grouped by week above 40 sessions and by month above 40 weeks (design 7.4).
+  2026-12-21: with board B3 approved, the route also sends `points`, grouped by week above 40 sessions and by month above 40 weeks (design 7.4). Each point says whether it holds a record (`isRecord`), decided on 2026-12-21.
 
 ---
 

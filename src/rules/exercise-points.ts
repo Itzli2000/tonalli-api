@@ -2,12 +2,13 @@ import { addDays } from '../common/local-day';
 import type { DayRange } from './period';
 import { average, mondayOf, round } from './weekly';
 
-/** The figures of one session, as `GET /exercises/:templateId` sends them. */
+/** The figures of one session, as `GET /exercises/:templateId` sends them. `isRecord` is against the whole history. */
 export interface SessionFigures {
   day: string;
   oneRepMaxKg: number | null;
   heaviestKg: number | null;
   volumeKg: number | null;
+  isRecord: boolean;
 }
 
 export interface ExercisePoint extends Omit<SessionFigures, 'day'> {
@@ -27,7 +28,15 @@ const MAX_POINTS = 40;
 export function exercisePoints(sessions: SessionFigures[], range: DayRange): ExercisePoint[] {
   if (sessions.length <= MAX_POINTS) {
     // Only these fields: a session of the route has more.
-    return sessions.map(({ day, oneRepMaxKg, heaviestKg, volumeKg }) => ({ from: day, to: day, unit: 'session', oneRepMaxKg, heaviestKg, volumeKg }));
+    return sessions.map(({ day, oneRepMaxKg, heaviestKg, volumeKg, isRecord }) => ({
+      from: day,
+      to: day,
+      unit: 'session',
+      oneRepMaxKg,
+      heaviestKg,
+      volumeKg,
+      isRecord,
+    }));
   }
   const weeks = groups(sessions, ({ day }) => mondayOf(day));
   if (weeks.length <= MAX_POINTS) return weeks.map((week) => point(week, 'week', range));
@@ -40,7 +49,7 @@ function groups(sessions: SessionFigures[], keyOf: (session: SessionFigures) => 
   return [...byKey.values()];
 }
 
-/** The best 1RM and the heaviest weight of the group, and its tonnage per session. */
+/** The best 1RM and the heaviest weight of the group, its tonnage per session, and whether it holds a record. */
 function point(sessions: SessionFigures[], unit: 'week' | 'month', range: DayRange): ExercisePoint {
   const { day } = sessions[0];
   const start = unit === 'week' ? mondayOf(day) : `${day.slice(0, 7)}-01`;
@@ -53,6 +62,7 @@ function point(sessions: SessionFigures[], unit: 'week' | 'month', range: DayRan
     oneRepMaxKg: highest(sessions.flatMap(({ oneRepMaxKg }) => oneRepMaxKg ?? [])),
     heaviestKg: highest(sessions.flatMap(({ heaviestKg }) => heaviestKg ?? [])),
     volumeKg: volume === null ? null : round(volume, 1),
+    isRecord: sessions.some(({ isRecord }) => isRecord),
   };
 }
 
