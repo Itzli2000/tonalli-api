@@ -688,6 +688,57 @@
           "reports"
         ]
       }
+    },
+    "/workouts/{id}": {
+      "get": {
+        "operationId": "WorkoutsController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One session with its exercises, in order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a workout of the list of the user (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
     }
   },
   "info": {
@@ -2153,6 +2204,128 @@
         "required": [
           "items",
           "nextAfter"
+        ]
+      },
+      "BestSetDto": {
+        "type": "object",
+        "properties": {
+          "weightKg": {
+            "type": "number",
+            "nullable": true
+          },
+          "reps": {
+            "type": "integer",
+            "nullable": true
+          },
+          "durationS": {
+            "type": "integer",
+            "nullable": true
+          },
+          "distanceM": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "weightKg",
+          "reps",
+          "durationS",
+          "distanceM"
+        ]
+      },
+      "WorkoutExerciseDto": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "integer",
+            "description": "Its place in the session, from 0. An exercise done twice comes twice."
+          },
+          "templateId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "As Hevy sends it."
+          },
+          "sets": {
+            "type": "integer",
+            "description": "Without warm-ups."
+          },
+          "best": {
+            "nullable": true,
+            "description": "Highest weight × repetitions; null with only warm-ups.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BestSetDto"
+              }
+            ]
+          },
+          "volumeKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "Warm-ups included; null when no set has weight and repetitions."
+          },
+          "hasDetail": {
+            "type": "boolean",
+            "description": "Whether Ejercicio opens for it: only exercises of weight and repetitions."
+          }
+        },
+        "required": [
+          "position",
+          "templateId",
+          "title",
+          "sets",
+          "best",
+          "volumeKg",
+          "hasDetail"
+        ]
+      },
+      "WorkoutDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "The day it started in Mexico City."
+          },
+          "durationMin": {
+            "type": "integer"
+          },
+          "sets": {
+            "type": "integer",
+            "nullable": true,
+            "description": "As in the list: without warm-ups, null for watch."
+          },
+          "volumeKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "Sum of its exercises, as they are shown."
+          },
+          "exercises": {
+            "description": "Empty for a watch workout.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkoutExerciseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "day",
+          "durationMin",
+          "sets",
+          "volumeKg",
+          "exercises"
         ]
       }
     }
