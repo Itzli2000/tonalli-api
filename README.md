@@ -131,6 +131,27 @@ Every Hevy page is stored raw in `raw_payloads` before the clean tables are writ
 [HevySyncCron] Hevy sync events: 1 upserted, 0 deleted, 1 pages
 ```
 
+## Reading by period
+
+`GET /body`, `/activity`, `/training` and `/exercises/:templateId` take the same query. Without parameters they answer 90 days without comparison.
+
+| Parameter | Values | Notes |
+|---|---|---|
+| `period` | `7d`, `30d`, `90d`, `ytd`, `all`, `custom` | `90d` by default. Days are counted in Mexico City, up to yesterday |
+| `from`, `to` | `YYYY-MM-DD` | Required with `custom` and refused without it. `to` is yesterday at the latest, and the range is at most 1,830 days |
+| `compare` | `previous`, `none` | Only `/body`, `/activity` and `/training`. Compares complete weeks, Monday to Sunday, with the period before, or the first week with the last one in `ytd` and `all` |
+
+Anything malformed or out of those limits answers `400 INVALID_PERIOD`.
+
+`GET /report` compares the 10 indicators of the three screens. It takes `period` (with `from` and `to`), or two stages: `stage` is "Ahora", and `against` is "Antes", another stage or `first_week` for the stage's own first week. It always compares, so it refuses `compare`.
+
+`/stages` keeps the stages of the process (a name, a kind, a start and an optional end):
+
+- `GET /stages` lists them.
+- `POST /stages` adds one. With `closeStageId`, it also ends that open stage the day before the new one starts, in the same transaction.
+- `PATCH /stages/:id` changes only the fields sent, and `DELETE /stages/:id` answers 204.
+- Two stages never overlap: the database refuses it with an exclusion constraint, and the API answers `409 STAGE_OVERLAP` with the earliest stage in the way.
+
 ## API contract
 
 The API describes itself with OpenAPI:

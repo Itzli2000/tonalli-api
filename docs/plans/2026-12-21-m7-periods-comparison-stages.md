@@ -588,9 +588,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: Tasks 17, 20 to 22 and 26 (`reportLink`).
 - Produces: `PeriodBar` takes `report?: 'cuerpo' | 'actividad' | 'entrenos'` and `dates?: { before: Range; now: Range } | null`. Without `report`, as in Ejercicio and in Informe, there is no button.
 
-- [ ] **Step 1: Failing tests:** the button with the switch on **and off**, while loading, after an error and over an empty period; not without any data, nor in Ejercicio; its link keeps the period and says where it comes from; the dates only with the switch on, and only the button when there are none; turning the switch on does not move the cards; in Año, the dates are those of `comparison`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement as design 7.1. **Step 4:** checks and screenshots, on and off, at 320, 390 and 1280 px.
-- [ ] **Step 5: PR** `feat: open the report from every section`.
+- [x] **Step 1: Failing tests:** the button with the switch on **and off**, while loading, after an error and over an empty period; not without any data, nor in Ejercicio; its link keeps the period and says where it comes from; the dates only with the switch on, and only the button when there are none; turning the switch on does not move the cards; in Año, the dates are those of `comparison`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement as design 7.1. **Step 4:** checks and screenshots, on and off, at 320, 390 and 1280 px.
+- [x] **Step 5: PR** `feat: open the report from every section`. Built in tonalli-web#59.
 
 ---
 
@@ -617,9 +617,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 **Interfaces:**
 - Produces: `PeriodOption` gains `'fechas'`, and `Period` gains `from?: string; to?: string`. `readPeriod(params, today)`: the limit is yesterday.
 
-- [ ] **Step 1: Failing tests:** the button is next to the selector, looks chosen with `fechas`, and is also in Ejercicio and Informe; the dialog with the sentence of design 7.1, yesterday as the maximum, and the dates of the period on the screen; an empty date, out of order or over 1,830 days cannot be sent, and says why; "Cancelar" changes nothing; an address with impossible dates → 90 d, corrected; the text of the switch; the links keep `desde` and `hasta`; the selector and the button fit at 320 px.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, screenshots, and by keyboard.
-- [ ] **Step 5: PR** `feat: choose a period by its dates`.
+- [x] **Step 1: Failing tests:** the button is next to the selector, looks chosen with `fechas`, and is also in Ejercicio and Informe; the dialog with the sentence of design 7.1, yesterday as the maximum, and the dates of the period on the screen; an empty date, out of order or over 1,830 days cannot be sent, and says why; "Cancelar" changes nothing; an address with impossible dates → 90 d, corrected; the text of the switch; the links keep `desde` and `hasta`; the selector and the button fit at 320 px.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, screenshots, and by keyboard.
+- [x] **Step 5: PR** `feat: choose a period by its dates`. Built in tonalli-web#60.
 
 ---
 
@@ -633,10 +633,10 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - `e2e/seed.sql` fills three made-up years of `daily_summary` up to yesterday, some Hevy workouts and three stages, for the user of `E2E_EMAIL`. It refuses a database that is not the local one of `docker-compose.yml`. It is loaded again before each run, because the next rebuild of the API replaces those rows.
 - Only local, never in CI.
 
-- [ ] **Step 1:** the test: sign in, see Inicio, open Cuerpo, change to 30 d, turn "Comparar" on, go to Actividad and see the same period, open the report and come back, reload.
-- [ ] **Step 2:** break it on purpose (a link without the period) and watch it fail.
-- [ ] **Step 3:** measure `/activity?period=all`, `/report?period=all` and `/body?period=all` with that data, 20 times each: time and size. The goal is 300 ms (tech spec 15). Write the figures in the PR. If one does not reach it, stop and tell Itzli before Task 32.
-- [ ] **Step 4: PR** `test: check the period end to end`. Remove the container and the volume.
+- [x] **Step 1:** the test: sign in, see Inicio, open Cuerpo, change to 30 d, turn "Comparar" on, go to Actividad and see the same period, open the report and come back, reload.
+- [x] **Step 2:** break it on purpose (a link without the period) and watch it fail.
+- [x] **Step 3:** measure `/activity?period=all`, `/report?period=all` and `/body?period=all` with that data, 20 times each: time and size. The goal is 300 ms (tech spec 15). Write the figures in the PR. If one does not reach it, stop and tell Itzli before Task 32.
+- [x] **Step 4: PR** `test: check the period end to end`. Remove the container and the volume. Built in tonalli-web#58.
 
 ---
 
@@ -658,6 +658,17 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   - The comment of the `daily_summary` migration announces a `stage_id`. An applied migration is not edited: the learning note says why the column does not exist.
 
 **PRs:** 13 partial in the API and 18 in the web, 2 final and 1 of documents. The splits allowed in Tasks 8 and 22 would add two.
+
+## What changed while building
+
+- **Task 8 was split** into #75 (the table with `GET` and `DELETE`) and #76 (`POST`), as the task allowed.
+- **Task 14 was split** so that Cuerpo could start before the report existed: part 1 (tonalli-web#42) read `/body` and `/stages`, and part 2 (#45 and #46) read the other screens and `/report`, after Task 12.
+- **Task 22 was split** into tonalli-web#53 (the period) and #55 (the tables), as the task allowed.
+- **Ejercicio groups its points (B3).** With board B3 approved, Task 7 also sends `points`: one per session up to 40, then one per week, then one per month (design 7.5). #86 added `isRecord`, true when any session of the group is a record.
+- **The months of a period of two dates.** Task 29 left `/training` with 6 months in `custom`. #91 shows the months that the two dates touch, at least 6 and at most 12 (design 7.5).
+- **The close documents went first.** Step 8 of Task 32 was written into `feat/m7` before the final PRs to `main`, so each final PR carries its documents. Task 32 stays open until the deploy and Itzli's check on the iPhone.
+
+In all, 16 feature PRs in the API and 22 in the web (one of them a fix and one the end-to-end test), plus 4 of documents in the API.
 
 ## Where each part of the design is
 
