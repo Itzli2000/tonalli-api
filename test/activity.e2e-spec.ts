@@ -306,5 +306,20 @@ describe('GET /activity', () => {
         expect(res.body.error).toBe('INVALID_PERIOD');
       }
     });
+
+    it('custom of 90 days draws 13 weekly bars, not those of 90d', async () => {
+      await everyDay(FIRST_DAY, LAST_DAY, () => ({ steps: 7000 }));
+      const result = await activity({ key: 'custom', compare: true, from: FIRST_DAY, to: LAST_DAY });
+      expect(result.period).toEqual({ key: 'custom', range: { from: FIRST_DAY, to: LAST_DAY }, firstDay: FIRST_DAY });
+      expect(result.stepsBars).toHaveLength(13);
+      expect(result.stepsBars.every(({ unit }) => unit === 'week')).toBe(true);
+      expect(result.steps.points).toHaveLength(90);
+      expect(result.comparison).toEqual({
+        kind: 'average',
+        // From a Tuesday, the 90 days hold 12 complete weeks.
+        beforeRange: { from: '2026-07-06', to: '2026-09-27' },
+        nowRange: { from: '2026-09-28', to: LAST_DAY },
+      });
+    });
   });
 });

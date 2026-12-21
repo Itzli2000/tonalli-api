@@ -279,5 +279,38 @@ describe('GET /body', () => {
         expect(res.body.error).toBe('INVALID_PERIOD');
       }
     });
+
+    it('custom takes the complete weeks inside its dates, against as many before', async () => {
+      for (let week = 0; week < 13; week++) await day(addDays(FIRST_WEEK, 7 * week), 80 + week);
+      const query = { key: 'custom' as const, compare: true, from: '2026-11-04', to: '2026-12-16' };
+      const { period, comparison, weight } = await body(query);
+      const now = { from: '2026-11-09', to: '2026-12-13' };
+      const before = { from: '2026-10-05', to: '2026-11-08' };
+      expect(period).toEqual({ key: 'custom', range: now, firstDay: FIRST_WEEK });
+      expect(weight.series?.points).toHaveLength(5);
+      expect(comparison).toEqual({ kind: 'average', beforeRange: before, nowRange: now });
+      expect(weight.comparison).toEqual({ status: 'ok', before: 84, now: 89, change: 5, beforeRange: before, nowRange: now });
+    });
+
+    it('custom without a complete week answers 200 with nulls and no ranges to compare', async () => {
+      await day('2026-12-16', 80);
+      const result = await body({ key: 'custom', compare: true, from: '2026-12-16', to: '2026-12-16' });
+      expect(result).toMatchObject({
+        period: { key: 'custom', range: null },
+        comparison: { kind: 'average', beforeRange: null, nowRange: null },
+        weight: { series: null, average: null, comparison: { status: 'no_data_to_compare', beforeRange: null, nowRange: null } },
+      });
+    });
+
+    it('reads custom over HTTP, and refuses its bad dates', async () => {
+      const agent = await login();
+      const ok = await agent.get('/body').query({ period: 'custom', from: '2026-11-04', to: '2026-12-16', compare: 'previous' });
+      expect([ok.status, ok.body.period.key]).toEqual([200, 'custom']);
+      // Today is 2026-12-23 in Mexico City; the tests run on their own date, so only bad shapes are asked here.
+      for (const query of ['period=custom', 'period=custom&from=2026-11-04', 'period=custom&from=2026-02-30&to=2026-03-04', 'period=custom&from=2026-12-16&to=2026-11-04']) {
+        const res = await agent.get(`/body?${query}`);
+        expect([query, res.status, res.body.error]).toEqual([query, 400, 'INVALID_PERIOD']);
+      }
+    });
   });
 });
