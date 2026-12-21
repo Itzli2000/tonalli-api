@@ -228,15 +228,16 @@ Done:
 - [x] **Navigation:** bottom bar and sidebar, tonalli-web#15.
 - [x] **`sleepAvg7`** in `GET /activity`, tonalli-api#52.
 
-Remaining, one PR at a time and in this order:
+Remaining, one PR at a time in each repo and in this order:
 
 - [ ] **Step 1: the horizon in shadcn `Chart`.** First prove the hatched gaps, the margin text and the left-to-right draw (spec, section 6). If one fails, stop and ask Itzli.
 - [ ] **Step 2: Inicio.** Indicator rows, edge cases and states; remove the weight card and visx.
 - [ ] **Step 3: navigation with shadcn `Sidebar`.** The bottom bar stays custom, with `Button` `ghost`. Sections that do not exist yet are dimmed, without "Próximamente", and are not links.
+- [ ] **Step 3b (tonalli-api): weekly bars and counts** in `GET /activity` (spec, section 11, points 2 and 3). It can go before Steps 1 to 3, because it is in the other repo.
 - [ ] **Step 4: Actividad, daily charts.** Copy the contract and add `/activity` to the Vite proxy. A null point breaks the line. Fix the labels over the bars (spec, section 9).
 - [ ] **Step 5: Actividad, fitness, table and link.** Fix the table cut on mobile, show "Sin datos" for null cells, and turn on the Actividad link in the navigation.
 
-Before Steps 2 and 4, settle the open points they need (spec, section 11).
+The open points these steps needed are decided (spec, section 11).
 
 ### Task 11: close M6a
 

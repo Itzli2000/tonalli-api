@@ -152,18 +152,30 @@ They are in the approved Actividad images. Do not copy them.
 - **Pasos and Sueño:** the goal and scale labels ("Meta 10,000", "5,000", "Meta 7 h", "4 h") sit on top of the bars, and in Pasos the average line crosses the goal label.
 - **Last 14 days on mobile:** the table is cut at the right edge, in the middle of the "Ejercicio" column.
 
-## 10. Without a reference yet
+## 10. The other screens
 
-- **Cuerpo, Entrenos, Ejercicio, Ajustes and Login** have no Horizonte 2 image. Cuerpo has the older mockup; it will also receive what left Inicio: the usual-range band and a scale in kilos. Entrenos, Ejercicio and Ajustes only have wireframes; Login never had a mockup.
+Itzli approved the images of Cuerpo, Entrenos, Ejercicio, Ajustes and Login on 2026-12-21. With them, Horizonte 2 is the reference for the whole app. They are **not part of this round**, which covers Inicio, Actividad and the navigation; each one is built in its own milestone. The images are not in this repo yet.
+
+What they add:
+
+- **New shadcn components:** `Badge`, `Field`, `ToggleGroup`, `Switch` and `Accordion`.
+- **Data the API does not have yet:** the list of sources, stages, the number of weeks before the alert, the theme choice in the web, deleting the data, and almost everything in Cuerpo, Entrenos and Ejercicio.
+
+Still without a reference, so not to be coded without one:
+
+- The loading, error and empty states of those five screens, the "Comparar" switch turned on, and the dialog that deletes the data.
 - **States of Inicio and Actividad:** stale source, no limit set, loading, error, and Actividad without data have no image.
 - The edge cases of Inicio are drawn in light only, and only "above the limit" at 1280 px.
 
-## 11. Open points
+## 11. Decisions on the open points
 
-1. **The alert above the limit needs data the API does not send.** `weightAlert` is always null until M8, and the summary sentence has no text about weeks above the limit. The image shows both ("Dos semanas arriba de tu límite", "El aviso llega a las tres semanas."). To decide: leave both for M8, or bring them forward.
-2. **Weekly bars in Actividad.** `GET /activity` sends 90 daily values, and the web does not compute averages. To decide: who groups the older days by week, and how many days a week needs.
-3. **Counts under the charts** ("38 de 80 días llegaron a la meta", "41 de 77 noches bajo la meta") are not in the API either.
-4. **Two texts of the few-data case:** "Promedio de 9 días" needs the number of days with data, which `GET /home` does not send; "Sube un CSV de tu báscula en Ajustes" points to an upload that arrives in M8.
-5. **Skeleton:** shadcn's `Skeleton` pulses by default. The motion spec says it does not, and the component rule says to keep the default classes.
-6. **Usual range:** today it goes from the lowest to the highest of the 12 weeks, so the band always covers the whole line. The proposal is the middle half of the weeks. It waits for Cuerpo, the only screen that will draw it.
-7. **Weeks with few weigh-ins:** the API marks weeks with fewer than 3 as `lowConfidence`, and today's weight card draws them as hollow dots. The new horizon has no mark for them in any image.
+Itzli decided these on 2026-12-21.
+
+1. **The alert above the limit and its sentence wait for M8**, when the API sends the data. Until then the horizon still shows the weight crossing the limit, with its text.
+2. **The API groups the older days of Actividad by week**, because the web never computes averages. It goes in one small API PR before the Actividad screen.
+3. **The API also sends the counts under the charts** ("38 de 80 días llegaron a la meta"), in the same PR.
+4. **Two texts of the few-data case are left out** until they can be true: "Promedio de 9 días" (the API does not send the number of days) and "Sube un CSV de tu báscula en Ajustes" (the upload arrives in M8).
+5. **`Skeleton` does not pulse.** This is an exception to the rule of keeping shadcn's default classes: the motion spec wins.
+6. **Weeks with fewer than 3 weigh-ins** (`lowConfidence`) keep a hollow dot in the horizon, as in the old weight card. The approved images do not show it.
+
+**Still open:** the usual range. Today it goes from the lowest to the highest of the 12 weeks, so the band always covers the whole line. The proposal is the middle half of the weeks. It waits for Cuerpo, the only screen that will draw it.
