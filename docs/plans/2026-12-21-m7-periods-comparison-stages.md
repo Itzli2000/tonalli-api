@@ -160,7 +160,7 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   function comparedRanges(all: Compared[]): { beforeRange: DayRange | null; nowRange: DayRange | null };  // for first_last, design 8.2
   ```
 
-- [ ] **Step 1: Failing tests:** every line of the worked examples of design 6.2 is a case, and also:
+- [x] **Step 1: Failing tests:** every line of the worked examples of design 6.2 is a case, and also:
   - Every column of its table, exactly at the limit and one week below; the two sides with different `N`; a side without weeks → `no_data_to_compare`.
   - 3 and 4 days of steps in a week → without data and with data. The average uses also the days of a week that did not reach 4.
   - The average is by days: a week with 1 weigh-in of 90 and a week with 3 of 86 → 87.
@@ -168,8 +168,8 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   - `first_last`: a metric that starts later finds its own first week; one week with data → `no_data_to_compare` with both ranges `null`; a last week older than `L`; workouts of one week, not averaged.
   - `compareCounts`: 12 sessions in the 6 weeks that exist and 39 in 13 → 2.0 and 3.0. No status `ok` → `rows: []`.
   - `comparedRanges`: the earliest and the latest week of those with `ok`; none → both `null`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation checks (the change from the exact figures; divide by `N` and not by the weeks with data), all checks, 100% branches in `src/rules/`.
-- [ ] **Step 5: PR** `feat: compare two ranges by complete weeks`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation checks (the change from the exact figures; divide by `N` and not by the weeks with data), all checks, 100% branches in `src/rules/`.
+- [x] **Step 5: PR** `feat: compare two ranges by complete weeks`.
 
 ### Task 3 (API): the bars of any period
 
