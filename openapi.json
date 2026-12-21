@@ -559,10 +559,31 @@
                 "30d",
                 "90d",
                 "ytd",
-                "all"
+                "all",
+                "custom"
               ],
               "type": "string"
             }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it."
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from."
           },
           {
             "name": "compare",
@@ -630,10 +651,31 @@
                 "30d",
                 "90d",
                 "ytd",
-                "all"
+                "all",
+                "custom"
               ],
               "type": "string"
             }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it."
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from."
           },
           {
             "name": "compare",
@@ -701,10 +743,31 @@
                 "30d",
                 "90d",
                 "ytd",
-                "all"
+                "all",
+                "custom"
               ],
               "type": "string"
             }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it."
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from."
           },
           {
             "name": "compare",
@@ -883,10 +946,31 @@
                 "30d",
                 "90d",
                 "ytd",
-                "all"
+                "all",
+                "custom"
               ],
               "type": "string"
             }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it."
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from."
           }
         ],
         "responses": {
@@ -970,10 +1054,31 @@
                 "30d",
                 "90d",
                 "ytd",
-                "all"
+                "all",
+                "custom"
               ],
               "type": "string"
             }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it."
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from."
           }
         ],
         "responses": {
@@ -2146,7 +2251,8 @@
               "30d",
               "90d",
               "ytd",
-              "all"
+              "all",
+              "custom"
             ]
           },
           "range": {

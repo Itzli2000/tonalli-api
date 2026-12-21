@@ -294,5 +294,16 @@ describe('GET /exercises/:templateId', () => {
         expect(bad.body.error).toBe('INVALID_PERIOD');
       }
     });
+
+    it('custom draws the sessions of its two dates', async () => {
+      await press('2026-11-03', [lift(40, 9)]);
+      await press('2026-11-10', [lift(42.5, 9)]);
+      await press('2026-12-20', [lift(45, 9)]);
+      const result = await progress({ key: 'custom', compare: false, from: '2026-11-04', to: '2026-12-16' });
+      expect(result.range).toEqual({ from: '2026-11-04', to: '2026-12-16' });
+      expect(result.period).toEqual({ key: 'custom', range: { from: '2026-11-04', to: '2026-12-16' }, firstDay: '2026-11-03' });
+      expect(result.sessions.map(({ day }) => day)).toEqual(['2026-11-10']);
+      expect(result.lastDay).toBe('2026-12-20');
+    });
   });
 });

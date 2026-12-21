@@ -10,7 +10,7 @@ import { BodyService } from '../src/reports/body.service';
 import { ReportService } from '../src/reports/report.service';
 import { TrainingService } from '../src/reports/training.service';
 import type { MetricComparison, RowsComparison } from '../src/rules/comparison';
-import { PERIOD_KEYS } from '../src/rules/period';
+import { PERIOD_KEYS, type PeriodQuery } from '../src/rules/period';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
 import { hevyWorkout, template } from './fixtures/workouts';
@@ -103,11 +103,16 @@ describe('GET /report by period', () => {
     return { status, beforeRange, nowRange, before: row?.before ?? null, now: row?.now ?? null, change: row?.change ?? null };
   };
 
-  it.each(PERIOD_KEYS)('in %s has the same 10 figures as Cuerpo, Actividad and Entrenos, ranges included', async (key) => {
+  const QUERIES: PeriodQuery[] = [
+    ...PERIOD_KEYS.flatMap((key) => (key === 'custom' ? [] : [{ key, compare: true }])),
+    // From a Wednesday to a Wednesday.
+    { key: 'custom', compare: true, from: '2026-09-02', to: '2026-12-16' },
+  ];
+
+  it.each(QUERIES)('in $key has the same 10 figures as Cuerpo, Actividad and Entrenos, ranges included', async (query) => {
     await seedHistory();
-    const query = { key, compare: true };
     const [report, body, activity, training] = await Promise.all([
-      app.get(ReportService).byPeriod(userId, { key, compare: false }, NOW),
+      app.get(ReportService).byPeriod(userId, { ...query, compare: false }, NOW),
       app.get(BodyService).body(userId, query, NOW),
       app.get(ActivityService).activity(userId, query, NOW),
       app.get(TrainingService).training(userId, query, NOW),

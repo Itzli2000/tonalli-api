@@ -73,6 +73,13 @@ export class RowsComparisonDto extends ComparedDto {
 export function ApiPeriodQuery({ compare }: { compare: boolean }): MethodDecorator {
   const decorators = [
     ApiQuery({ name: 'period', required: false, enum: PERIOD_KEYS, description: '90d by default.' }),
+    ApiQuery({ name: 'from', required: false, schema: { type: 'string', format: 'date' }, description: 'Only with period=custom, which needs it.' }),
+    ApiQuery({
+      name: 'to',
+      required: false,
+      schema: { type: 'string', format: 'date' },
+      description: 'Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from.',
+    }),
     ApiBadRequestResponse({ type: ApiErrorDto, description: 'A malformed or repeated parameter (INVALID_PERIOD).' }),
   ];
   if (compare) {

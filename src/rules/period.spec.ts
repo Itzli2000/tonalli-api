@@ -111,6 +111,35 @@ describe('resolvePeriod', () => {
   });
 });
 
+describe('custom', () => {
+  const custom = (from: string, to: string) => resolvePeriod({ key: 'custom', compare: true, from, to }, '2026-06-16', '2025-10-15');
+
+  it('from Wednesday to Wednesday, takes the complete weeks inside, against as many before', () => {
+    // The custom row of design 5.2.
+    expect(custom('2026-04-01', '2026-05-20')).toEqual({
+      key: 'custom',
+      days: range('2026-04-01', '2026-05-20'),
+      weeks: range('2026-04-06', '2026-05-17'),
+      previous: range('2026-02-23', '2026-04-05'),
+    });
+  });
+
+  it('with whole weeks, keeps them as they are', () => {
+    expect(custom('2026-05-04', '2026-05-31')).toMatchObject({ weeks: range('2026-05-04', '2026-05-31'), previous: range('2026-04-06', '2026-05-03') });
+  });
+
+  it.each([
+    ['one day', '2026-05-06', '2026-05-06'],
+    ['six days without a complete week', '2026-05-06', '2026-05-11'],
+  ])('with %s, has no weeks and nothing before', (_, from, to) => {
+    expect(custom(from, to)).toEqual({ key: 'custom', days: range(from, to), weeks: null, previous: null });
+  });
+
+  it('needs its two dates', () => {
+    expect(() => resolvePeriod({ key: 'custom', compare: false }, '2026-06-16', null)).toThrow('custom needs from and to');
+  });
+});
+
 describe('exerciseRange', () => {
   it.each<[PeriodKey, string]>([
     ['7d', '2026-06-11'],
@@ -124,6 +153,12 @@ describe('exerciseRange', () => {
 
   it('on January 1, ytd is the year of today', () => {
     expect(exercise('ytd', '2026-01-01')).toEqual(range('2026-01-01', '2026-01-01'));
+  });
+
+  it('custom is its two dates', () => {
+    expect(exerciseRange({ key: 'custom', compare: false, from: '2026-04-01', to: '2026-05-20' }, '2026-06-17', null)).toEqual(
+      range('2026-04-01', '2026-05-20'),
+    );
   });
 
   it('without sessions, all covers the same as 90d', () => {

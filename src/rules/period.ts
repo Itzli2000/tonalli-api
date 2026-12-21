@@ -1,7 +1,7 @@
 import { addDays } from '../common/local-day';
 import { mondayOf } from './weekly';
 
-export const PERIOD_KEYS = ['7d', '30d', '90d', 'ytd', 'all'] as const;
+export const PERIOD_KEYS = ['7d', '30d', '90d', 'ytd', 'all', 'custom'] as const;
 export type PeriodKey = (typeof PERIOD_KEYS)[number];
 
 /** Both days (YYYY-MM-DD) are in it. */
@@ -13,6 +13,9 @@ export interface DayRange {
 export interface PeriodQuery {
   key: PeriodKey;
   compare: boolean;
+  /** Only with custom, both days included. */
+  from?: string;
+  to?: string;
 }
 
 export interface Period {
@@ -21,7 +24,10 @@ export interface Period {
   days: DayRange;
   /** The complete weeks, Monday to Sunday; null without any. */
   weeks: DayRange | null;
-  /** As many weeks, just before `weeks`; null in `ytd` and `all`, which compare their first week with their last one. */
+  /**
+   * As many weeks, just before `weeks`; null without weeks, and in `ytd` and `all`, which compare their
+   * first week with their last one.
+   */
   previous: DayRange | null;
 }
 
@@ -34,20 +40,26 @@ const FIXED = { '7d': { days: 7, weeks: 1 }, '30d': { days: 30, weeks: 4 }, '90d
  * The ranges of a period. `asOf` is yesterday, and `firstDay` the first day with data of the screen,
  * never after `asOf`. Without data, `all` covers the same as `90d`.
  */
-export function resolvePeriod({ key }: PeriodQuery, asOf: string, firstDay: string | null): Period {
-  const days = daysUntil(key, asOf, firstDay);
+export function resolvePeriod(query: PeriodQuery, asOf: string, firstDay: string | null): Period {
+  const { key } = query;
+  const days = daysUntil(query, asOf, firstDay);
   if (key === 'ytd') return { key, days, weeks: completeWeeks(days), previous: null };
+  if (key === 'custom') {
+    // The complete weeks inside the dates, against as many weeks before (design C1).
+    const weeks = completeWeeks(days);
+    return { key, days, weeks, previous: weeks && weeksBefore(weeks) };
+  }
   if (key === 'all') {
     const weeks = firstDay === null ? lastWeeks(FIXED['90d'].weeks, asOf) : completeWeeks({ from: mondayOf(firstDay), to: asOf });
     return { key, days, weeks, previous: null };
   }
   const weeks = lastWeeks(FIXED[key].weeks, asOf);
-  return { key, days, weeks, previous: lastWeeks(FIXED[key].weeks, addDays(weeks.from, -1)) };
+  return { key, days, weeks, previous: weeksBefore(weeks) };
 }
 
 /** The days of Ejercicio, which include today. `firstDay` is the one of its first session. */
-export function exerciseRange({ key }: PeriodQuery, today: string, firstDay: string | null): DayRange {
-  return daysUntil(key, today, firstDay);
+export function exerciseRange(query: PeriodQuery, today: string, firstDay: string | null): DayRange {
+  return daysUntil(query, today, firstDay);
 }
 
 /** From the first Monday of the range to its last Sunday; null when no whole week fits. */
@@ -74,7 +86,16 @@ function lastWeeks(count: number, asOf: string): DayRange {
   return { from: addDays(to, 1 - count * WEEK_DAYS), to };
 }
 
-function daysUntil(key: PeriodKey, lastDay: string, firstDay: string | null): DayRange {
+/** As many weeks as `weeks` has, ending the day before it starts. */
+function weeksBefore(weeks: DayRange): DayRange {
+  return { from: addDays(weeks.from, -weekCount(weeks) * WEEK_DAYS), to: addDays(weeks.from, -1) };
+}
+
+function daysUntil({ key, from, to }: PeriodQuery, lastDay: string, firstDay: string | null): DayRange {
+  if (key === 'custom') {
+    if (from === undefined || to === undefined) throw new Error('custom needs from and to');
+    return { from, to };
+  }
   if (key === 'ytd') return { from: `${lastDay.slice(0, 4)}-01-01`, to: lastDay };
   if (key === 'all' && firstDay !== null) return { from: firstDay, to: lastDay };
   return { from: addDays(lastDay, 1 - FIXED[key === 'all' ? '90d' : key].days), to: lastDay };
