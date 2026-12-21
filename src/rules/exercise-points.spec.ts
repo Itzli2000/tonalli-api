@@ -3,12 +3,13 @@ import { exercisePoints, type SessionFigures } from './exercise-points';
 
 // Made-up figures. 2026-01-05 is a Monday.
 const MONDAY = '2026-01-05';
-const session = (day: string, oneRepMaxKg: number | null = 50, heaviestKg: number | null = 40, volumeKg: number | null = 1000): SessionFigures => ({
-  day,
-  oneRepMaxKg,
-  heaviestKg,
-  volumeKg,
-});
+const session = (
+  day: string,
+  oneRepMaxKg: number | null = 50,
+  heaviestKg: number | null = 40,
+  volumeKg: number | null = 1000,
+  isRecord = false,
+): SessionFigures => ({ day, oneRepMaxKg, heaviestKg, volumeKg, isRecord });
 /** `count` sessions, one every `every` days from `from`. */
 const many = (count: number, every: number, from = MONDAY) => Array.from({ length: count }, (_, i) => session(addDays(from, i * every)));
 const range = (from: string, to: string) => ({ from, to });
@@ -19,11 +20,11 @@ describe('exercisePoints', () => {
   });
 
   it('has one point per session up to 40, two on the same day included', () => {
-    const sessions = [...many(39, 2), session(MONDAY, 60, 45, 500)];
+    const sessions = [...many(39, 2), session(MONDAY, 60, 45, 500, true)];
     const points = exercisePoints(sessions, range(MONDAY, '2026-03-31'));
     expect(points).toHaveLength(40);
-    expect(points[0]).toEqual({ from: MONDAY, to: MONDAY, unit: 'session', oneRepMaxKg: 50, heaviestKg: 40, volumeKg: 1000 });
-    expect(points[39]).toEqual({ from: MONDAY, to: MONDAY, unit: 'session', oneRepMaxKg: 60, heaviestKg: 45, volumeKg: 500 });
+    expect(points[0]).toEqual({ from: MONDAY, to: MONDAY, unit: 'session', oneRepMaxKg: 50, heaviestKg: 40, volumeKg: 1000, isRecord: false });
+    expect(points[39]).toEqual({ from: MONDAY, to: MONDAY, unit: 'session', oneRepMaxKg: 60, heaviestKg: 45, volumeKg: 500, isRecord: true });
   });
 
   it('with 41 sessions, has one point per week from Monday to Sunday, cut by the period', () => {
@@ -38,7 +39,7 @@ describe('exercisePoints', () => {
   it('a week takes the best 1RM, the heaviest weight and the tonnage per session of its sessions', () => {
     const week = [session(MONDAY, 50, 40, 1000), session(addDays(MONDAY, 2), 55, 38, 1500), session(addDays(MONDAY, 4), null, null, null)];
     const points = exercisePoints([...week, ...many(38, 7, addDays(MONDAY, 7))], range(MONDAY, '2026-12-31'));
-    expect(points[0]).toEqual({ from: MONDAY, to: addDays(MONDAY, 6), unit: 'week', oneRepMaxKg: 55, heaviestKg: 40, volumeKg: 1250 });
+    expect(points[0]).toEqual({ from: MONDAY, to: addDays(MONDAY, 6), unit: 'week', oneRepMaxKg: 55, heaviestKg: 40, volumeKg: 1250, isRecord: false });
   });
 
   it('rounds the tonnage per session to one decimal, and a group without figures is null', () => {
@@ -69,5 +70,15 @@ describe('exercisePoints', () => {
     const points = exercisePoints(many(120, 4), range(MONDAY, '2027-04-30'));
     expect(points[0]).toMatchObject({ from: MONDAY, to: '2026-01-31' });
     expect(points[12]).toMatchObject({ from: '2027-01-01', to: '2027-01-31' });
+  });
+
+  it('marks a week or a month that holds a record, by any of its sessions', () => {
+    const weekly = many(41, 2);
+    weekly[4] = { ...weekly[4], isRecord: true }; // 2026-01-13, in the second week
+    expect(exercisePoints(weekly, range(MONDAY, '2026-12-31')).map(({ isRecord }) => isRecord).slice(0, 3)).toEqual([false, true, false]);
+
+    const monthly = many(82, 4);
+    monthly[10] = { ...monthly[10], isRecord: true }; // 2026-02-14
+    expect(exercisePoints(monthly, range(MONDAY, '2026-12-31')).map(({ isRecord }) => isRecord).slice(0, 3)).toEqual([false, true, false]);
   });
 });

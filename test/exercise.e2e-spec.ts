@@ -86,8 +86,8 @@ describe('GET /exercises/:templateId', () => {
         { workoutId: second, day: '2026-12-10', oneRepMaxKg: 52, heaviestKg: 42.5, volumeKg: 772.5, isRecord: true },
       ],
       points: [
-        { from: '2026-12-03', to: '2026-12-03', unit: 'session', oneRepMaxKg: 46.7, heaviestKg: 45, volumeKg: 395 },
-        { from: '2026-12-10', to: '2026-12-10', unit: 'session', oneRepMaxKg: 52, heaviestKg: 42.5, volumeKg: 772.5 },
+        { from: '2026-12-03', to: '2026-12-03', unit: 'session', oneRepMaxKg: 46.7, heaviestKg: 45, volumeKg: 395, isRecord: false },
+        { from: '2026-12-10', to: '2026-12-10', unit: 'session', oneRepMaxKg: 52, heaviestKg: 42.5, volumeKg: 772.5, isRecord: true },
       ],
     });
   });
@@ -269,11 +269,15 @@ describe('GET /exercises/:templateId', () => {
     });
 
     it('groups more than 40 sessions of the period by week', async () => {
-      for (let i = 0; i < 41; i++) await press(addDays('2026-09-25', 2 * i), [lift(40, 9)]);
+      // 2026-10-05 is a record: a higher 1RM than every earlier session.
+      for (let i = 0; i < 41; i++) await press(addDays('2026-09-25', 2 * i), [lift(i === 5 ? 50 : 40, 9)]);
       const { sessions, points } = await progress();
       expect(sessions).toHaveLength(41);
       expect(points.every(({ unit }) => unit === 'week')).toBe(true);
-      expect(points[0]).toEqual({ from: '2026-09-25', to: '2026-09-27', unit: 'week', oneRepMaxKg: 52, heaviestKg: 40, volumeKg: 360 });
+      expect(points[0]).toEqual({
+        from: '2026-09-25', to: '2026-09-27', unit: 'week', oneRepMaxKg: 52, heaviestKg: 40, volumeKg: 360, isRecord: false,
+      });
+      expect(points.map(({ isRecord }) => isRecord).slice(0, 4)).toEqual([false, false, true, false]);
     });
 
     it('reads the period over HTTP, and refuses compare and a malformed period', async () => {
