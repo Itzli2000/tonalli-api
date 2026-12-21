@@ -44,10 +44,22 @@ describe('HistorySummarizer over the XML export', () => {
     expect(dailyValues).toContainEqual({ day: '2026-01-10', metric: 'hrv_sdnn', value: 50 });
   });
 
+  it('takes resting heart rate and VO2max without a device, but not from another device', async () => {
+    const { dailyValues } = await month('2026-01');
+
+    expect(dailyValues).toContainEqual({ day: '2026-01-10', metric: 'resting_hr', value: 60 });
+    expect(dailyValues).toContainEqual({ day: '2026-01-10', metric: 'vo2max', value: 40 });
+  });
+
+  it('counts the records it drops for having no device, so they are not lost in silence', async () => {
+    expect([...(await summarize()).ignored()]).toEqual([['StepCount without device', 1]]);
+    expect((await summarize('2026-02-01')).ignored().size).toBe(0);
+  });
+
   it('ignores types outside the table', async () => {
     const { dailyValues } = await month('2026-01');
 
-    expect(dailyValues).toHaveLength(3);
+    expect(dailyValues.map((v) => v.metric).sort()).toEqual(['active_kcal', 'hrv_sdnn', 'resting_hr', 'steps', 'vo2max']);
   });
 
   it('keeps every scale sample, with body fat as a percentage', async () => {

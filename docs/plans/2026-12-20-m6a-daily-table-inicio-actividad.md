@@ -59,8 +59,9 @@ Each line has its test in the task that owns the code (Tasks 2, 3, 5, 6, 9).
 The plan assumed a day could hold both origins; the tables keep one row, and Health Auto Export always won. Its 7-day resend had replaced the history of 2026-12-13 to 12-17 and duplicated 13 workouts.
 
 - [x] `HealthRepository` picks the owner by day; `HealthIngestService` leaves out Health Auto Export workouts from before the cutover; a data migration restores the days from `raw_payloads` and deletes the duplicated workouts.
-- [ ] After the merge: in production, no `hae_aggregate` row before 2026-12-18 except `resting_hr`, and no duplicated workouts.
-- [ ] **Follow-up, own PR:** the XML's resting heart rate records have no `device`, so the history script dropped all of them. Accept them and import again.
+- [x] After the merge (checked 2026-12-21): in production, no `hae_aggregate` row before 2026-12-18 except `resting_hr`, and no duplicated workouts.
+- [x] **Follow-up, own PR:** the history script dropped every resting heart rate record and most VO2max ones, because the export leaves `device` out of them. It accepts them now.
+- [ ] Import the history again in production (runbook, step 3) and check `resting_hr` and `vo2max` by month.
 
 ### Task 2: `daily_summary` and `rebuildDays` for body and activity
 

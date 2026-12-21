@@ -65,7 +65,7 @@ async function main(): Promise<void> {
 
   for (const batch of batches) console.log(describeMonth(batch));
   console.log(`${batches.length} months, ${summarizer.skippedDays()} days outside ${from}..${until} skipped`);
-  for (const [what, n] of summarizer.ignoredByUnit()) console.log(`ignored for its unit: ${what} (${n} records)`);
+  for (const [what, n] of summarizer.ignored()) console.log(`ignored: ${what} (${n} records)`);
   console.log(`read in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 }
 

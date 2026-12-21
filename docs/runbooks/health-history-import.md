@@ -28,7 +28,7 @@ How to load the Apple Health XML export into Tonalli, once, for the days before 
 pnpm history:import ~/Desktop/muestras-salud/apple_health_export/exportar.xml --from 2025-09-03 --until 2026-12-17 --dry-run
 ```
 
-Compare a few months with a source you trust (the Health app, a spreadsheet). It takes about 30 s for a 1 GB export.
+Compare a few months with a source you trust (the Health app, a spreadsheet). It takes about 30 s for a 1 GB export. Read the `ignored:` lines at the end: each one is a kind of record that was left out, with its count.
 
 ## 2. Local run
 

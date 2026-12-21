@@ -17,6 +17,12 @@
  <!-- Day averages. -->
  <Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN" sourceName="Made-up Watch" device="&lt;&lt;HKDevice: 0x0&gt;, name:Apple Watch, manufacturer:Apple Inc., model:Watch, hardware:Watch0,0, software:0.0&gt;" unit="ms" creationDate="2026-01-10 03:00:00 -0600" startDate="2026-01-10 03:00:00 -0600" endDate="2026-01-10 03:01:00 -0600" value="40"/>
  <Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN" sourceName="Made-up Watch" device="&lt;&lt;HKDevice: 0x0&gt;, name:Apple Watch, manufacturer:Apple Inc., model:Watch, hardware:Watch0,0, software:0.0&gt;" unit="ms" creationDate="2026-01-10 05:00:00 -0600" startDate="2026-01-10 05:00:00 -0600" endDate="2026-01-10 05:01:00 -0600" value="60"/>
+ <!-- Resting heart rate and VO2max: the real export writes the watch's records without a device. -->
+ <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Made-up Watch" unit="count/min" creationDate="2026-01-10 08:00:00 -0600" startDate="2026-01-10 08:00:00 -0600" endDate="2026-01-10 08:00:00 -0600" value="60"/>
+ <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Made-up iPhone" device="&lt;&lt;HKDevice: 0x0&gt;, name:iPhone, manufacturer:Apple Inc., model:iPhone, hardware:iPhone0,0, software:0.0&gt;" unit="count/min" creationDate="2026-01-10 08:30:00 -0600" startDate="2026-01-10 08:30:00 -0600" endDate="2026-01-10 08:30:00 -0600" value="90"/>
+ <Record type="HKQuantityTypeIdentifierVO2Max" sourceName="Made-up Watch" unit="mL/min·kg" creationDate="2026-01-10 08:00:00 -0600" startDate="2026-01-10 08:00:00 -0600" endDate="2026-01-10 08:00:00 -0600" value="40"/>
+ <!-- Steps without a device are not the watch's: ignored, and counted. -->
+ <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Made-up iPhone" unit="count" creationDate="2026-01-10 10:00:00 -0600" startDate="2026-01-10 10:00:00 -0600" endDate="2026-01-10 10:00:00 -0600" value="7000"/>
  <!-- Body measurements come from the scale's app: any source counts; body fat 0-1 becomes 0-100. -->
  <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Made-up Scale" unit="kg" creationDate="2026-02-02 07:00:00 -0600" startDate="2026-02-02 07:00:00 -0600" endDate="2026-02-02 07:00:00 -0600" value="70.5"/>
  <Record type="HKQuantityTypeIdentifierBodyFatPercentage" sourceName="Made-up Scale" unit="%" creationDate="2026-02-02 07:00:00 -0600" startDate="2026-02-02 07:00:00 -0600" endDate="2026-02-02 07:00:00 -0600" value="0.205"/>

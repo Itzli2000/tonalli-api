@@ -48,7 +48,7 @@
 - **`activity_type`** is normalized: `traditional_strength_training` and `functional_strength_training` become `strength` (Hevy's value); any other type is kept in snake_case (`walking`, `elliptical`, `cardio_dance`, `running`, `stair_climbing`, `cycling`). The XML's `HKWorkoutActivityTypeCardioDance` becomes `cardio_dance`. Health Auto Export's `name` is localized ("Elíptica") and is not used; its `activities[0].activityType` is.
 - **Workout merging is one idempotent SQL statement** (`mergeHealthCopies`) that ingestion and the Hevy sync both call: a Health workout with `source_name = 'Hevy'` and `activity_type = 'strength'` points to the non-deleted Hevy workout whose time range overlaps; if none overlaps, `merged_into_id` goes back to null. So a workout deleted in Hevy shows up again as Health's own.
 - **The XML file is `exportar.xml`** when the iPhone is in Spanish (`export.xml` in English). The script takes the path as an argument.
-- **Watch only in the history (rule 2):** a record counts if its `device` attribute contains `model:Watch`. `sourceName` is localized ("Apple Watch de …") and is not used.
+- **Watch only in the history (rule 2):** a record counts if its `device` attribute contains `model:Watch`. `sourceName` is localized ("Apple Watch de …") and is not used. *Corrected 2026-12-21:* resting heart rate (always) and VO2max (before 2026-09-20) come without `device`, although only the watch writes them, so a missing device is accepted for those two. The first import had dropped them. The script now prints what it drops.
 - **The response** of `POST /ingest/health-auto-export` changes from the stub's `202 { received, metrics, workouts }` to `200 { stored, duplicate }`, as the spec says.
 
 ## Review Focus
