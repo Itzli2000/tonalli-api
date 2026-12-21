@@ -109,6 +109,12 @@ describe('GET /exercises/:templateId', () => {
     expect((await progress()).sessions[2]).toMatchObject({ oneRepMaxKg: 30.3, volumeKg: 295.2, isRecord: false });
   });
 
+  it('picks the best set of a session with the exact weight, as the detail of the workout', async () => {
+    // 127.04 against 126.98 kg. Rounded first, they would be 127.2 against 127.4.
+    await press('2026-12-01', [lift(15.88, 8), lift(9.07, 14)]);
+    expect((await progress()).records.bestSet).toEqual({ weightKg: 15.9, reps: 8, day: '2026-12-01' });
+  });
+
   it('never takes a record from a warm-up, but adds its kilos', async () => {
     await press('2026-12-01', [warmup(100, 10), lift(40, 9)]);
     await press('2026-12-02', [warmup(100, 10)]);

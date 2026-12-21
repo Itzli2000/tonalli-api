@@ -68,13 +68,13 @@ export class ExerciseService {
 }
 
 /**
- * The whole history, oldest first. Weights are rounded before they are compared, so two figures that
+ * The whole history, oldest first. Weights are rounded before two sessions are compared, so two figures that
  * look equal are never a record. Only a higher one replaces a record: each keeps its first day.
  */
 function progress(rows: SessionRow[]): { sessions: ExerciseSessionDto[]; records: ExerciseRecordsDto } {
   let heaviest: ExerciseRecordsDto['heaviest'] = null;
   let oneRepMax: ExerciseRecordsDto['oneRepMax'] = null;
-  const lifts: (Lift & { day: string })[] = [];
+  const bests: (Lift & { day: string })[] = [];
   const sessions: ExerciseSessionDto[] = [];
   for (const { workoutId, day, sets } of rows) {
     const lifted = workingSets(sets).filter(isLift);
@@ -85,10 +85,12 @@ function progress(rows: SessionRow[]): { sessions: ExerciseSessionDto[]; records
 
     if (heaviestKg !== null && (heaviest === null || heaviestKg > heaviest.weightKg)) heaviest = { weightKg: heaviestKg, day };
     if (oneRepMaxKg !== null && (oneRepMax === null || isRecord)) oneRepMax = { kg: oneRepMaxKg, day };
-    lifts.push(...lifted.map((lift) => ({ ...lift, weightKg: round(lift.weightKg, 1), day })));
+    // Within a session the exact weight decides, as in the detail of the workout, so both screens say the same set.
+    const best = bestSet(lifted);
+    if (best) bests.push({ ...best, weightKg: round(best.weightKg, 1), day });
     sessions.push({ workoutId, day, oneRepMaxKg, heaviestKg, volumeKg: volume === null ? null : round(volume, 1), isRecord });
   }
-  const best = bestSet(lifts);
+  const best = bestSet(bests);
   return {
     sessions,
     records: { heaviest, oneRepMax, bestSet: best && { weightKg: best.weightKg, reps: best.reps, day: best.day } },
