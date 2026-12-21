@@ -276,11 +276,12 @@ CREATE TABLE sleep_nights (
   sleep_end      timestamptz NOT NULL,
   asleep_min     int NOT NULL,
   core_min       int, deep_min int, rem_min int, awake_min int,
+  origin         text NOT NULL CHECK (origin IN ('hae_aggregate','xml_watch')),  -- added in M5
   raw_payload_id uuid REFERENCES raw_payloads(id) ON DELETE SET NULL,
   PRIMARY KEY (user_id, wake_day)
 );
 
--- Metrics only the Renpho CSV has (rule 9: never weight or body fat %)
+-- Metrics only the Renpho CSV has (rule 9: never weight or body fat %). Not created yet: M8
 CREATE TABLE renpho_measurements (
   user_id        uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   measured_at    timestamptz NOT NULL,
@@ -293,7 +294,7 @@ CREATE TABLE renpho_measurements (
 );
 ```
 
-`origin` in `daily_metric_values` records where each day came from: the XML (watch only, history) or Health Auto Export (Apple's aggregate, day to day). The difference measured in M1 is under 0.2%. If a day arrives both ways, the day decides: the XML wins up to 2026-12-17 and Health Auto Export from 2026-12-18, and the other source only fills what the winner does not have. Health Auto Export workouts that started before 2026-12-18 are left out, because the XML already has them under other ids. *(Changed 2026-12-21. The first rule, "Health Auto Export always wins", let its 7-day resend replace history days.)* The size of the resend window does not matter: rows are matched by day, instant or Health id, never by window. The date is one constant because there is one user with one history import; with more users it would have to be stored per user.
+`origin` in `daily_metric_values` and `sleep_nights` records where each day came from: the XML (watch only, history) or Health Auto Export (Apple's aggregate, day to day). The difference measured in M1 is under 0.2%. If a day arrives both ways, the day decides: the XML wins up to 2026-12-17 and Health Auto Export from 2026-12-18, and the other source only fills what the winner does not have. Health Auto Export workouts that started before 2026-12-18 are left out, because the XML already has them under other ids. *(Changed 2026-12-21. The first rule, "Health Auto Export always wins", let its 7-day resend replace history days.)* The size of the resend window does not matter: rows are matched by day, instant or Health id, never by window. The date is one constant because there is one user with one history import; with more users it would have to be stored per user.
 
 ### 8.4 Clean: workouts
 
@@ -432,20 +433,23 @@ Every ingestion follows the same steps: **validate → store raw → clean with 
 - `POST /ingest/health-auto-export`, with the token from section 7. Body limit: 5 MB on this route **(default)**; other routes use Express's (100 KB).
 - Three automations (design, section 7), all to this route with the same token. Each REST automation exports a single data type, so workouts get their own: the daily aggregate (Health Metrics: steps, active and basal energy, exercise minutes, sleep, resting HR, HRV, VO2max), the samples one (Health Metrics, non-aggregated: weight, body fat %, lean mass) and the workouts one (Workouts, without route data). A body carries `data.metrics` or `data.workouts`, never both; the route accepts either and treats a missing key as empty.
 - Date parsing: format `yyyy-MM-dd hh:mm:ss a Z`, accepting the U+202F space before `am/pm`. A single parser (`parseHaeDate`) with tests for both spaces.
-- Metrics not on the list are ignored and logged, without an error, in case the automation was configured with too much.
-- Workouts: upsert by `(user_id, 'apple_health', Health id)`. If `source_name = 'Hevy'` and the type is strength, a Hevy workout that overlaps in time is looked up and `merged_into_id` is filled (rule 7). If the Hevy one has not arrived yet, the merge is retried when Hevy syncs.
-- Response: `200 { stored, duplicate }`. Format error: `422 INVALID_PAYLOAD`; the raw row keeps the `error` and the source gets `last_error`.
+- Metrics not on the list are ignored and logged by name, without an error, in case the automation was configured with too much.
+- Energy is stored in kcal. A value in kJ is divided by 4.184; a metric in any other unit is ignored and logged. *(M5: the first real export was compared with the Health app and matches.)*
+- Workouts: upsert by `(user_id, 'apple_health', Health id)`. The type comes from `activities[0].activityType`, because `name` is localized; traditional and functional strength training are stored as `strength`, Hevy's value. One SQL statement, `mergeHealthCopies`, fills `merged_into_id` when `source_name = 'Hevy'`, the type is strength and a Hevy workout overlaps in time (rule 7). Ingestion and the Hevy sync both run it, so the order of arrival does not matter, and a workout deleted in Hevy is unmerged.
+- **Which user:** the token is not tied to a user. Ingestion writes for the only row in `users`; with zero or several it answers `500 INGEST_USER_UNRESOLVED` and stores nothing. A token per user waits for a second user.
+- Response: `200 { stored, duplicate }`. A body is a duplicate only if the same one was already cleaned (`processed_at`); one that was stored but not cleaned is cleaned when it comes again. There is no transaction around the cleaning: each upsert can run twice. Format error: `422 INVALID_PAYLOAD`; the raw row keeps the `error` and the source gets `last_error`.
+- **When it runs:** iOS decides. Every run sends the last 7 days again, so a missed run is covered by the next one inside that window. One automatic run is confirmed (2026-12-21); how regularly iOS runs them over several days is not known.
 
 ### 9.2 Health history (once, in M5)
 
 The 1 GB XML is not uploaded. A script in `tonalli-api/scripts/import-health-history.ts` runs on the Mac:
 
-1. Reads `export.xml` as a stream with `sax` (never fully in memory).
-2. Filters from September 3, 2025 and only the metrics in section 7; steps, energy and exercise from the Apple Watch only (rule 2, history).
-3. Groups by local day and builds one-month batches: daily values, weigh-ins, sleep nights and workouts.
-4. Sends each batch to `POST /ingest/health-history` with the Health Auto Export token. The API treats each batch as a `day_batch` raw payload and uses the same upserts.
+1. Reads `exportar.xml` (`export.xml` with the iPhone in English) as a stream with `sax` (never fully in memory).
+2. Filters by `--from` and `--until` (2025-09-03 to 2026-12-17, the day before the cutover in 8.3) and only the metrics in section 7. Daily metrics come from the Apple Watch only (rule 2, history): `device` contains `model:Watch`. Resting heart rate and VO2max may come without `device`, and are accepted. Sleep has no `device`: only the watch writes stages, so `InBed` is left out. Weigh-ins count from any source. What it drops for its unit or for having no device is counted and printed in the dry run.
+3. Groups by local day and builds one-month batches: daily values, weigh-ins, sleep nights and workouts. XML workouts have no id, so theirs is `xml:` plus a hash of type, start and source, the same on every run.
+4. With `--api`, sends each batch in month order to `POST /ingest/health-history` with the Health Auto Export token, read from `TONALLI_INGEST_TOKEN`. It stops at the first answer that is not 200 and does not retry. The API treats each batch as a `day_batch` raw payload and uses the same upserts.
 
-It can run twice without duplicating (rule 10) and starts with `--dry-run`, which only prints monthly totals to compare against the manual dashboard.
+It can run twice without duplicating (rule 10): an identical month answers `duplicate`, a changed one updates its rows. `--dry-run` sends nothing and prints monthly totals to compare against the manual dashboard. Imported on 2026-12-20, and again on 2026-12-21 to add the resting heart rate and VO2max that the first version dropped. Steps: [runbook](../runbooks/health-history-import.md).
 
 ### 9.3 Hevy
 
@@ -767,8 +771,8 @@ No feature flags: there is a single user and each milestone ships complete. Roll
 |---|---|---|---|---|
 | 1 | Which Postgres backups does Railway Hobby offer (automatic, retention, how to restore)? | Claude (research), Itzli (decide) | Start of M3 | **Answered 2026-12-19:** none; manual and scheduled volume backups are a Pro feature. Itzli chose the weekly encrypted `pg_dump` from the Mac ([runbook](../runbooks/backups.md)) |
 | 2 | Exact shape of the Hevy API: pagination, events endpoint, muscle fields and set types | Itzli (key), Claude (test call) | Start of M4 | **Answered 2026-12-19:** matches Hevy's OpenAPI; empty fields are omitted, `is_custom` is absent, errors are plain text (M4 plan, Task 1). **2026-12-20:** `/v1/user/info` is the one endpoint that wraps its answer in `data`; found in production |
-| 3 | Does Health Auto Export allow a custom `Authorization` header, and does it retry when the API answers with an error? | Itzli | **Before 2026-12-25** (end of the trial) | Open |
-| 4 | From which day the history (XML) hands over to Health Auto Export, so the same week does not mix origins | Itzli with Claude | Start of M5 | Open |
+| 3 | Does Health Auto Export allow a custom `Authorization` header, and does it retry when the API answers with an error? | Itzli | **Before 2026-12-25** (end of the trial) | **Answered 2026-12-21:** the header works, in all three automations. A manual export that fails is not retried (M3). Automations run only with the iPhone unlocked. One automatic run is confirmed; how regularly iOS runs them over several days is not known. Not tested: whether an automatic run retries after an error |
+| 4 | From which day the history (XML) hands over to Health Auto Export, so the same week does not mix origins | Itzli with Claude | Start of M5 | **Answered 2026-12-20:** the XML up to 2026-12-17, Health Auto Export from 2026-12-18. Since 2026-12-21 that date also decides which source wins a day (8.3) |
 | 5 | Stage names in the UI and whether `kind` needs more values | Itzli | Start of M7 | Open |
 
 ---
