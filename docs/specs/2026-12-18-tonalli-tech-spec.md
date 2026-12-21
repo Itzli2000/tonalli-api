@@ -195,8 +195,8 @@ CREATE TABLE user_settings (
   user_id           uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   sleep_goal_min    int     NOT NULL DEFAULT 420,     -- 7 h
   steps_goal        int     NOT NULL DEFAULT 10000,
-  weight_limit_kg   numeric(4,1) NOT NULL,         -- set by the user when created
-  alert_weeks       int     NOT NULL DEFAULT 3 CHECK (alert_weeks BETWEEN 2 AND 8),
+  weight_limit_kg   numeric(5,2),                  -- null until the user sets one (M6a)
+  alert_weeks       int     NOT NULL DEFAULT 3 CHECK (alert_weeks BETWEEN 2 AND 8),  -- added in M8
   theme             text    NOT NULL DEFAULT 'system' CHECK (theme IN ('system','light','dark')),
   updated_at        timestamptz NOT NULL DEFAULT now()
 );
