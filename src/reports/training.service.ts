@@ -4,7 +4,7 @@ import { yesterdayInMexicoCity } from '../daily/yesterday';
 import { type ActivityKind, activityKind } from '../rules/activity-kind';
 import { compareCounts, comparisonOf, type RowsComparison, scopeOf, type Scope, type WeekCounts } from '../rules/comparison';
 import type { MuscleGroup } from '../rules/muscle-groups';
-import { type DayRange, type Period, type PeriodKey, type PeriodQuery, resolvePeriod } from '../rules/period';
+import { type DayRange, type Period, type PeriodQuery, resolvePeriod } from '../rules/period';
 import { round } from '../rules/weekly';
 import { NOT_ORPHAN_COPY } from '../workouts/orphan-copies';
 import { HEVY_FAILING } from './hevy-failing';
@@ -13,7 +13,10 @@ import { DEFAULT_PERIOD } from './period-query';
 import { MUSCLE_GROUPS, setWeeks, workoutWeeks } from './training-weeks';
 import type { HevyStateDto, MuscleSetsDto, TrainingDto, TrainingMonthDto } from './training.dto';
 
-/** The months of the card in 7d, 30d and 90d, and in all (P8). In ytd, those of the year. */
+/**
+ * The months of the card in 7d, 30d and 90d, and in all (P8). In ytd, those of the year. In custom,
+ * those its two dates touch, between the two.
+ */
 const MONTHS = 6;
 const MONTHS_IN_ALL = 12;
 const WORKOUT_KEYS: ActivityKind[] = ['strength', 'cardio', 'other'];
@@ -30,7 +33,7 @@ export class TrainingService {
     const scope = query.compare ? scopeOf(period) : null;
     const read = rangeRead(period, scope);
     const [months, sets, workouts, hevy] = await Promise.all([
-      this.months(userId, asOf, monthCount(period.key, asOf)),
+      this.months(userId, asOf, monthsOf(query, asOf)),
       read ? setWeeks(this.db, userId, read) : [],
       read && scope ? workoutWeeks(this.db, userId, read) : [],
       this.hevy(userId, now),
@@ -54,25 +57,25 @@ export class TrainingService {
    * Strength comes from daily_summary, as in Inicio, so both screens agree. The table has every day
    * since the first one with data: a month without rows is from before it, and its counts are null.
    */
-  private async months(userId: string, asOf: string, count: number): Promise<TrainingMonthDto[]> {
+  private async months(userId: string, asOf: string, { last, count }: Months): Promise<TrainingMonthDto[]> {
     const [months, workouts] = await Promise.all([
       this.db.query<{ month: string; strength: number | null }[]>(
         `SELECT to_char(m.month, 'YYYY-MM') AS month, sum(s.strength_sessions)::int AS strength
-           FROM (SELECT date_trunc('month', $2::date::timestamp) - n * interval '1 month' AS month
+           FROM (SELECT date_trunc('month', $4::date::timestamp) - n * interval '1 month' AS month
                    FROM generate_series(0, $3::int - 1) n) m
            LEFT JOIN daily_summary s
              ON s.user_id = $1 AND s.day >= m.month AND s.day < m.month + interval '1 month' AND s.day <= $2::date
           GROUP BY m.month
           ORDER BY m.month`,
-        [userId, asOf, count],
+        [userId, asOf, count, last],
       ),
       this.db.query<{ month: string; activityType: string; count: number }[]>(
         `SELECT to_char(local_day, 'YYYY-MM') AS month, activity_type AS "activityType", count(*)::int AS count
            FROM effective_workouts
           WHERE user_id = $1 AND ${NOT_ORPHAN_COPY}
-            AND local_day > $2::date - $3::int * interval '1 month' AND local_day <= $2::date
+            AND local_day >= date_trunc('month', $4::date) - ($3::int - 1) * interval '1 month' AND local_day <= $2::date
           GROUP BY 1, 2`,
-        [userId, asOf, count],
+        [userId, asOf, count, last],
       ),
     ]);
     return months.map(({ month, strength }) => {
@@ -98,9 +101,24 @@ export class TrainingService {
   }
 }
 
-function monthCount(key: PeriodKey, asOf: string): number {
-  if (key === 'ytd') return Number(asOf.slice(5, 7));
-  return key === 'all' ? MONTHS_IN_ALL : MONTHS;
+/** The card shows `count` whole months, ending in the month of `last`; never a day after asOf. */
+interface Months {
+  last: string;
+  count: number;
+}
+
+function monthsOf({ key, from, to }: PeriodQuery, asOf: string): Months {
+  if (key === 'custom' && from !== undefined && to !== undefined) {
+    const touched = monthIndex(to) - monthIndex(from) + 1;
+    return { last: to, count: Math.min(Math.max(touched, MONTHS), MONTHS_IN_ALL) };
+  }
+  if (key === 'ytd') return { last: asOf, count: Number(asOf.slice(5, 7)) };
+  return { last: asOf, count: key === 'all' ? MONTHS_IN_ALL : MONTHS };
+}
+
+/** Months since year 0, so two of them subtract. */
+function monthIndex(day: string): number {
+  return Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7));
 }
 
 /** The weeks of the period, and the previous ones when they are compared. null without a complete week. */

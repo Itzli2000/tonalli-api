@@ -604,9 +604,9 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 **Interfaces:**
 - Produces: `PeriodKey` gains `'custom'`, and `PeriodQuery` gains `from?: string; to?: string`. `parsePeriodQuery(query, { compare, now })`: `now` for the limit of yesterday.
 
-- [ ] **Step 1: Failing tests:** the `custom` row of design 5.2; from Wednesday to Wednesday, one day, and six days without a complete week → `weeks: null`, 200, and both ranges `null` in the comparison; whole weeks; 90 days of your choice → 13 weekly bars, not those of `90d`. One date missing, February 30, `from` after `to`, `to` today, 1,831 days, and dates with another key → 400. `/report` equals the screens also here.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (the previous period in days), all checks.
-- [ ] **Step 5: PR** `feat: accept a period of two dates`.
+- [x] **Step 1: Failing tests:** the `custom` row of design 5.2; from Wednesday to Wednesday, one day, and six days without a complete week → `weeks: null`, 200, and both ranges `null` in the comparison; whole weeks; 90 days of your choice → 13 weekly bars, not those of `90d`. One date missing, February 30, `from` after `to`, `to` today, 1,831 days, and dates with another key → 400. `/report` equals the screens also here.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (the previous period in days), all checks.
+- [x] **Step 5: PR** `feat: accept a period of two dates`.
 
 ### Task 30 (web): the calendar button
 

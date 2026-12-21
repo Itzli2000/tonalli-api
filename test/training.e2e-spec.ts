@@ -380,6 +380,38 @@ describe('GET /training', () => {
       expect([all[0].month, all[11].month]).toEqual(['2026-01', '2026-12']);
     });
 
+    it('in custom has the months its two dates touch, at least 6 and the last 12 at most', async () => {
+      await health(healthWorkout('first', '2024-11-12T18:00:00Z'));
+      await refresh();
+      const months = async (from: string, to: string) =>
+        (await training({ key: 'custom', compare: false, from, to })).months.map(({ month }) => month);
+      // Three months touched: the 6 that end in the month of to.
+      expect(await months('2026-03-31', '2026-05-01')).toEqual(['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05']);
+      // Nine months, from a last day to a first one.
+      expect(await months('2026-01-31', '2026-09-01')).toEqual([
+        '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09',
+      ]);
+      // Eight months across a new year.
+      expect(await months('2025-11-15', '2026-06-15')).toEqual([
+        '2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06',
+      ]);
+      // Twelve months across a new year.
+      expect(await months('2025-06-01', '2026-05-31')).toHaveLength(12);
+      // Thirteen months touched: the last 12.
+      const long = await months('2025-01-31', '2026-01-01');
+      expect([long.length, long[0], long[11]]).toEqual([12, '2025-02', '2026-01']);
+    });
+
+    it('in custom counts the whole months, also after to', async () => {
+      await health(healthWorkout('first-month', '2025-12-01T18:00:00Z', { activityType: 'running' }));
+      await health(healthWorkout('before', '2026-05-02T18:00:00Z', { activityType: 'running' }));
+      await health(healthWorkout('after', '2026-05-25T18:00:00Z', { activityType: 'running' }));
+      await refresh();
+      const { months } = await training({ key: 'custom', compare: false, from: '2026-05-10', to: '2026-05-20' });
+      expect(months[0]).toEqual({ month: '2025-12', strength: 0, cardio: 1, other: 0, total: 1 });
+      expect(months.at(-1)).toEqual({ month: '2026-05', strength: 0, cardio: 2, other: 0, total: 2 });
+    });
+
     it('answers 400 INVALID_PERIOD for a bad period, and takes compare', async () => {
       const agent = request.agent(app.getHttpServer());
       await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.207' }).send({ email: EMAIL, password: PASSWORD });
