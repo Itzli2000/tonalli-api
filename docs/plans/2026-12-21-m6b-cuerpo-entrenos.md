@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status:** Itzli approved the 13 decisions on 2026-12-21 (spec, section 2). He approved the boards of Task 0 the same day, with the changes written there. **[D4]** in a title means the task depends on decision 4: if that answer changes, change the task before starting it.
+> **Status:** Itzli approved the 13 decisions on 2026-12-21 (spec, section 2). He approved the boards of Task 0 the same day, with the changes written there. Built and live the same day (Task 15). **[D4]** in a title means the task depends on decision 4: if that answer changes, change the task before starting it.
 
 **Goal:** Cuerpo, Entrenos and Ejercicio live on the iPhone with real data, each one API plus web.
 
@@ -65,9 +65,9 @@
 - Produces: `usualRange(weeks: Pick<Week, 'value' | 'complete'>[]): { low: number; high: number } | null`, same signature, new rule. `weekly-series.ts` exports what `HomeService` has today as private functions: `roundedWeeks(days: DayValue[], asOf: string): Week[]` and `weeklySeries(weeks: Week[], missing: string): SeriesDto`, where `missing` is the start of the gap text (`'Sin pesajes'`).
 - `usualRange` leaves `HomeDto`. The web does not read it, so the old web keeps working with the new API.
 
-- [ ] **Step 1: Failing tests:** weeks 80, 81, 82, 83, 84 → `{ low: 81, high: 83 }`; the same values in another order → the same; 80, 81, 82, 83 → `{ low: 80.8, high: 82.3 }` (interpolated, one decimal); 3 weeks → `null`; null weeks and incomplete weeks do not count; all weeks equal → `low` equals `high`. `GET /home` has no `usualRange`, and its `weightSeries` does not change.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement; move the two functions without changing them. **Step 4:** mutation check (percentiles 0 and 100), all checks.
-- [ ] **Step 5: PR** `feat: make the usual range the middle half of the weeks`.
+- [x] **Step 1: Failing tests:** weeks 80, 81, 82, 83, 84 → `{ low: 81, high: 83 }`; the same values in another order → the same; 80, 81, 82, 83 → `{ low: 80.8, high: 82.3 }` (interpolated, one decimal); 3 weeks → `null`; null weeks and incomplete weeks do not count; all weeks equal → `low` equals `high`. `GET /home` has no `usualRange`, and its `weightSeries` does not change.
+- [x] **Step 2:** watch them fail. **Step 3:** implement; move the two functions without changing them. **Step 4:** mutation check (percentiles 0 and 100), all checks.
+- [x] **Step 5: PR** `feat: make the usual range the middle half of the weeks`, tonalli-api#61.
 
 ### Task 2 (API): `GET /body` [D2, D3, D5]
 
@@ -79,7 +79,7 @@
 - Consumes: Task 1; `UserSettingsRepository`; `yesterdayInMexicoCity`.
 - Produces: `GET /body` → `BodyDto`, exactly as the spec, section 4. `BodyService.body(userId, now = new Date())`.
 
-- [ ] **Step 1: Failing e2e tests:**
+- [x] **Step 1: Failing e2e tests:**
   - No session → 401. No data → 200, every figure `null`, 13 null points, one gap of 13 weeks.
   - 13 complete weeks; the current week is not a point and does not change `latest`.
   - `latest` is the last week **with** data: if the last complete week is empty, the one before, with its own `weekStart`.
@@ -88,8 +88,8 @@
   - A week with weight and no body fat → a gap only in body fat, with the text "Sin mediciones, 1 semana".
   - No limit → `limitKg: null`.
   - The last 12 points of `/body` equal the 12 of `/home` (Review Focus 2).
-- [ ] **Step 2:** watch them fail. **Step 3:** one query over `daily_summary`, then the Task 1 functions. **Step 4:** mutation check (average of the weekly averages), all checks.
-- [ ] **Step 5: PR** `feat: serve weekly weight and body fat`.
+- [x] **Step 2:** watch them fail. **Step 3:** one query over `daily_summary`, then the Task 1 functions. **Step 4:** mutation check (average of the weekly averages), all checks.
+- [x] **Step 5: PR** `feat: serve weekly weight and body fat`, tonalli-api#62.
 
 ### Task 3 (web): the weekly line with a scale, and the weight card [D2, D3, D4, D5, board]
 
@@ -101,18 +101,18 @@
 - Consumes: `GET /body`; `gapsOf`, `monthTicks`, `HatchPattern`, `useSize`, `useFirstTime`.
 - Produces: `WeeklyLine({ name, series, format, limit?, band?, animate? })`. `lineScale(values: number[], limit: number | null): { bottom: number; top: number; lines: number[] }`: 1 to 3 round lines, does not start at 0, always includes the limit. A line too close to the limit is left out, so its number does not touch the text of the limit. Route `/cuerpo`, **without** a link in the navigation yet.
 
-- [ ] **Step 1: Failing tests:** `lineScale` with equal values, with a range of 0.4 and of 12, and with the limit above and below the data; the line breaks at a null week and the gap is hatched; a `lowConfidence` week has a hollow dot and its note; no band → no label and no note; no limit → no line and a link to Ajustes; the card says which week its figure is; the note does not mention stages; `aria-label` says the first and last value, the limit and the gaps.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, and compare with the reference in both themes and sizes, with the edge cases of the board.
-- [ ] **Step 5: PR** `feat: add the weekly weight to cuerpo`.
+- [x] **Step 1: Failing tests:** `lineScale` with equal values, with a range of 0.4 and of 12, and with the limit above and below the data; the line breaks at a null week and the gap is hatched; a `lowConfidence` week has a hollow dot and its note; no band → no label and no note; no limit → no line and a link to Ajustes; the card says which week its figure is; the note does not mention stages; `aria-label` says the first and last value, the limit and the gaps.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, and compare with the reference in both themes and sizes, with the edge cases of the board.
+- [x] **Step 5: PR** `feat: add the weekly weight to cuerpo`, tonalli-web#23.
 
 ### Task 4 (web): body fat, states and the Cuerpo link
 
 **Files:**
 - Modify: `src/screens/CuerpoScreen.tsx`, its test, `src/components/Navigation.tsx`, `src/components/Navigation.test.tsx`
 
-- [ ] **Step 1: Failing tests:** the body fat card with "0.6 puntos menos que hace 12 semanas", "más" when it goes up, "igual" with 0 and no sentence with `null`; no band and no limit in it; loading, error with "Reintentar", no data at all, and only one card without data; "Cuerpo" is a link; on a phone only the first card moves, and nothing moves on return.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement; two cards side by side from `xl`, with the same height. **Step 4:** checks and screenshots.
-- [ ] **Step 5: PR** `feat: complete cuerpo with body fat and its states`.
+- [x] **Step 1: Failing tests:** the body fat card with "0.6 puntos menos que hace 12 semanas", "más" when it goes up, "igual" with 0 and no sentence with `null`; no band and no limit in it; loading, error with "Reintentar", no data at all, and only one card without data; "Cuerpo" is a link; on a phone only the first card moves, and nothing moves on return.
+- [x] **Step 2:** watch them fail. **Step 3:** implement; two cards side by side from `xl`, with the same height. **Step 4:** checks and screenshots.
+- [x] **Step 5: PR** `feat: complete cuerpo with body fat and its states`, tonalli-web#24.
 
 ---
 
@@ -129,14 +129,14 @@
   - `MuscleGroup = 'legs' | 'back' | 'chest' | 'shoulders' | 'arms' | 'core' | 'other'`. `muscleGroup(muscle: string): MuscleGroup`. `setShares(primary: string, secondary: string[]): Map<MuscleGroup, number>`.
   - `TrainingSet { setType; weightKg; reps; durationS; distanceM }`, numbers or `null`. `bestSet(sets): TrainingSet | null`. `volumeKg(sets): number | null`. `workingSets(sets): TrainingSet[]` (without warm-ups).
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `strength`, `walking`, `cardio_dance`, `stair_climbing` → strength, cardio, cardio, cardio; `yoga` and an unknown name → other.
   - `setShares('quadriceps', ['glutes', 'hamstrings'])` → legs 1 (not 2). `('chest', ['triceps', 'biceps'])` → chest 1, arms 0.5. `('full_body', [])` → other 1. An unknown muscle → other.
   - The 20 names of Hevy's list have a group (the list is in Hevy's OpenAPI, `MuscleGroup`).
   - `bestSet`: 40 × 9 beats 45 × 6; 40 × 9 against 45 × 8 (both 360) → 45 × 8; a warm-up never wins; without weight, 15 repetitions beat 12; only time → the longest; no sets → `null`.
   - `volumeKg`: 40 × 10 as a warm-up plus 60 × 5 → 700; a set without weight adds nothing; no set with both → `null`, not 0; weight 0 → 0.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation checks (add every muscle; count warm-ups in the best set), all checks, 100% branches in `src/rules/`.
-- [ ] **Step 5: PR** `feat: add muscle group and set rules`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation checks (add every muscle; count warm-ups in the best set), all checks, 100% branches in `src/rules/`.
+- [x] **Step 5: PR** `feat: add muscle group and set rules`, tonalli-api#63.
 
 ### Task 6 (API): `GET /training` [D1, D2, D6, D10]
 
@@ -148,15 +148,15 @@
 - Consumes: Task 5; `daily_summary`, `effective_workouts`, `source_status`, `hevy_connections`.
 - Produces: `GET /training` → `TrainingDto`, as the spec, section 4. `hevy.failing` uses the rule `HomeService.staleSources` has for Hevy (an error, or no good run in 24 h), written once and used by both. `hevy.connected` is `false` without a saved key.
 
-- [ ] **Step 1: Failing e2e tests:**
+- [x] **Step 1: Failing e2e tests:**
   - No data → 6 months with `null` counts, `muscles: null`, `hevy: { connected: false, lastRunAt: null, failing: false }`.
   - A month without workouts, after the first day with data → 0.
   - `strength` of the current month equals `indicators.strength.value` of `/home`, with a Hevy workout and a watch strength workout on the same day (Review Focus 2).
   - A merged copy counts once. An orphan copy (`source_name = 'Hevy'`, no Hevy workout) counts in no row.
   - A workout of today changes neither months nor muscles.
   - Muscles: 6 normal sets of a chest exercise in one week, first Hevy workout 3 complete weeks ago → `weeks: 3`, chest 2 per week. A warm-up and a dropset do not count, a failure set does. Six groups always; `other` only above 0.
-- [ ] **Step 2:** watch them fail. **Step 3:** SQL adds sets by primary and secondary muscles; the rule of Task 5 turns them into groups. **Step 4:** mutation check (always divide by 13), all checks.
-- [ ] **Step 5: PR** `feat: serve workouts per month and sets per muscle`.
+- [x] **Step 2:** watch them fail. **Step 3:** SQL adds sets by primary and secondary muscles; the rule of Task 5 turns them into groups. **Step 4:** mutation check (always divide by 13), all checks.
+- [x] **Step 5: PR** `feat: serve workouts per month and sets per muscle`, tonalli-api#64.
 
 ### Task 7 (API): `GET /workouts` [D7, D8, D9]
 
@@ -168,7 +168,7 @@
 - Produces: `GET /workouts?after=<uuid>` → `{ items: WorkoutRowDto[], nextAfter: string | null }`. Pages of 20, by `(started_at, id)` descending. `WorkoutsService.list(userId, after?)`.
 - A malformed `after` answers `NOT_FOUND` 404, not Nest's own 400, which has no `error` code.
 
-- [ ] **Step 1: Failing e2e tests:**
+- [x] **Step 1: Failing e2e tests:**
   - No workouts → `{ items: [], nextAfter: null }`.
   - 45 workouts → pages of 20, 20 and 5, none repeated or missing, also with two that start at the same instant. Exactly 20 → `nextAfter: null`.
   - `source`: Hevy alone → `hevy`; with a copy that has `avg_hr` → `hevy_and_watch`; with a copy without it → `hevy`; the rest → `watch`.
@@ -176,8 +176,8 @@
   - `sets` leaves out warm-ups; a Hevy workout without exercises → 0; a watch one → `null`. `activeKcal` of a Hevy workout comes from its copy.
   - A session of today appears; one at 23:30 has that `day` (Review Focus 5).
   - `after` of another user, unknown or malformed → 404 `NOT_FOUND`.
-- [ ] **Step 2:** watch them fail. **Step 3:** one query with a cursor. **Step 4:** mutation check (order only by `started_at`), all checks.
-- [ ] **Step 5: PR** `feat: list the workouts`.
+- [x] **Step 2:** watch them fail. **Step 3:** one query with a cursor. **Step 4:** mutation check (order only by `started_at`), all checks.
+- [x] **Step 5: PR** `feat: list the workouts`, tonalli-api#65.
 
 ### Task 8 (API): `GET /workouts/:id` [D1, D12]
 
@@ -189,9 +189,9 @@
 - Consumes: Task 5 (`workingSets`, `bestSet`, `volumeKg`).
 - Produces: `GET /workouts/:id` → `WorkoutDetailDto`, as the spec, section 4. `hasDetail` is true only for `exercise_templates.type = 'weight_reps'`.
 
-- [ ] **Step 1: Failing e2e tests:** exercises in order of `position`; the same exercise twice in a session → two rows; `volumeKg` of the session is the sum of its exercises, and `null` when all are `null`; an exercise of time → `best.durationS`, `volumeKg: null`, `hasDetail: false`; a watch workout → 200 with `exercises: []`; another user's, deleted, merged, unknown or malformed id → 404 `NOT_FOUND`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (drop the `user_id` filter), all checks.
-- [ ] **Step 5: PR** `feat: serve the exercises of a workout`.
+- [x] **Step 1: Failing e2e tests:** exercises in order of `position`; the same exercise twice in a session → two rows; `volumeKg` of the session is the sum of its exercises, and `null` when all are `null`; an exercise of time → `best.durationS`, `volumeKg: null`, `hasDetail: false`; a watch workout → 200 with `exercises: []`; another user's, deleted, merged, unknown or malformed id → 404 `NOT_FOUND`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (drop the `user_id` filter), all checks.
+- [x] **Step 5: PR** `feat: serve the exercises of a workout`, tonalli-api#66.
 
 ### Task 9 (web): Entrenos, months and muscles [D1, D2, D6]
 
@@ -203,9 +203,9 @@
 - Consumes: `GET /training`.
 - Produces: `MonthlyCounts({ months, animate? })`: three rows, one shared scale, each count over its bar, the current month in the full color. Route `/entrenos`, without a link in the navigation yet.
 
-- [ ] **Step 1: Failing tests:** one scale for the three rows: 12 is twice as tall as 6, also in another row; 0 has its number and no bar; a `null` month is hatched and says "Sin datos"; all zeros do not divide by zero; muscles as `Progress`, where the full bar is the group with most sets, and its label says the figure; "Otro" only when it comes; `muscles: null` → "Sin series de Hevy en estas semanas"; loading, error and empty states.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
-- [ ] **Step 5: PR** `feat: add workouts per month and sets per muscle`.
+- [x] **Step 1: Failing tests:** one scale for the three rows: 12 is twice as tall as 6, also in another row; 0 has its number and no bar; a `null` month is hatched and says "Sin datos"; all zeros do not divide by zero; muscles as `Progress`, where the full bar is the group with most sets, and its label says the figure; "Otro" only when it comes; `muscles: null` → "Sin series de Hevy en estas semanas"; loading, error and empty states.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
+- [x] **Step 5: PR** `feat: add workouts per month and sets per muscle`, tonalli-web#25.
 
 ### Task 10 (web): the sessions [D7, D8, D9, D11, D12, board]
 
@@ -218,9 +218,9 @@
 - Consumes: `GET /workouts`, `GET /workouts/:id`, `useWideScreen`.
 - Produces: below `lg`, an `Accordion` that opens the session in place; from `lg`, list and detail side by side. The open session lives in the address (`/entrenos?sesion=<id>`), so coming back from Ejercicio finds it open. On arrival the newest Hevy session is open. `activityName(type: string): string` in Spanish, with "Otro entreno" for unknown types.
 
-- [ ] **Step 1: Failing tests:** "Hoy", then the weekday and day, and the month when it is not the current one; a watch row shows minutes and calories, only minutes without calories, and cannot be opened; "Ver más" adds rows, keeps the open one and disappears at the end; if "Ver más" fails, the rows stay and it can be tried again; the detail has its own loading and error; opening B while A loads never shows A inside B; an exercise without `hasDetail` is not a link; a best set of only repetitions or only time reads well; a `sesion` that does not exist does not break the screen; "Entrenos" is a link in the navigation.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. If it passes the size limit, split it in two PRs: list, then detail. **Step 4:** checks, screenshots, and by keyboard.
-- [ ] **Step 5: PR** `feat: add the workout list to entrenos`.
+- [x] **Step 1: Failing tests:** "Hoy", then the weekday and day, and the month when it is not the current one; a watch row shows minutes and calories, only minutes without calories, and cannot be opened; "Ver más" adds rows, keeps the open one and disappears at the end; if "Ver más" fails, the rows stay and it can be tried again; the detail has its own loading and error; opening B while A loads never shows A inside B; an exercise without `hasDetail` is not a link; a best set of only repetitions or only time reads well; a `sesion` that does not exist does not break the screen; "Entrenos" is a link in the navigation.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. If it passes the size limit, split it in two PRs: list, then detail. **Step 4:** checks, screenshots, and by keyboard.
+- [x] **Step 5: PR** `feat: add the workout list to entrenos`, tonalli-web#26; the detail, `feat: open a session of entrenos`, tonalli-web#27.
 
 *Until Task 13, an exercise with `hasDetail` is a row without a link.*
 
@@ -234,9 +234,11 @@
 - Consumes: `POST /sync/hevy` (no change in the API), `hevy` of `GET /training`.
 - Produces: `formatAgo(instant: Date, now: Date): string` with `Intl.RelativeTimeFormat` ("hace 20 minutos").
 
-- [ ] **Step 1: Failing tests:** disabled, with its text, while it runs; two quick taps send one request; after a good run, `/training` and the first page of `/workouts` load again without a skeleton and without motion; `SYNC_IN_PROGRESS`, `HEVY_UNAVAILABLE` and `INVALID_HEVY_KEY` have their Spanish text, and the last one links to Ajustes; without a key, a link to Ajustes in place of the button; `failing: true` is said in words; the result is announced to screen readers.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
-- [ ] **Step 5: PR** `feat: sync hevy from entrenos`.
+- [x] **Step 1: Failing tests:** disabled, with its text, while it runs; two quick taps send one request; after a good run, `/training` and the first page of `/workouts` load again without a skeleton and without motion; `SYNC_IN_PROGRESS`, `HEVY_UNAVAILABLE` and `INVALID_HEVY_KEY` have their Spanish text, and the last one links to Ajustes; without a key, a link to Ajustes in place of the button; `failing: true` is said in words; the result is announced to screen readers.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
+- [x] **Step 5: PR** `feat: sync hevy from entrenos`, tonalli-web#28.
+
+  *Changed while building it: the button is `aria-disabled`, not `disabled`, so it keeps the focus.*
 
 ---
 
@@ -252,7 +254,7 @@
 - Consumes: Task 5.
 - Produces: `epley(weightKg: number, reps: number): number | null`. `GET /exercises/:templateId` → `ExerciseDto`, as the spec, section 4. The range is the 90 days that end today; the records read the whole history.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `epley(60, 10)` → 80; `(90, 1)` → 93; `(60, 11)` and `(60, 0)` → `null`.
   - A session whose sets are all over 10 repetitions → `oneRepMaxKg: null`, with `heaviestKg` and `volumeKg`.
   - `isRecord`: 1RM of 70, 75, 75, 74, 80 → no, yes, no, no, yes. A better session from before the 90 days → no record inside them.
@@ -261,8 +263,10 @@
   - No sessions in 90 days → `sessions: []`, with records, and `lastDay` with the day of the last session of the whole history. The empty card says it.
   - A session of today appears; a workout deleted in Hevy does not.
   - Never done by this user, done only by another one, unknown, or not `weight_reps` → 404 `NOT_FOUND`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation checks (`>=` in the record; records only from the 90 days), all checks.
-- [ ] **Step 5: PR** `feat: serve the progress of an exercise`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation checks (`>=` in the record; records only from the 90 days), all checks.
+- [x] **Step 5: PR** `feat: serve the progress of an exercise`, tonalli-api#67.
+
+  *Changed while building it: the exact weight picks the best set within a session, as in `GET /workouts/:id`, and the rounded one compares sessions (spec, section 9).*
 
 ### Task 13 (web): Ejercicio, records and progression [D2, D11, D12, board]
 
@@ -275,9 +279,9 @@
 - Produces: route `/entrenos/ejercicios/:templateId`. Sessions are evenly spaced, by order, not by date.
 - The sidebar marks a section only on its exact address today (`matchPath` in `Navigation.tsx`), so Entrenos needs to stay marked inside Ejercicio too.
 
-- [ ] **Step 1: Failing tests:** the three records with their dates, and "Sin datos" when one is `null`; the three figures on one line at 390 px, with the longest label; hollow circles only where `isRecord`; a `null` 1RM breaks its line and not the other one; one session → two dots and no line; no sessions in 90 days → the text of the board, with the records above; a muscle without a Spanish name is left out; 404 → "No encontramos este ejercicio" with the link back; the link back opens the same session; Entrenos is marked in both layouts.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
-- [ ] **Step 5: PR** `feat: add the progress of an exercise`.
+- [x] **Step 1: Failing tests:** the three records with their dates, and "Sin datos" when one is `null`; the three figures on one line at 390 px, with the longest label; hollow circles only where `isRecord`; a `null` 1RM breaks its line and not the other one; one session → two dots and no line; no sessions in 90 days → the text of the board, with the records above; a muscle without a Spanish name is left out; 404 → "No encontramos este ejercicio" with the link back; the link back opens the same session; Entrenos is marked in both layouts.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
+- [x] **Step 5: PR** `feat: add the progress of an exercise`, tonalli-web#29.
 
 ### Task 14 (web): tonnage per session
 
@@ -288,18 +292,28 @@
 **Interfaces:**
 - Consumes: `countScale` of `bars-geometry.ts`.
 
-- [ ] **Step 1: Failing tests:** 1, 12 and 40 sessions fit at 390 px without touching; one session does not make a bar as wide as the card; the last bar has the full color and is the figure of the card; the scale has its own column; a `null` tonnage has no bar; "1 sesión" and "2 sesiones".
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
-- [ ] **Step 5: PR** `feat: add the tonnage per session`.
+- [x] **Step 1: Failing tests:** 1, 12 and 40 sessions fit at 390 px without touching; one session does not make a bar as wide as the card; the last bar has the full color and is the figure of the card; the scale has its own column; a `null` tonnage has no bar; "1 sesión" and "2 sesiones".
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots.
+- [x] **Step 5: PR** `feat: add the tonnage per session`, tonalli-web#30.
 
 ---
 
 ## Task 15: to production, and close M6b
 
-- [ ] **Step 1:** bring `main` into `feat/m6b` in both repos. Run all checks and the whole app, web and API together, with a made-up user, with data and without it.
-- [ ] **Step 2:** open the PR `feat/m6b` → `main` in tonalli-api. **Itzli merges.** Check the deploy, `/health` 200, and 401 without a session in `/body`, `/training`, `/workouts` and `/exercises/x`.
-- [ ] **Step 3:** then the one of tonalli-web. **Itzli merges.** Open `/cuerpo`, `/entrenos` and an exercise directly by address, and reload.
-- [ ] **Step 4 (Itzli):** the three screens on the iPhone with real data, in both themes; sync from Entrenos after a workout; compare one session and one record with Hevy.
-- [ ] **Step 5: PR** `docs: close m6b`: the changes of the spec, section 8, the ticks of this plan, the roadmap, and a draft learning note for Itzli to correct.
+- [x] **Step 1:** bring `main` into `feat/m6b` in both repos. Run all checks and the whole app, web and API together, with a made-up user, with data and without it.
 
-**PRs:** 14 partial (7 API, 7 web), 2 final and 1 of documents.
+  *Done 2026-12-21. In tonalli-api, `main` only had the documents of #60 on top, so it was not brought in. The joined check found one defect: the session and the exercise showed a different best set. Fixed in tonalli-api#67.*
+- [x] **Step 2:** open the PR `feat/m6b` → `main` in tonalli-api. **Itzli merges.** Check the deploy, `/health` 200, and 401 without a session in `/body`, `/training`, `/workouts` and `/exercises/x`.
+
+  *Done 2026-12-21, tonalli-api#68.*
+- [x] **Step 3:** then the one of tonalli-web. **Itzli merges.** Open `/cuerpo`, `/entrenos` and an exercise directly by address, and reload.
+
+  *Done 2026-12-21, tonalli-web#31. The three open by direct address in production; reloading is only recorded in the local check.*
+- [ ] **Step 4 (Itzli):** the three screens on the iPhone with real data, in both themes; sync from Entrenos after a workout; compare one session and one record with Hevy.
+
+  *Partly done 2026-12-21: Itzli looked at it on his iPhone and said that everything is fine. Not confirmed: both themes, the sync after a workout, and the comparison of a session and a record with Hevy.*
+- [x] **Step 5: PR** `docs: close m6b`: the changes of the spec, section 8, the ticks of this plan, the roadmap, and a draft learning note for Itzli to correct.
+
+**PRs:** 15 partial (7 API, 8 web: Task 10 took two), 2 final and 1 of documents.
+
+**M6b closed 2026-12-21**, with the rest of Step 4 still to confirm. Next: M7 (`docs/roadmap.md`).

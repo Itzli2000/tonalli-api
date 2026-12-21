@@ -4,10 +4,10 @@
 |---|---|
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
-| **Version** | v1.4 |
+| **Version** | v1.5 |
 | **Updated** | 2026-12-21 |
 | **Reviewer** | Itzli Molina (backend, frontend and infra) |
-| **PRD** | `docs/specs/2026-12-18-tonalli-prd-v1.md` (v1.4, approved) |
+| **PRD** | `docs/specs/2026-12-18-tonalli-prd-v1.md` (v1.5, approved) |
 | **Design** | `docs/specs/2026-12-18-tonalli-design.md` (data rules in section 7) |
 | **Visual design** | `docs/specs/2026-12-18-tonalli-visual-research.md` and the mockups canvas |
 | **ADRs** | `docs/adr/0001` to `0005` (section 20) |
@@ -92,7 +92,7 @@ In one sentence: a NestJS API on Railway receives and syncs the data, always kee
 | `AuthModule` | Login, logout, session, current user | `@nestjs/passport` + `passport-local`, `express-session`, `connect-pg-simple`, `argon2` |
 | `IngestModule` | Receive Health Auto Export, the Health history and the Renpho CSV; store the raw data; clean it | Nest, `csv-parse`, `class-validator` |
 | `HevyModule` | Hevy API client, initial load and event-based sync | Node's native `fetch`, `@nestjs/schedule` |
-| Rules (`src/rules/`) | Weekly averages, 7-day average, bars, goal counts and summary sentence, as pure functions | TypeScript with no dependencies; imported directly, so there is no Nest module *(M6a)* |
+| Rules (`src/rules/`) | Weekly averages, usual range, 7-day average, bars, goal counts, muscle groups, sets, 1RM and summary sentence, as pure functions | TypeScript with no dependencies; imported directly, so there is no Nest module *(M6a)* |
 | `DailyModule` | Rebuild `daily_summary` | Hand-written SQL inside a transaction |
 | `ReportsModule` | Home, Body, Activity, Workouts, exercise; periods and comparison | Hand-written SQL over `daily_summary` and the workout tables |
 | `SettingsModule` | Goals, stages, source status, full deletion | TypeORM (CRUD) |
@@ -491,13 +491,19 @@ Each rule is a pure function in `src/rules/`, tested on its own with made-up dat
 | 7-day moving average | `movingAverage7()` | `null` if fewer than 4 days with data in the window |
 | Activity bars | `activityBars()` | The 90 days as 9 weekly averages and then 27 daily bars. Weeks count from the first day, not from Monday; `null` with fewer than 4 days with data |
 | Goal counts | `goalCount()` | Days that reach the goal, the goal itself included, out of the days with data |
-| Gaps | `HomeService`, `ActivityService` | Runs of days or weeks without data come out as named `gaps` |
+| Usual range | `usualRange()` | The middle half of the 13 weeks of `/body`: percentiles 25 and 75 of the weeks with data, interpolated, one decimal. `null` with fewer than 4 *(changed in M6b; before: lowest to highest week)* |
+| Gaps | `weeklySeries()`, `ActivityService` | Runs of days or weeks without data come out as named `gaps` |
 | Strength session | `rebuildDays` | Effective Hevy workout, or a watch strength workout on a day without Hevy *(changed 2026-12-21, before: only until 2026-04-18)*. Cardio (walking, dance, elliptical…) never counts |
-| Volume per muscle | Report SQL | `normal` and `failure` sets: 1 to the primary, 0.5 to each secondary |
-| 1RM | `epley()` (M7) | `weight × (1 + reps / 30)`, only sets with 1 to 10 reps |
+| Kind of workout | `activityKind()` | Strength, cardio (a closed list of types) or other; a new type is other |
+| Orphan copies | `NOT_ORPHAN_COPY` | A Health workout written by Hevy, without its Hevy workout, is not listed and does not count |
+| Sets per muscle group | `muscleGroup()`, `setShares()` | `normal` and `failure` sets. Hevy's muscles go into six groups plus other. A set counts once per group: 1 if the primary muscle is in it, or else 0.5 *(changed in M6b; before: 0.5 for each secondary muscle)*. Divided by 13 complete weeks, or fewer if the first Hevy workout is more recent |
+| Best set | `bestSet()` | Highest weight × reps, then the heaviest. Without weight: most reps, then the longest. Warm-ups never count |
+| Tonnage | `volumeKg()` | Weight × reps of every set, warm-ups included; `null` when no set has both. Assisted exercises add their weight too, although it is the help of the machine **(decided by Itzli 2026-12-21)**: the totals must match Hevy's |
+| 1RM | `epley()` | `weight × (1 + reps / 30)`, only sets with 1 to 10 reps |
+| Exercise records | `ExerciseService` | Heaviest weight, 1RM and best set of the whole history, without warm-ups; each keeps the first day it was reached. In the chart, a session is a record when its 1RM is above every earlier one; the first is not. Exact weights decide within a session, weights rounded to one decimal between sessions |
 | Summary sentence | `summarySentence()` | Fixed Spanish templates (user-facing text), no AI |
 
-**Periods:** a single DTO (`PeriodQuery`) used by every report route:
+**Periods (M7):** a single DTO (`PeriodQuery`) used by every report route. Until then each route has fixed windows (11.3).
 
 ```
 ?period=7d|30d|90d|ytd|all|custom
@@ -526,12 +532,11 @@ Every route except `/health`, `/auth/login` and the ingestion routes requires a 
 | `POST /ingest/renpho` | Renpho CSV | M8 |
 | `POST /sync/hevy` | Trigger the sync by hand | M4 |
 | `GET /home` | Home: 6 indicators, 12 weeks of weight, sentence and stale sources (the alert, in M8) | M6a |
-| `GET /body` | Weekly weight and body fat, stages, Renpho metrics | M6b–M8 |
+| `GET /body` | Weekly weight and body fat (stages in M7, Renpho metrics in M8) | M6b |
 | `GET /activity` | Energy, steps, sleep, fitness, 14-day table (11.3) | M6a |
-| `GET /workouts` · `GET /workouts/:id` | List and detail | M6b |
-| `GET /workouts/monthly` | Workouts per month and type | M6b |
-| `GET /training/muscle-volume` | Weekly volume per muscle group | M7 |
-| `GET /exercises/:templateId` | Progression, 1RM, tonnage and records | M7 |
+| `GET /training` | Workouts per month, sets per muscle group and the state of Hevy *(replaces `/workouts/monthly` and `/training/muscle-volume`: one screen, one request)* | M6b |
+| `GET /workouts?after=<id>` · `GET /workouts/:id` | List, 20 at a time, and detail | M6b |
+| `GET /exercises/:templateId` | Progression, 1RM, tonnage and records | M6b |
 | `GET /settings` · `PUT /settings` | Goals, weight limit and theme | M6a |
 | `GET/POST /stages` · `PATCH/DELETE /stages/:id` | Stages | M7 |
 | `GET /sources` | Status of each source | M8 |
@@ -555,7 +560,7 @@ Every series uses the same shape, so the web app draws gaps the same way everywh
 }
 ```
 
-`value: null` means "no data" and the web app never draws a line through it. `label` is user-facing text, so it is in Spanish. `kind` is `no_weigh_ins` or `no_watch_data`. `lowConfidence` comes only in weekly series. The 7-day averages have no named gaps: there, null means fewer than 4 days with data.
+`value: null` means "no data" and the web app never draws a line through it. `label` is user-facing text, so it is in Spanish. `kind` is `no_weigh_ins` (weight and body fat) or `no_watch_data`. `lowConfidence` comes only in weekly series. The 7-day averages have no named gaps: there, null means fewer than 4 days with data.
 
 ### 11.3 Reports
 
@@ -581,7 +586,7 @@ Every series uses the same shape, so the web app draws gaps the same way everywh
 }
 ```
 
-The response also has `weightLimitKg`, `weightSeries` (the last 12 complete weeks, shape of 11.2) and `usualRange` (`{ low, high }` or `null`) *(M6a)*.
+The response also has `weightLimitKg` and `weightSeries` (the last 12 complete weeks, shape of 11.2) *(M6a)*. `usualRange` moved to `GET /body` in M6b.
 
 The numbers are made up. `summary` is user-facing text, so it is in Spanish. `weightAlert` is always `null` until M8; then, when it applies: `{ "weeksAbove": 3, "limitKg": 80.0, "since": "2026-11-24" }`; the web app writes the text.
 
@@ -599,6 +604,16 @@ The numbers are made up. `summary` is user-facing text, so it is in Spanish. `we
 
 The API groups and counts, so the rules about missing data live in one place and the web only draws.
 
+The routes of M6b *(examples in the [M6b design](2026-12-21-m6b-design.md), section 4; every field in `openapi.json`)*:
+
+| Route | Window | What it sends |
+|---|---|---|
+| `GET /body` | The last 13 complete weeks | `weight` and `bodyFat`, each with `latest` (last week with data), `average` (of the days with data) and `series` (11.2). Weight adds `limitKg` and `usualRange`; body fat adds `change` |
+| `GET /training` | 6 months, and 13 complete weeks for the muscles, both up to `asOf` | `months` (`strength`, `cardio`, `other`, `total`), `muscles` (sets per week by group) and `hevy` (`connected`, `lastRunAt`, `failing`). `strength` is the count of `/home` |
+| `GET /workouts` | The whole history, today included | `items`, newest first, with `source` (`hevy`, `hevy_and_watch` or `watch`), and `nextAfter`, the cursor of the next page |
+| `GET /workouts/:id` | One session | Its exercises in order, each with `sets`, `best`, `volumeKg` and `hasDetail` (true only for exercises of weight and repetitions) |
+| `GET /exercises/:templateId` | 90 days, today included; the records, the whole history | `records`, `lastDay` and `sessions`, oldest first. Not a series of 11.2: a day without a session is not a gap |
+
 ### 11.4 Errors
 
 A global filter turns every exception into `{ "error": "CODE", "message": "English text for logs and developers" }`. The web app maps each `error` code to its own Spanish text for the user.
@@ -615,7 +630,10 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 | `PAYLOAD_TOO_LARGE` | 413 | Body over the route's limit |
 | `STAGE_OVERLAP` | 409 | The stage overlaps another one (comes from the `EXCLUDE` constraint) |
 | `CONFIRMATION_REQUIRED` | 400 | `DELETE /data` without the exact text |
-| `NOT_FOUND` | 404 | Workout, exercise or stage does not exist |
+| `NOT_FOUND` | 404 | Unknown or malformed id, a workout of another user, or an exercise that the user has never done or that is not of weight and repetitions *(M6b)*. Stages, in M7 |
+| `SYNC_IN_PROGRESS` | 409 | `POST /sync/hevy` while another run holds the lock |
+| `HEVY_NOT_CONFIGURED` | 409 | `POST /sync/hevy` without a saved key |
+| `INVALID_HEVY_KEY` | 422 | Hevy rejects the key |
 | `HEVY_UNAVAILABLE` | 502 | `POST /sync/hevy` when Hevy fails after the retries |
 | `INTERNAL` | 500 | Anything else; the detail only goes to the log |
 
@@ -628,7 +646,7 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 | Base | React 19 + Vite + TypeScript, pnpm | M2 plan |
 | Style | Tailwind 4 with `@codigo-obsidiana/design-tokens` and `@codigo-obsidiana/themes` (shadcn preset) | Design, section 8 |
 | Routing | React Router 7 in library mode **(default)** | Familiar; five screens do not need more |
-| Data | Native `fetch` with types from `openapi-typescript` *(changed in M6a; before: TanStack Query + `openapi-fetch`)* | One request per screen does not need a library. If loading, error or caching logic starts to repeat, TanStack Query gets its own PR |
+| Data | Native `fetch` with types from `openapi-typescript` *(changed in M6a; before: TanStack Query + `openapi-fetch`)* | One request per screen, or a few in Entrenos, does not need a library. If loading, error or caching logic starts to repeat, TanStack Query gets its own PR |
 | Charts | shadcn `Chart`, on Recharts **(decided by Itzli 2026-12-21; before: visx)** | Same rule as every other component: shadcn with the Obsidiana preset. See 13.4 |
 | Period | In the URL (`?period=90d&compare=previous`), and the bar's links keep it **(default)** | Meets "the period is kept when switching screens" and can be shared or reloaded |
 | PWA | `vite-plugin-pwa` with manifest and icons; the service worker does not cache data **(default)** | Install from Chrome or Safari without promising offline use |
@@ -735,8 +753,8 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 | M4 | `raw_payloads`, `workouts` and the Hevy tables, `source_status`; `HevyClient`, initial load, cron with cursor and advisory lock |
 | M5 | Health Auto Export and history ingestion; Health tables; workout merging |
 | M6a | `user_settings`; `daily_summary` and its rebuild; `/home`, `/activity` and their screens; comparison with the manual dashboard |
-| M6b | `/body` (weight and body fat), `/workouts` and their screens |
-| M7 | `PeriodQuery` with comparison; `stages`; volume per muscle; exercise detail |
+| M6b | `/body` (weight and body fat), `/training`, `/workouts`, `/exercises` and their screens: Cuerpo, Entrenos and Ejercicio, with sets per muscle group, the exercise detail (both moved from M7) and "Sincronizar ahora" |
+| M7 | `PeriodQuery` with comparison; `stages` |
 | M8 | Renpho CSV; `/sources`; weight limit alert; full deletion |
 
 No feature flags: there is a single user and each milestone ships complete. Rolling back means redeploying the previous version; if a rule comes out wrong, it is fixed and `daily:rebuild --all` is run.
@@ -785,6 +803,7 @@ Decisions worth keeping separately, because someone will ask "why this way?" whe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.5 | 2026-12-21 | Itzli with Claude | M6b closed. `GET /training` replaces two planned routes; `/body`, `/workouts` and `/exercises` described; the usual range is the middle half of the weeks and leaves `/home`; a set counts once per muscle group; rules for best set, tonnage and records; the Hevy sync errors are in 11.4; sets per muscle and the exercise detail move from M7 to M6b |
 | v1.4 | 2026-12-21 | Itzli with Claude | M6a closed. `daily_summary` without `stage_id` until M7; the rebuild covers the whole table; rules are plain functions in `src/rules/`; `GET /activity` described, with weekly bars and goal counts; web data stays on native `fetch`; Recharts proven and visx removed; M6 split into M6a and M6b |
 | v1.3 | 2026-12-21 | Itzli with Claude | Charts move from visx to shadcn `Chart` (Recharts), pending the proof in code; meters without a goal mark. Design: `docs/specs/2026-12-21-horizonte-2-design.md` |
 | v1.2 | 2026-12-19 | Itzli with Claude | Translated to English. API error `message` fields are in English; the web app maps each code to Spanish user-facing text |
