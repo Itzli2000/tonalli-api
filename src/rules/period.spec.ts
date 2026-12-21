@@ -1,0 +1,132 @@
+import { completeWeeks, type DayRange, exerciseRange, lastSunday, type Period, type PeriodKey, resolvePeriod, weekCount } from './period';
+
+const resolve = (key: PeriodKey, asOf: string, firstDay: string | null = '2025-10-15'): Period =>
+  resolvePeriod({ key, compare: false }, asOf, firstDay);
+const exercise = (key: PeriodKey, today: string, firstDay: string | null = '2025-10-15'): DayRange =>
+  exerciseRange({ key, compare: false }, today, firstDay);
+const range = (from: string, to: string): DayRange => ({ from, to });
+
+describe('lastSunday', () => {
+  it.each([
+    ['a Tuesday', '2026-06-16', '2026-06-14'],
+    ['a Sunday, itself', '2026-06-14', '2026-06-14'],
+    ['a Saturday', '2026-06-13', '2026-06-07'],
+  ])('of %s', (_, asOf, expected) => {
+    expect(lastSunday(asOf)).toBe(expected);
+  });
+});
+
+describe('completeWeeks', () => {
+  it('is the same range when it goes from a Monday to a Sunday', () => {
+    expect(completeWeeks(range('2026-06-01', '2026-06-14'))).toEqual(range('2026-06-01', '2026-06-14'));
+  });
+
+  it('leaves out the days before the first Monday and after the last Sunday', () => {
+    expect(completeWeeks(range('2026-04-01', '2026-05-20'))).toEqual(range('2026-04-06', '2026-05-17'));
+  });
+
+  it.each([
+    ['six days from a Monday', '2026-06-01', '2026-06-06'],
+    ['six days up to a Sunday', '2026-06-02', '2026-06-07'],
+    ['twelve days around two cut weeks', '2026-06-02', '2026-06-13'],
+    ['one day', '2026-06-03', '2026-06-03'],
+  ])('is null for %s', (_, from, to) => {
+    expect(completeWeeks(range(from, to))).toBeNull();
+  });
+});
+
+describe('weekCount', () => {
+  it('counts the weeks of a range, and 0 without one', () => {
+    expect(weekCount(range('2026-06-08', '2026-06-14'))).toBe(1);
+    expect(weekCount(range('2026-03-16', '2026-06-14'))).toBe(13);
+    expect(weekCount(null)).toBe(0);
+  });
+});
+
+describe('resolvePeriod', () => {
+  // The table of design 5.2: today is Wednesday 2026-06-17.
+  it.each<[PeriodKey, DayRange, DayRange, DayRange | null]>([
+    ['7d', range('2026-06-10', '2026-06-16'), range('2026-06-08', '2026-06-14'), range('2026-06-01', '2026-06-07')],
+    ['30d', range('2026-05-18', '2026-06-16'), range('2026-05-18', '2026-06-14'), range('2026-04-20', '2026-05-17')],
+    ['90d', range('2026-03-19', '2026-06-16'), range('2026-03-16', '2026-06-14'), range('2025-12-15', '2026-03-15')],
+    ['ytd', range('2026-01-01', '2026-06-16'), range('2026-01-05', '2026-06-14'), null],
+  ])('%s on a Wednesday', (key, days, weeks, previous) => {
+    expect(resolve(key, '2026-06-16')).toEqual({ key, days, weeks, previous });
+  });
+
+  it('on a Sunday, does not count the week in progress', () => {
+    expect(resolve('7d', '2026-06-13').weeks).toEqual(range('2026-06-01', '2026-06-07'));
+  });
+
+  it('on a Monday, counts the week that ended yesterday', () => {
+    expect(resolve('7d', '2026-06-14').weeks).toEqual(range('2026-06-08', '2026-06-14'));
+  });
+
+  it('keeps 28 days of weeks and 30 of days across a leap day', () => {
+    // 2028-03-12 is a Sunday.
+    expect(resolve('30d', '2028-03-12')).toEqual({
+      key: '30d',
+      days: range('2028-02-12', '2028-03-12'),
+      weeks: range('2028-02-14', '2028-03-12'),
+      previous: range('2028-01-17', '2028-02-13'),
+    });
+  });
+
+  describe('ytd', () => {
+    it('has no complete week on the first days of January', () => {
+      expect(resolve('ytd', '2026-01-01')).toEqual({ key: 'ytd', days: range('2026-01-01', '2026-01-01'), weeks: null, previous: null });
+      expect(resolve('ytd', '2026-01-10').weeks).toBeNull();
+    });
+
+    it('starts on the first Monday of the year', () => {
+      expect(resolve('ytd', '2026-01-11').weeks).toEqual(range('2026-01-05', '2026-01-11'));
+    });
+
+    it('on January 1, is still the year of yesterday', () => {
+      expect(resolve('ytd', '2025-12-31')).toMatchObject({
+        days: range('2025-01-01', '2025-12-31'),
+        weeks: range('2025-01-06', '2025-12-28'),
+      });
+    });
+  });
+
+  describe('all', () => {
+    it('starts on the first day with data, and its weeks on the Monday of that day', () => {
+      expect(resolve('all', '2026-06-16', '2025-10-15')).toEqual({
+        key: 'all',
+        days: range('2025-10-15', '2026-06-16'),
+        weeks: range('2025-10-13', '2026-06-14'),
+        previous: null,
+      });
+    });
+
+    it('has no complete week when the data starts in the current one', () => {
+      expect(resolve('all', '2026-06-16', '2026-06-15')).toMatchObject({ days: range('2026-06-15', '2026-06-16'), weeks: null });
+    });
+
+    it('without data, covers the same as 90d but has no previous period', () => {
+      const { days, weeks } = resolve('90d', '2026-06-16');
+      expect(resolve('all', '2026-06-16', null)).toEqual({ key: 'all', days, weeks, previous: null });
+    });
+  });
+});
+
+describe('exerciseRange', () => {
+  it.each<[PeriodKey, string]>([
+    ['7d', '2026-06-11'],
+    ['30d', '2026-05-19'],
+    ['90d', '2026-03-20'],
+    ['ytd', '2026-01-01'],
+    ['all', '2025-10-15'],
+  ])('%s ends today', (key, from) => {
+    expect(exercise(key, '2026-06-17')).toEqual(range(from, '2026-06-17'));
+  });
+
+  it('on January 1, ytd is the year of today', () => {
+    expect(exercise('ytd', '2026-01-01')).toEqual(range('2026-01-01', '2026-01-01'));
+  });
+
+  it('without sessions, all covers the same as 90d', () => {
+    expect(exercise('all', '2026-06-17', null)).toEqual(range('2026-03-20', '2026-06-17'));
+  });
+});
