@@ -10,6 +10,8 @@
 
 **Spec:** `docs/specs/2026-12-20-m6a-design.md` (approved 2026-12-20), which builds on the tech spec (sections 8.1, 8.6, 10, 11.2, 11.3, 12) and the design (sections 6 and 7). Screens: canvas `53b2f9f5-0a44-4a8e-b139-f0acbfcbe6be`, files `project/MkInicioClaro.dc.html`, `project/MkInicioOscuro.dc.html`, `project/DkInicio.dc.html`, `project/WfActividad.dc.html`, `project/DkActividad.dc.html`; tokens in `docs/specs/2026-12-18-tonalli-visual-research.md`, section 9c.
 
+> **Changed 2026-12-21:** the approved design of Inicio and Actividad is Horizonte 2 (`docs/specs/2026-12-21-horizonte-2-design.md`). It replaces the mockup files named above and visx (pending the proof in Task 10, Step 1). The 9c color tokens stay.
+
 ## Global Constraints
 
 - Each task is one small PR: one concept, under ~200 hand-written lines. The description explains what, why, the discarded alternative and new concepts with links, and has 2 or 3 comprehension questions. TDD (show the test failing) and one mutation check per rule. Itzli approves and merges; Claude never merges.
@@ -214,9 +216,28 @@ The plan assumed a day could hold both origins; the tables keep one row, and Hea
 *Added after the mockup was approved: `GET /activity` also has `sleepAvg7`, a 90-day series like `stepsAvg7`. The sleep headline shows its latest value, so the 7-day rule stays in the API.*
 
 - [x] **Step 0 (before code):** a colored mockup of Actividad (mobile, both themes) built from `WfActividad` and `DkActividad` with 9c tokens, shown to Itzli; code starts after his OK.
-- [ ] **Step 1: Failing tests:** `BottomNav` marks the current route with `aria-current="page"`; Cuerpo and Entrenos show `'Próximamente'` and are not links; a null point breaks the line (no path segment across it); the table shows `'—'` for null cells; loading, no data and error states.
-- [ ] **Step 2:** watch them fail; **Step 3:** implement; **Step 4:** checks, build, visual check at 390 px and desktop in both themes.
-- [ ] **Step 5: Commit and PR** `feat: add the actividad screen and navigation`.
+
+*Changed 2026-12-21: the design is now Horizonte 2 (`docs/specs/2026-12-21-horizonte-2-design.md`). It replaces the mockup of Step 0 and changes Inicio (Task 8) too, so this task is now several PRs. The file list above is the original one; the spec says which component replaces what.*
+
+**Branches:** partial PRs go to `feat/horizonte-2`, one branch with that name in each repo. At the end, one PR per repo goes to `main`, so production builds once. If both repos change, the API merges first.
+
+**Every screen PR** carries the four pairs of screenshots and the table of differences (spec, section 8). Tests come first, as in every task.
+
+Done:
+
+- [x] **Navigation:** bottom bar and sidebar, tonalli-web#15.
+- [x] **`sleepAvg7`** in `GET /activity`, tonalli-api#52.
+
+Horizonte 2, in this order:
+
+- [x] **Step 1: the horizon in shadcn `Chart`**, tonalli-web#16. The three proofs passed: hatched gaps, margin text and left-to-right draw (spec, section 6).
+- [x] **Step 2: Inicio**, tonalli-web#17. Indicator rows, edge cases and states; the weight card and visx are gone. tonalli-web#19 replays the motion on a page reload.
+- [x] **Step 3: navigation with shadcn `Sidebar`**, tonalli-web#18. The bottom bar stays custom, with `Button` `ghost`. Sections that do not exist yet are dimmed, without "Próximamente", and are not links.
+- [x] **Step 3b (tonalli-api): weekly bars and counts** in `GET /activity` (spec, section 11, points 2 and 3): `activeKcalBars`, `stepsBars`, `sleepBars`, `stepsGoalDays` and `sleepGoalNights`. A week with fewer than 4 days with data is null.
+- [x] **Step 4: Actividad, daily charts**, tonalli-web#20. A null point breaks the line, and the labels are no longer over the bars (spec, section 9).
+- [x] **Step 5: Actividad, fitness, table and link**, tonalli-web#21. The table is no longer cut on mobile, null cells say "Sin datos", the Actividad link is on, and a screen that breaks shows an error in Spanish.
+
+The open points these steps needed are decided (spec, section 11).
 
 ### Task 11: close M6a
 

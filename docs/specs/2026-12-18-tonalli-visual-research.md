@@ -90,7 +90,7 @@ AI-generated design falls into recognizable defaults. The most tempting ones her
 - **Near-black background with a single neon accent.** Darkmoon comes close; Tonalli's version uses the brand's bluish-gray bases, not black.
 - **Uppercase letter-spaced labels above every heading**, figures in monospace to look technical, and "→" arrows stuck to buttons.
 - **Progress rings for everything:** they are Apple's language; here only where the form calls for it.
-- **Entrance animations on every section.** A single moment of motion, if any.
+- **Entrance animations on every section.** A single moment of motion, if any. *(Superseded 2026-12-21 by the motion spec in `2026-12-21-horizonte-2-design.md`, section 7: one sequence per screen.)*
 
 ## 7. Three visual directions
 
@@ -127,6 +127,8 @@ Canvas with the directions: https://claude.ai/artifact/BLThx2e3xTXCaop8LrXavy (p
 
 ## 9. Mobile wireframes (2026-12-18, approved)
 
+> **Superseded in part (2026-12-21):** the layout of Home and Activity is now in `2026-12-21-horizonte-2-design.md`. Body, Workouts, Exercise, Settings and Login also have an approved Horizonte 2 reference (section 10 of that document).
+
 In the same canvas, page "Wireframes móvil". No color on purpose; the bottom bar and workout links work in prototype mode.
 
 - **Six screens:** Home, Body, Activity, Workouts, Exercise (detail, reached from a workout) and Settings.
@@ -140,6 +142,8 @@ In the same canvas, page "Wireframes móvil". No color on purpose; the bottom ba
 Approved by Itzli on 2026-12-18. An example screen, "Huecos de datos" ("Data gaps"), was added later with the rules from the PRD v1.2 'Data gaps' section.
 
 ## 9b. Desktop wireframes (2026-12-18, approved)
+
+> **Superseded in part (2026-12-21):** same as section 9, for Home and Activity.
 
 Canvas page "Wireframes escritorio", at 1280 px, the same 6 screens.
 
@@ -155,6 +159,8 @@ Canvas page "Wireframes escritorio", at 1280 px, the same 6 screens.
 **Itzli's general rule (2026-12-18):** every row with two or more cards side by side (indicators, charts, lists) has the same height for all its cards: that of the tallest. Applies on mobile and desktop, on every screen. In CSS: the row is a grid with `align-items: stretch` (the default); never `start`.
 
 ## 9c. Mockups (2026-12-18, approved)
+
+> **Superseded in part (2026-12-21) by `2026-12-21-horizonte-2-design.md`:** the layout of Home (weight card, indicator cards) and the margin marker, with its line and pill. That line was in the mockup's code but was never painted, so the approved image did not have it. **Still valid:** the color tokens, the type and the accessibility rules below.
 
 Canvas page "Mockups": Home and Body on mobile, and Home on desktop, each in light and dark, with made-up data.
 
