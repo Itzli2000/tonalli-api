@@ -1,4 +1,4 @@
-import { parseNewStage } from './stage';
+import { parseNewStage, parseStagePatch } from './stage';
 
 const BODY = { name: 'Etapa B', kind: 'other', startsOn: '2026-05-04', endsOn: '2026-06-28', note: 'Nota inventada' };
 
@@ -59,11 +59,36 @@ describe('parseNewStage', () => {
     { note: 7 },
     { color: 'blue' },
     { closeStageId: null },
+    { closeStageId: 7 },
   ])('rejects %j', (change) => {
     expect(() => parseNewStage({ ...BODY, ...change })).toThrow(expect.objectContaining({ code: 'INVALID_PAYLOAD' }));
+  });
+
+  it('answers closeStageId as it came: whose stage it is, the repository decides', () => {
+    expect(parseNewStage({ ...BODY, closeStageId: 'not-an-id' })).toEqual({ ...BODY, closeStageId: 'not-an-id' });
   });
 
   it.each([null, [], 'text'])('rejects the body %j', (body) => {
     expect(() => parseNewStage(body)).toThrow(expect.objectContaining({ code: 'INVALID_PAYLOAD' }));
   });
+});
+
+describe('parseStagePatch', () => {
+  it.each([{}, { name: 'Etapa C' }, { endsOn: null }, { note: null }, { startsOn: '2026-07-01' }, BODY])(
+    'answers only the fields of %j',
+    (body) => {
+      expect(parseStagePatch(body)).toEqual(body);
+    },
+  );
+
+  it('removes the spaces around the name and turns an empty note into null', () => {
+    expect(parseStagePatch({ name: ' Etapa C ', note: ' ' })).toEqual({ name: 'Etapa C', note: null });
+  });
+
+  it.each([{ name: null }, { name: ' ' }, { kind: 'bulk' }, { startsOn: null }, { endsOn: '2026-02-30' }, { closeStageId: 'a' }, null, []])(
+    'rejects %j',
+    (body) => {
+      expect(() => parseStagePatch(body)).toThrow(expect.objectContaining({ code: 'INVALID_PAYLOAD' }));
+    },
+  );
 });
