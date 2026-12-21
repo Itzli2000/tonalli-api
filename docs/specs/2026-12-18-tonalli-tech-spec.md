@@ -811,7 +811,7 @@ Decisions worth keeping separately, because someone will ask "why this way?" whe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
-| v1.7 | 2026-12-21 | Itzli with Claude | M7 design, waiting for Itzli's review: comparison off by default and only with the previous period, with complete weeks; `GET /report`; `STAGE_OVERLAP` names the other stage; no `stage_id` in `daily_summary`; one color for the stages; the period in the address, in Spanish |
+| v1.7 | 2026-12-21 | Itzli with Claude | M7 design, approved by Itzli: comparison off by default and only with the previous period, with complete weeks; `GET /report`; `STAGE_OVERLAP` names the other stage; no `stage_id` in `daily_summary`; one color for the stages; the period in the address, in Spanish |
 | v1.6 | 2026-12-21 | Itzli with Claude | The 1RM takes sets of 1 to 15 reps |
 | v1.5 | 2026-12-21 | Itzli with Claude | M6b closed. `GET /training` replaces two planned routes; `/body`, `/workouts` and `/exercises` described; the usual range is the middle half of the weeks and leaves `/home`; a set counts once per muscle group; rules for best set, tonnage and records; the Hevy sync errors are in 11.4; sets per muscle and the exercise detail move from M7 to M6b |
 | v1.4 | 2026-12-21 | Itzli with Claude | M6a closed. `daily_summary` without `stage_id` until M7; the rebuild covers the whole table; rules are plain functions in `src/rules/`; `GET /activity` described, with weekly bars and goal counts; web data stays on native `fetch`; Recharts proven and visx removed; M6 split into M6a and M6b |

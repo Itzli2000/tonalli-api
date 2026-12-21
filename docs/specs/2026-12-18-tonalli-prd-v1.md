@@ -107,7 +107,7 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 - [ ] Periods: 7 days, 30 days, 90 days (the default), this year, all time and custom range. The charts of Exercise follow the period too, without comparison; its records and the list of workouts do not.
 - [ ] Comparison is off by default *(changed 2026-12-21, before: on)*. Turned on, each card shows before, now and change. 7, 30 and 90 days and a custom range compare their average with the one of the previous period; this year and all time compare their first week with data with the last one.
 - [ ] Comparisons use complete weeks, Monday to Sunday: 90 days are 13 weeks and 30 days are 4. Workouts and sets are weekly averages.
-- [ ] A report on its own screen compares 10 metrics by period, or two stages, or a stage with its own first week *(changed 2026-12-21, before: a period could also be compared with another range or with a stage)*.
+- [ ] A report on its own screen, always one tap away from Body, Activity and Workouts, compares 10 metrics by period, or two stages, or a stage with its own first week *(changed 2026-12-21, before: a period could also be compared with another range or with a stage)*.
 - [ ] The change is the difference of the two figures as shown, without red or green. Body fat changes in points.
 - [ ] The chosen period is kept when switching screens.
 
@@ -240,7 +240,7 @@ By sessions, not by dates (detail in `docs/roadmap.md`): PRD approved; wireframe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
-| v1.7 | 2026-12-21 | Itzli with Claude | M7 design (`2026-12-21-m7-design.md`), waiting for Itzli's review: comparison off by default, with complete weeks and a rule for enough data; the report by periods or stages replaces comparing a period with another range or a stage; stages in one color |
+| v1.7 | 2026-12-21 | Itzli with Claude | M7 design (`2026-12-21-m7-design.md`), approved by Itzli: comparison off by default, with complete weeks and a rule for enough data; the report by periods or stages replaces comparing a period with another range or a stage; stages in one color |
 | v1.6 | 2026-12-21 | Itzli with Claude | The 1RM takes sets of up to 15 reps, not 10: with 10, exercises trained with 12 to 15 had no estimate |
 | v1.5 | 2026-12-21 | Itzli with Claude | Two decisions of M6b: a set counts once per muscle group, and workouts per month are three rows instead of a stacked bar |
 | v1.4 | 2026-12-19 | Itzli with Claude | Translated to English: everything in the repositories is in English; only the app's user-facing text stays in Spanish |
