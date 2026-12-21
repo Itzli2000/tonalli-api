@@ -43,11 +43,25 @@ describe('weeklyAverages', () => {
 describe('usualRange', () => {
   const week = (value: number | null, complete = true) => ({ value, complete });
 
-  it('goes from the lowest to the highest complete week', () => {
-    expect(usualRange([week(80), week(null), week(78), week(79), week(70, false)])).toEqual({ low: 78, high: 80 });
+  it('is the middle half of the weeks, in any order', () => {
+    expect(usualRange([80, 81, 82, 83, 84].map((v) => week(v)))).toEqual({ low: 81, high: 83 });
+    expect(usualRange([83, 80, 84, 82, 81].map((v) => week(v)))).toEqual({ low: 81, high: 83 });
   });
 
-  it('needs at least 2 complete weeks with data', () => {
-    expect(usualRange([week(80), week(null), week(78, false)])).toBeNull();
+  it('interpolates between two weeks, with one decimal', () => {
+    expect(usualRange([80, 81, 82, 83].map((v) => week(v)))).toEqual({ low: 80.8, high: 82.3 });
+  });
+
+  it('ignores weeks without data and the incomplete one', () => {
+    const weeks = [week(80), week(null), week(81), week(82), week(83), week(84), week(70, false)];
+    expect(usualRange(weeks)).toEqual({ low: 81, high: 83 });
+  });
+
+  it('needs at least 4 complete weeks with data', () => {
+    expect(usualRange([week(80), week(81), week(82), week(null), week(83, false)])).toBeNull();
+  });
+
+  it('is a single value when every week is equal', () => {
+    expect(usualRange([80.1, 80.1, 80.1, 80.1].map((v) => week(v)))).toEqual({ low: 80.1, high: 80.1 });
   });
 });

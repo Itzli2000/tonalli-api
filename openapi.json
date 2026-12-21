@@ -574,6 +574,221 @@
           "reports"
         ]
       }
+    },
+    "/body": {
+      "get": {
+        "operationId": "BodyController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "What Cuerpo shows. Without data, 200 with nulls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/training": {
+      "get": {
+        "operationId": "TrainingController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The two cards of Entrenos and the state of Hevy. Without data, 200 with nulls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/workouts": {
+      "get": {
+        "operationId": "WorkoutsController_list",
+        "parameters": [
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The last row received."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list of Entrenos. Without workouts, an empty one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`after` is not a workout of the user (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/workouts/{id}": {
+      "get": {
+        "operationId": "WorkoutsController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One session with its exercises, in order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a workout of the list of the user (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/exercises/{templateId}": {
+      "get": {
+        "operationId": "ExerciseController_get",
+        "parameters": [
+          {
+            "name": "templateId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The records of an exercise and its sessions of the last 90 days.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Never done by the user, or not of weight and repetitions (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
     }
   },
   "info": {
@@ -673,6 +888,7 @@
               "INVALID_CREDENTIALS",
               "INVALID_INGEST_TOKEN",
               "FORBIDDEN_ORIGIN",
+              "NOT_FOUND",
               "RATE_LIMITED",
               "PAYLOAD_TOO_LARGE",
               "INVALID_PAYLOAD",
@@ -1325,21 +1541,6 @@
           "gaps"
         ]
       },
-      "UsualRangeDto": {
-        "type": "object",
-        "properties": {
-          "low": {
-            "type": "number"
-          },
-          "high": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "low",
-          "high"
-        ]
-      },
       "WeightAlertDto": {
         "type": "object",
         "properties": {
@@ -1409,16 +1610,6 @@
               }
             ]
           },
-          "usualRange": {
-            "nullable": true,
-            "description": "Lowest and highest week of the series.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsualRangeDto"
-              }
-            ]
-          },
           "summary": {
             "type": "string",
             "description": "Text for the user, in Spanish."
@@ -1446,7 +1637,6 @@
           "marginToLimitKg",
           "weightLimitKg",
           "weightSeries",
-          "usualRange",
           "summary",
           "weightAlert",
           "staleSources"
@@ -1680,6 +1870,726 @@
           "sleepGoalNights",
           "fitnessMonthly",
           "last14"
+        ]
+      },
+      "LatestWeekDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number"
+          },
+          "weekStart": {
+            "type": "string",
+            "format": "date",
+            "description": "Its Monday."
+          },
+          "lowConfidence": {
+            "type": "boolean",
+            "description": "Fewer than 3 days with data."
+          }
+        },
+        "required": [
+          "value",
+          "weekStart",
+          "lowConfidence"
+        ]
+      },
+      "UsualRangeDto": {
+        "type": "object",
+        "properties": {
+          "low": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ]
+      },
+      "BodyWeightDto": {
+        "type": "object",
+        "properties": {
+          "latest": {
+            "nullable": true,
+            "description": "The last complete week with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LatestWeekDto"
+              }
+            ]
+          },
+          "average": {
+            "type": "number",
+            "nullable": true,
+            "description": "Average of the days with data in the series."
+          },
+          "series": {
+            "description": "The last 13 complete weeks.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "limitKg": {
+            "type": "number",
+            "nullable": true
+          },
+          "usualRange": {
+            "nullable": true,
+            "description": "Middle half of the weeks; null with fewer than 4 with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsualRangeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "latest",
+          "average",
+          "series",
+          "limitKg",
+          "usualRange"
+        ]
+      },
+      "BodyFatChangeDto": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "description": "Last week with data minus the first one, as both are shown."
+          },
+          "weeks": {
+            "type": "integer",
+            "description": "Weeks between the two."
+          }
+        },
+        "required": [
+          "delta",
+          "weeks"
+        ]
+      },
+      "BodyFatDto": {
+        "type": "object",
+        "properties": {
+          "latest": {
+            "nullable": true,
+            "description": "The last complete week with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LatestWeekDto"
+              }
+            ]
+          },
+          "average": {
+            "type": "number",
+            "nullable": true,
+            "description": "Average of the days with data in the series."
+          },
+          "series": {
+            "description": "The last 13 complete weeks.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "change": {
+            "nullable": true,
+            "description": "null with fewer than 2 weeks with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BodyFatChangeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "latest",
+          "average",
+          "series",
+          "change"
+        ]
+      },
+      "BodyDto": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date",
+            "description": "The last complete day in Mexico City; nothing after it counts."
+          },
+          "weight": {
+            "$ref": "#/components/schemas/BodyWeightDto"
+          },
+          "bodyFat": {
+            "$ref": "#/components/schemas/BodyFatDto"
+          }
+        },
+        "required": [
+          "asOf",
+          "weight",
+          "bodyFat"
+        ]
+      },
+      "TrainingMonthDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-01",
+            "description": "YYYY-MM."
+          },
+          "strength": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The same count as Inicio."
+          },
+          "cardio": {
+            "type": "integer",
+            "nullable": true
+          },
+          "other": {
+            "type": "integer",
+            "nullable": true
+          },
+          "total": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Sum of the three."
+          }
+        },
+        "required": [
+          "month",
+          "strength",
+          "cardio",
+          "other",
+          "total"
+        ]
+      },
+      "MuscleGroupSetsDto": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "enum": [
+              "legs",
+              "back",
+              "chest",
+              "shoulders",
+              "arms",
+              "core",
+              "other"
+            ]
+          },
+          "setsPerWeek": {
+            "type": "number",
+            "description": "One decimal. A set counts 1 for its main group and 0.5 for each secondary one."
+          }
+        },
+        "required": [
+          "group",
+          "setsPerWeek"
+        ]
+      },
+      "MuscleSetsDto": {
+        "type": "object",
+        "properties": {
+          "weeks": {
+            "type": "integer",
+            "description": "Complete weeks behind the average: 13, or fewer since the first Hevy workout."
+          },
+          "groups": {
+            "description": "Most sets first. Always the six groups; other only above 0.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MuscleGroupSetsDto"
+            }
+          }
+        },
+        "required": [
+          "weeks",
+          "groups"
+        ]
+      },
+      "HevyStateDto": {
+        "type": "object",
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "description": "Whether a key is saved."
+          },
+          "lastRunAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The last sync that worked."
+          },
+          "failing": {
+            "type": "boolean",
+            "description": "The last sync failed, or none has worked in 24 hours."
+          }
+        },
+        "required": [
+          "connected",
+          "lastRunAt",
+          "failing"
+        ]
+      },
+      "TrainingDto": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date",
+            "description": "The last complete day in Mexico City; nothing after it counts."
+          },
+          "months": {
+            "description": "Six months, oldest first, up to asOf. null before the first day with data; 0 is a month without workouts.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrainingMonthDto"
+            }
+          },
+          "muscles": {
+            "nullable": true,
+            "description": "null without Hevy workouts in those weeks.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MuscleSetsDto"
+              }
+            ]
+          },
+          "hevy": {
+            "$ref": "#/components/schemas/HevyStateDto"
+          }
+        },
+        "required": [
+          "asOf",
+          "months",
+          "muscles",
+          "hevy"
+        ]
+      },
+      "WorkoutRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "hevy",
+              "hevy_and_watch",
+              "watch"
+            ],
+            "description": "hevy_and_watch when the copy in Health has a heart rate. watch is any workout that is not from Hevy."
+          },
+          "activityType": {
+            "type": "string",
+            "example": "walking"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only Hevy workouts have one."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "The day it started in Mexico City."
+          },
+          "durationMin": {
+            "type": "integer"
+          },
+          "sets": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Without warm-ups; null for watch."
+          },
+          "activeKcal": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "activityType",
+          "title",
+          "day",
+          "durationMin",
+          "sets",
+          "activeKcal"
+        ]
+      },
+      "WorkoutPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Newest first, 20 at most, today included.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkoutRowDto"
+            }
+          },
+          "nextAfter": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Send it as `after` for the next page; null on the last one."
+          }
+        },
+        "required": [
+          "items",
+          "nextAfter"
+        ]
+      },
+      "BestSetDto": {
+        "type": "object",
+        "properties": {
+          "weightKg": {
+            "type": "number",
+            "nullable": true
+          },
+          "reps": {
+            "type": "integer",
+            "nullable": true
+          },
+          "durationS": {
+            "type": "integer",
+            "nullable": true
+          },
+          "distanceM": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "weightKg",
+          "reps",
+          "durationS",
+          "distanceM"
+        ]
+      },
+      "WorkoutExerciseDto": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "integer",
+            "description": "Its place in the session, from 0. An exercise done twice comes twice."
+          },
+          "templateId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "As Hevy sends it."
+          },
+          "sets": {
+            "type": "integer",
+            "description": "Without warm-ups."
+          },
+          "best": {
+            "nullable": true,
+            "description": "Highest weight × repetitions; null with only warm-ups.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BestSetDto"
+              }
+            ]
+          },
+          "volumeKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "Warm-ups included; null when no set has weight and repetitions."
+          },
+          "hasDetail": {
+            "type": "boolean",
+            "description": "Whether Ejercicio opens for it: only exercises of weight and repetitions."
+          }
+        },
+        "required": [
+          "position",
+          "templateId",
+          "title",
+          "sets",
+          "best",
+          "volumeKg",
+          "hasDetail"
+        ]
+      },
+      "WorkoutDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "The day it started in Mexico City."
+          },
+          "durationMin": {
+            "type": "integer"
+          },
+          "sets": {
+            "type": "integer",
+            "nullable": true,
+            "description": "As in the list: without warm-ups, null for watch."
+          },
+          "volumeKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "Sum of its exercises, as they are shown."
+          },
+          "exercises": {
+            "description": "Empty for a watch workout.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkoutExerciseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "day",
+          "durationMin",
+          "sets",
+          "volumeKg",
+          "exercises"
+        ]
+      },
+      "ExerciseRangeDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Today in Mexico City: a finished session is complete."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "HeaviestDto": {
+        "type": "object",
+        "properties": {
+          "weightKg": {
+            "type": "number"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "weightKg",
+          "day"
+        ]
+      },
+      "OneRepMaxDto": {
+        "type": "object",
+        "properties": {
+          "kg": {
+            "type": "number",
+            "description": "Estimated with Epley, from sets of 1 to 10 repetitions."
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "kg",
+          "day"
+        ]
+      },
+      "RecordSetDto": {
+        "type": "object",
+        "properties": {
+          "weightKg": {
+            "type": "number"
+          },
+          "reps": {
+            "type": "integer"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "weightKg",
+          "reps",
+          "day"
+        ]
+      },
+      "ExerciseRecordsDto": {
+        "type": "object",
+        "properties": {
+          "heaviest": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HeaviestDto"
+              }
+            ]
+          },
+          "oneRepMax": {
+            "nullable": true,
+            "description": "null when no set has 1 to 10 repetitions.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OneRepMaxDto"
+              }
+            ]
+          },
+          "bestSet": {
+            "nullable": true,
+            "description": "Highest weight × repetitions.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RecordSetDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "heaviest",
+          "oneRepMax",
+          "bestSet"
+        ]
+      },
+      "ExerciseSessionDto": {
+        "type": "object",
+        "properties": {
+          "workoutId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "The day it started in Mexico City."
+          },
+          "oneRepMaxKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "The best of the session; null when no set has 1 to 10 repetitions."
+          },
+          "heaviestKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "Without warm-ups."
+          },
+          "volumeKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "Warm-ups included; null when no set has weight and repetitions."
+          },
+          "isRecord": {
+            "type": "boolean",
+            "description": "Whether its 1RM is above every earlier session of the whole history. The first one is not a record."
+          }
+        },
+        "required": [
+          "workoutId",
+          "day",
+          "oneRepMaxKg",
+          "heaviestKg",
+          "volumeKg",
+          "isRecord"
+        ]
+      },
+      "ExerciseDto": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "As Hevy sends it."
+          },
+          "primaryMuscle": {
+            "type": "string",
+            "example": "chest"
+          },
+          "secondaryMuscles": {
+            "example": [
+              "triceps"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "range": {
+            "description": "The 90 days of `sessions`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExerciseRangeDto"
+              }
+            ]
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of the last session of the whole history."
+          },
+          "records": {
+            "description": "Of the whole history, not only of the range.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExerciseRecordsDto"
+              }
+            ]
+          },
+          "sessions": {
+            "description": "Oldest first, one per workout; empty without sessions in the range.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseSessionDto"
+            }
+          }
+        },
+        "required": [
+          "templateId",
+          "title",
+          "primaryMuscle",
+          "secondaryMuscles",
+          "range",
+          "lastDay",
+          "records",
+          "sessions"
         ]
       }
     }

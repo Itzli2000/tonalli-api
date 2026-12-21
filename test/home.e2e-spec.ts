@@ -74,9 +74,10 @@ describe('GET /home', () => {
     expect(res.body.weightSeries.points).toHaveLength(12);
     expect(res.body.weightSeries.points.every((p: { value: number | null }) => p.value === null)).toBe(true);
     expect(res.body).toMatchObject({
-      marginToLimitKg: null, weightLimitKg: null, usualRange: null, weightAlert: null, staleSources: [],
+      marginToLimitKg: null, weightLimitKg: null, weightAlert: null, staleSources: [],
       summary: 'Aún no hay datos suficientes para un resumen.',
     });
+    expect(res.body).not.toHaveProperty('usualRange'); // only Cuerpo draws it
   });
 
   describe('weight', () => {
@@ -122,13 +123,12 @@ describe('GET /home', () => {
       for (let week = 0; week < 12; week++) {
         if (![2, 5, 6].includes(week)) await day(addDays(LAST_DAY, -7 * week), { weight_kg: 78 + week / 10 });
       }
-      const { weightSeries, usualRange } = await home();
+      const { weightSeries } = await home();
       expect(weightSeries.points.map((p) => p.value)).toEqual([79.1, 79, 78.9, 78.8, 78.7, null, null, 78.4, 78.3, null, 78.1, 78]);
       expect(weightSeries.gaps).toEqual([
         { from: '2026-11-02', to: '2026-11-15', kind: 'no_weigh_ins', label: 'Sin pesajes, 2 semanas' },
         { from: '2026-11-30', to: '2026-12-06', kind: 'no_weigh_ins', label: 'Sin pesajes, 1 semana' },
       ]);
-      expect(usualRange).toEqual({ low: 78, high: 79.1 });
     });
   });
 

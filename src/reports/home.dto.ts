@@ -47,14 +47,6 @@ export class HomeIndicatorsDto {
   strength!: ComparedIndicatorDto;
 }
 
-export class UsualRangeDto {
-  @ApiProperty()
-  low!: number;
-
-  @ApiProperty()
-  high!: number;
-}
-
 export class WeightAlertDto {
   @ApiProperty({ type: 'integer' })
   weeksAbove!: number;
@@ -89,9 +81,6 @@ export class HomeDto {
 
   @ApiProperty({ description: 'The last 12 complete weeks.' })
   weightSeries!: SeriesDto;
-
-  @ApiProperty({ type: UsualRangeDto, nullable: true, description: 'Lowest and highest week of the series.' })
-  usualRange!: UsualRangeDto | null;
 
   @ApiProperty({ description: 'Text for the user, in Spanish.' })
   summary!: string;

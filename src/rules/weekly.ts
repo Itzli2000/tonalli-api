@@ -19,8 +19,9 @@ export interface Week {
 }
 
 const MIN_CONFIDENT_DAYS = 3;
+const MIN_RANGE_WEEKS = 4;
 
-function mondayOf(day: string): string {
+export function mondayOf(day: string): string {
   const weekday = new Date(`${day}T00:00:00Z`).getUTCDay(); // 0 is Sunday
   return addDays(day, -((weekday + 6) % 7));
 }
@@ -54,13 +55,29 @@ export function weeklyAverages(days: DayValue[], lastDay: string): Week[] {
   return weeks;
 }
 
-/** From the lowest to the highest complete week; null with fewer than 2, which is not a range yet. */
+/**
+ * The middle half of the complete weeks: from percentile 25 to 75, with one decimal. null with fewer
+ * than 4 weeks with data, which have no quarters to leave out.
+ */
 export function usualRange(weeks: Pick<Week, 'value' | 'complete'>[]): { low: number; high: number } | null {
-  const values = weeks.flatMap((w) => (w.complete && w.value !== null ? [w.value] : []));
-  return values.length < 2 ? null : { low: Math.min(...values), high: Math.max(...values) };
+  const values = weeks.flatMap((w) => (w.complete && w.value !== null ? [w.value] : [])).sort((a, b) => a - b);
+  if (values.length < MIN_RANGE_WEEKS) return null;
+  return { low: round(percentile(values, 0.25), 1), high: round(percentile(values, 0.75), 1) };
+}
+
+/** Linear interpolation between the two nearest values, which must come sorted. */
+function percentile(sorted: number[], fraction: number): number {
+  const position = (sorted.length - 1) * fraction;
+  const below = sorted[Math.floor(position)];
+  const above = sorted[Math.ceil(position)];
+  return below + (above - below) * (position % 1);
 }
 
 /** Divides by the values there are; null without any. */
 export function average(values: number[]): number | null {
   return values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : null;
+}
+
+export function round(value: number, decimals: number): number {
+  return Number(value.toFixed(decimals));
 }
