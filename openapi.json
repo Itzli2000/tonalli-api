@@ -791,15 +791,41 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "90d by default.",
+            "schema": {
+              "enum": [
+                "7d",
+                "30d",
+                "90d",
+                "ytd",
+                "all"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "The records of an exercise and its sessions of the last 90 days.",
+            "description": "The records of an exercise, of the whole history, and its sessions of the period.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExerciseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed or repeated parameter (INVALID_PERIOD).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
                 }
               }
             }
@@ -3028,6 +3054,53 @@
           "isRecord"
         ]
       },
+      "ExercisePointDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Its first day, cut by the period."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Its last day, cut by the period."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "session",
+              "week",
+              "month"
+            ],
+            "description": "One session; or a week, Monday to Sunday; or a calendar month."
+          },
+          "oneRepMaxKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "The best of its sessions."
+          },
+          "heaviestKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "The heaviest of its sessions."
+          },
+          "volumeKg": {
+            "type": "number",
+            "nullable": true,
+            "description": "Per session: the average of its sessions with tonnage."
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "unit",
+          "oneRepMaxKg",
+          "heaviestKg",
+          "volumeKg"
+        ]
+      },
       "ExerciseDto": {
         "type": "object",
         "properties": {
@@ -3052,10 +3125,18 @@
             }
           },
           "range": {
-            "description": "The 90 days of `sessions`.",
+            "description": "The days of `sessions` and `points`, today included.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/ExerciseRangeDto"
+              }
+            ]
+          },
+          "period": {
+            "description": "range is the same as above; firstDay is the day of the first session.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodDto"
               }
             ]
           },
@@ -3078,6 +3159,13 @@
             "items": {
               "$ref": "#/components/schemas/ExerciseSessionDto"
             }
+          },
+          "points": {
+            "description": "What the charts draw, oldest first: one per session up to 40 sessions, then one per week, and one per month above 40 weeks.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExercisePointDto"
+            }
           }
         },
         "required": [
@@ -3086,9 +3174,11 @@
           "primaryMuscle",
           "secondaryMuscles",
           "range",
+          "period",
           "lastDay",
           "records",
-          "sessions"
+          "sessions",
+          "points"
         ]
       },
       "StageDto": {

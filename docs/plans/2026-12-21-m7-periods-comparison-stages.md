@@ -239,15 +239,15 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
   - `setWeeks(db, userId, range: DayRange): Promise<WeekCounts<'all' | MuscleGroup>[]>`: from the week of the first Hevy workout on. `all` counts each `normal` and `failure` set once.
 - `TrainingService.training(userId, query = DEFAULT_PERIOD, now = new Date())`; `workoutsComparison` and `setsComparison`, `null` without `compare`.
 
-- [ ] **Step 1: Failing e2e tests:**
+- [x] **Step 1: Failing e2e tests:**
   - Without parameters: the tests of today, except the one that expects `muscles: null` with an old Hevy history and no sets in 13 weeks. Now it is `weeks: 13` and six groups at 0 (P11). Without any Hevy workout it is still `null`.
   - `muscles.groups` of the period are the "Ahora" of `setsComparison` in `7d`, `30d` and `90d`.
   - A set of chest with triceps and shoulders → `all` 1, chest 1, arms 0.5, shoulders 0.5. A set of "Otro" is in `all`.
   - `setsComparison.rows`: `all` first, then the order of `muscles.groups`, and `other` only if one side is above 0.
   - The week in which the history starts, with fewer than 7 days, does not count for workouts.
   - Months: 6 in `7d`, `30d` and `90d`; in `ytd`, January to the month of `asOf`; 12 in `all`.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (`all` as the sum of the groups), all checks.
-- [ ] **Step 5: PR** `feat: serve training by period with its comparison`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (`all` as the sum of the groups), all checks.
+- [x] **Step 5: PR** `feat: serve training by period with its comparison`.
 
 ### Task 7 (API): `GET /exercises/:templateId` by period
 
@@ -258,9 +258,11 @@ Two API tasks at once always meet in `openapi.json`, and sometimes in `reports.m
 - Consumes: `exerciseRange` and `parsePeriodQuery` (Task 1), `PeriodDto` (Task 4). `firstDay` is the first session of the exercise.
 - Produces: `ExerciseService.exercise(userId, templateId, query = DEFAULT_PERIOD, now = new Date())`.
 
-- [ ] **Step 1: Failing e2e tests:** `7d`, `ytd` and `all` change `range` and `sessions`; `records` and `lastDay` are the same in every period; a session that beat an older one outside the period is not a record because of the cut; a session of today is in all of them; `compare` → 400.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (records from the sessions of the period), all checks.
-- [ ] **Step 5: PR** `feat: serve an exercise by period`.
+- [x] **Step 1: Failing e2e tests:** `7d`, `ytd` and `all` change `range` and `sessions`; `records` and `lastDay` are the same in every period; a session that beat an older one outside the period is not a record because of the cut; a session of today is in all of them; `compare` → 400.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (records from the sessions of the period), all checks.
+- [x] **Step 5: PR** `feat: serve an exercise by period`.
+
+  2026-12-21: with board B3 approved, the route also sends `points`, grouped by week above 40 sessions and by month above 40 weeks (design 7.4).
 
 ---
 

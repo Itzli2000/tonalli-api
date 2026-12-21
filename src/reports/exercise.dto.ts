@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { PeriodDto } from './period.dto';
 
 export class ExerciseRangeDto {
   @ApiProperty({ format: 'date' })
@@ -67,6 +68,26 @@ export class ExerciseSessionDto {
   isRecord!: boolean;
 }
 
+export class ExercisePointDto {
+  @ApiProperty({ format: 'date', description: 'Its first day, cut by the period.' })
+  from!: string;
+
+  @ApiProperty({ format: 'date', description: 'Its last day, cut by the period.' })
+  to!: string;
+
+  @ApiProperty({ enum: ['session', 'week', 'month'], description: 'One session; or a week, Monday to Sunday; or a calendar month.' })
+  unit!: 'session' | 'week' | 'month';
+
+  @ApiProperty({ type: Number, nullable: true, description: 'The best of its sessions.' })
+  oneRepMaxKg!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'The heaviest of its sessions.' })
+  heaviestKg!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Per session: the average of its sessions with tonnage.' })
+  volumeKg!: number | null;
+}
+
 /** Every weight comes in kilos with one decimal at most, and records compare those rounded weights. */
 export class ExerciseDto {
   @ApiProperty()
@@ -81,8 +102,11 @@ export class ExerciseDto {
   @ApiProperty({ type: [String], example: ['triceps'] })
   secondaryMuscles!: string[];
 
-  @ApiProperty({ type: ExerciseRangeDto, description: 'The 90 days of `sessions`.' })
+  @ApiProperty({ type: ExerciseRangeDto, description: 'The days of `sessions` and `points`, today included.' })
   range!: ExerciseRangeDto;
+
+  @ApiProperty({ description: 'range is the same as above; firstDay is the day of the first session.' })
+  period!: PeriodDto;
 
   @ApiProperty({ format: 'date', description: 'The day of the last session of the whole history.' })
   lastDay!: string;
@@ -92,4 +116,10 @@ export class ExerciseDto {
 
   @ApiProperty({ type: [ExerciseSessionDto], description: 'Oldest first, one per workout; empty without sessions in the range.' })
   sessions!: ExerciseSessionDto[];
+
+  @ApiProperty({
+    type: [ExercisePointDto],
+    description: 'What the charts draw, oldest first: one per session up to 40 sessions, then one per week, and one per month above 40 weeks.',
+  })
+  points!: ExercisePointDto[];
 }
