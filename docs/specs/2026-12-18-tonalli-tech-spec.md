@@ -4,10 +4,10 @@
 |---|---|
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
-| **Version** | v1.5 |
+| **Version** | v1.6 |
 | **Updated** | 2026-12-21 |
 | **Reviewer** | Itzli Molina (backend, frontend and infra) |
-| **PRD** | `docs/specs/2026-12-18-tonalli-prd-v1.md` (v1.5, approved) |
+| **PRD** | `docs/specs/2026-12-18-tonalli-prd-v1.md` (v1.6, approved) |
 | **Design** | `docs/specs/2026-12-18-tonalli-design.md` (data rules in section 7) |
 | **Visual design** | `docs/specs/2026-12-18-tonalli-visual-research.md` and the mockups canvas |
 | **ADRs** | `docs/adr/0001` to `0005` (section 20) |
@@ -499,7 +499,7 @@ Each rule is a pure function in `src/rules/`, tested on its own with made-up dat
 | Sets per muscle group | `muscleGroup()`, `setShares()` | `normal` and `failure` sets. Hevy's muscles go into six groups plus other. A set counts once per group: 1 if the primary muscle is in it, or else 0.5 *(changed in M6b; before: 0.5 for each secondary muscle)*. Divided by 13 complete weeks, or fewer if the first Hevy workout is more recent |
 | Best set | `bestSet()` | Highest weight × reps, then the heaviest. Without weight: most reps, then the longest. Warm-ups never count |
 | Tonnage | `volumeKg()` | Weight × reps of every set, warm-ups included; `null` when no set has both. Assisted exercises add their weight too, although it is the help of the machine **(decided by Itzli 2026-12-21)**: the totals must match Hevy's |
-| 1RM | `epley()` | `weight × (1 + reps / 30)`, only sets with 1 to 10 reps |
+| 1RM | `epley()` | `weight × (1 + reps / 30)`, only sets with 1 to 15 reps *(changed 2026-12-21, before: 10)* |
 | Exercise records | `ExerciseService` | Heaviest weight, 1RM and best set of the whole history, without warm-ups; each keeps the first day it was reached. In the chart, a session is a record when its 1RM is above every earlier one; the first is not. Exact weights decide within a session, weights rounded to one decimal between sessions |
 | Summary sentence | `summarySentence()` | Fixed Spanish templates (user-facing text), no AI |
 
@@ -803,6 +803,7 @@ Decisions worth keeping separately, because someone will ask "why this way?" whe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.6 | 2026-12-21 | Itzli with Claude | The 1RM takes sets of 1 to 15 reps |
 | v1.5 | 2026-12-21 | Itzli with Claude | M6b closed. `GET /training` replaces two planned routes; `/body`, `/workouts` and `/exercises` described; the usual range is the middle half of the weeks and leaves `/home`; a set counts once per muscle group; rules for best set, tonnage and records; the Hevy sync errors are in 11.4; sets per muscle and the exercise detail move from M7 to M6b |
 | v1.4 | 2026-12-21 | Itzli with Claude | M6a closed. `daily_summary` without `stage_id` until M7; the rebuild covers the whole table; rules are plain functions in `src/rules/`; `GET /activity` described, with weekly bars and goal counts; web data stays on native `fetch`; Recharts proven and visx removed; M6 split into M6a and M6b |
 | v1.3 | 2026-12-21 | Itzli with Claude | Charts move from visx to shadcn `Chart` (Recharts), pending the proof in code; meters without a goal mark. Design: `docs/specs/2026-12-21-horizonte-2-design.md` |

@@ -126,14 +126,14 @@ describe('GET /exercises/:templateId', () => {
     expect(records).toMatchObject({ heaviest: { weightKg: 40 }, oneRepMax: { kg: 52 }, bestSet: { weightKg: 40 } });
   });
 
-  it('has no 1RM with more than 10 repetitions, and the first session with one is not a record', async () => {
-    await press('2026-12-01', [lift(30, 12), lift(25, 15)]);
+  it('has no 1RM with more than 15 repetitions, and the first session with one is not a record', async () => {
+    await press('2026-12-01', [lift(30, 16), lift(25, 20)]);
     expect(await progress()).toMatchObject({
-      records: { heaviest: { weightKg: 30 }, oneRepMax: null, bestSet: { weightKg: 25, reps: 15 } },
-      sessions: [{ oneRepMaxKg: null, heaviestKg: 30, volumeKg: 735, isRecord: false }],
+      records: { heaviest: { weightKg: 30 }, oneRepMax: null, bestSet: { weightKg: 25, reps: 20 } },
+      sessions: [{ oneRepMaxKg: null, heaviestKg: 30, volumeKg: 980, isRecord: false }],
     });
-    await press('2026-12-02', [lift(30, 10)]);
-    expect((await progress()).sessions[1]).toMatchObject({ oneRepMaxKg: 40, isRecord: false });
+    await press('2026-12-02', [lift(30, 15)]);
+    expect((await progress()).sessions[1]).toMatchObject({ oneRepMaxKg: 45, isRecord: false });
   });
 
   it('has nulls for sets without weight or without repetitions done', async () => {
