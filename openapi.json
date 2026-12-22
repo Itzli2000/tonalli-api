@@ -1454,6 +1454,72 @@
           "renpho"
         ]
       }
+    },
+    "/data": {
+      "delete": {
+        "operationId": "DataController_delete",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "confirm"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string",
+                    "enum": [
+                      "BORRAR TODO"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "All the health data of the user is deleted."
+          },
+          "400": {
+            "description": "CONFIRMATION_REQUIRED; nothing is deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SYNC_IN_PROGRESS: a Hevy sync is running; nothing is deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "data"
+        ]
+      }
     }
   },
   "info": {
@@ -1591,6 +1657,7 @@
               "HEVY_NOT_CONFIGURED",
               "SYNC_IN_PROGRESS",
               "STAGE_OVERLAP",
+              "CONFIRMATION_REQUIRED",
               "INGEST_USER_UNRESOLVED",
               "INTERNAL"
             ]

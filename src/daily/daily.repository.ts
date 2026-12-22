@@ -1,9 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { yesterdayInMexicoCity } from './yesterday';
 
 /** Rule 1, on a table with `measured_at`: only what was measured before 12:00 local counts. */
 export const BEFORE_NOON = `(measured_at AT TIME ZONE 'America/Mexico_City')::time < '12:00'`;
+
+/**
+ * Held by whoever writes a user's daily rows: a rebuild, and the full deletion. Waits for the
+ * other one; the lock is released when the transaction ends.
+ */
+export async function lockDailyRebuild(tx: EntityManager, userId: string): Promise<void> {
+  await tx.query(`SELECT pg_advisory_xact_lock(hashtext('daily-rebuild:' || $1))`, [userId]);
+}
 
 // One row per day in the range, with data or not. Each block is reduced to one row per day before
 // the join, so joining another block can never multiply rows.
@@ -97,8 +105,8 @@ export class DailyRepository {
     if (from > until) return 0;
     return this.db.transaction(async (tx) => {
       // One rebuild per user at a time: two at once would both delete and then both insert the same
-      // days. The lock is released when the transaction ends.
-      await tx.query(`SELECT pg_advisory_xact_lock(hashtext('daily-rebuild:' || $1))`, [userId]);
+      // days.
+      await lockDailyRebuild(tx, userId);
       await tx.query('DELETE FROM daily_summary WHERE user_id = $1 AND day BETWEEN $2 AND $3', [userId, from, until]);
       const written: unknown[] = await tx.query(INSERT_DAYS, [userId, from, until]);
       return written.length;
