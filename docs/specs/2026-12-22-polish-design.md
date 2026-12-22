@@ -2,6 +2,8 @@
 
 Date: 2026-12-22. Status: **approved by Itzli** (2026-12-22). Parent documents: roadmap (the polish round), Horizonte 2 design (`2026-12-21-horizonte-2-design.md`), M7 design (`2026-12-21-m7-design.md`), M8 design (`2026-12-22-m8-design.md`). Plan: `docs/plans/2026-12-22-polish-round.md`.
 
+**Built and live since 2026-12-22.** Where the result is different from what was approved, the section says it after *Built:*.
+
 **Read sections 2 and 3 first.** They hold every decision: section 2 is what Itzli chose, and section 3 is what this design proposed and he approved.
 
 All example numbers, dates and names are made up. No real health value goes into this repo. The approved boards are private images, outside the repos; this document says in words what they show.
@@ -148,7 +150,7 @@ It answers what the averages hide: two stages with almost the same average can h
 
 ### 7.4 The stage picker
 
-- A chosen name wraps to two lines instead of being cut. A longer one ends in an ellipsis on the second line. Both fields keep the same height.
+- A chosen name wraps to two lines instead of being cut. A longer one ends in an ellipsis on the second line. Both fields keep the same height. *Built:* the option "Primera semana de la misma etapa" can take up to four lines, so it is read whole with a larger font. The names of the stages keep two.
 - The dates of a stage change with the choice, because the list of stages already has them. Its number of weeks comes with the report: until then its room is reserved and empty, so nothing below moves and the weeks of another stage never show under the new name.
 
 ### 7.5 States
@@ -160,7 +162,7 @@ The skeleton has the shape of the cards. Error, "Aún no tienes etapas" and the 
 It applies to Cuerpo, Actividad, Entrenos, Informe and Ejercicio, when the period, "Comparar", the stages or the dates change.
 
 1. The choice is marked in the selector at once.
-2. The previous content stays, marked as busy for a screen reader. If the answer takes more than 300 ms, it dims, so the old figures do not pass for the new ones.
+2. The previous content stays, marked as busy for a screen reader. If the answer takes more than 300 ms, it dims, so the old figures do not pass for the new ones. *Built:* the compared dates, and the lines under the title of Actividad, dim with it.
 3. When the answer arrives, the old content fades out and the new one fades in, in 220 ms.
 
 - Only opacity changes: nothing slides, grows or morphs, even if the heights differ.
@@ -171,6 +173,8 @@ It applies to Cuerpo, Actividad, Entrenos, Informe and Ejercicio, when the perio
 - **The first load** of a screen still starts from the skeleton, with its entrance.
 - With `prefers-reduced-motion: reduce` the content changes at once.
 - The section change keeps its own 150 ms.
+- *Built:* **with something open there is no fade.** While a dialog, a list or the profile menu is open, the content changes at once. In a fade, a press inside them would fall outside and close them. The same during a section change, so its own transition is not cut.
+- *Built:* **a tap during the fade ends it and reaches its element.** The browser alone would lose it. One case is still lost: a mouse press that opens a list, because the list opens on the press and not on the click.
 
 ## 9. Small fixes
 
@@ -181,8 +185,8 @@ Each one was reproduced with today's code. The rules work for any data, not only
 | "Ver informe" touches the period selector at 1280 | `components/PeriodBar.tsx`: the column has no gap | 12 px between them from `lg` |
 | "Sin báscula" is wider than its hatched area in "Todo" | `charts/WeeklyLine.tsx`: it only checks that a name does not touch the one before | The name is written only if it fits inside its hatch |
 | The weight line crosses "Donde sueles estar" on a phone in "Todo" | `charts/weekly-line-geometry.ts`: with no free place, the label takes the first one anyway | With no free place, this label is not written |
-| The first two dates touch at 320 in "Todo" | Same file: always up to 4 dates, whatever the width | As many as fit, up to 4, with room between them |
-| Cuerpo's skeleton is 16 px too wide at 320 | `screens/CuerpoScreen.tsx`: the grid column grows with its fixed-width blocks | The column never grows past the screen, and its two title blocks keep a gap |
+| The first two dates touch at 320 in "Todo" | Same file: always up to 4 dates, whatever the width | As many as fit, up to 4, with room between them. *Built:* every week has its date when all of them fit, as in 7 d; if they do not, a chart may name three |
+| Cuerpo's skeleton is 16 px too wide at 320 | `screens/CuerpoScreen.tsx`: the grid column grows with its fixed-width blocks | The column never grows past the screen, and its two title blocks keep a gap. *Built:* only the column of the skeleton has the limit. With it, the loaded "Último análisis" had its figures cut at 320 |
 | The back link of Informe starts to the right of the title | `screens/InformeScreen.tsx`: the button's own padding wins over the link's | Its arrow starts at the edge of the title |
 
 **What two of them cost.** A label that is not written is still in the tooltip or in the description for a screen reader, and the card's sentence keeps explaining the band. In a simulation at 390 px with random data, "Donde sueles estar" had no free place in about 1 of 7 charts of 13 weeks, and in about 1 of 3 of 72 weeks. A short "Sin pesajes" gap loses its written name, and no sentence explains it; the hatch stays.
@@ -238,7 +242,7 @@ Both are additions, so the live web keeps working. The API goes to production fi
 | Old figures read as those of the new period while it loads | They dim after 300 ms, and the dates change with the figures |
 | A redesign of Informe changes a figure without anyone noticing | The formats and the API's figures are not touched; the existing tests of the figures stay |
 | The popover covers much of Inicio on desktop | Accepted by Itzli when he chose it |
-| The transition blocks taps for 220 ms | Checked on the iPhone with quick taps on the selector; the last one must win |
+| The transition blocks taps for 220 ms | Checked on the iPhone with quick taps on the selector; the last one must win. *Built:* the browser did lose those taps, so section 8 has a rule for them. It was checked in Chromium and WebKit, and used by hand on an iPhone |
 
 ## 13. What changes in other documents
 

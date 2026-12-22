@@ -145,9 +145,10 @@ The scale's app sends weight and body fat to Apple Health, but not the rest. The
 
 The logs show counts only, never a value or a line of the file.
 
-## Sources, weight alert and deletion
+## Sources, stored data, weight alert and deletion
 
 - **`GET /sources`** gives the state of Health, Hevy and the scale: `ok`, `behind`, `error` or `never`. It is worked out when it is asked for. Behind means 36 hours without Health data, 24 hours without a Hevy sync, or 45 days without a scale upload.
+- **`GET /data`** says what is stored of each source: how much, the first day and the last one. Health counts days, Hevy counts workouts and the scale counts weigh-ins. Without data the count is 0 and the days are `null`. The profile menu of the web shows it.
 - **`weightAlert` in `GET /home`** is there when the weekly average has been above the weight limit for enough weeks in a row, and `null` otherwise. `PUT /settings` sets the limit and the weeks (`alertWeeks`, 2 to 8, 3 by default). A week without weigh-ins neither counts nor ends the streak.
 - **`DELETE /data`** deletes all the health data of the user, in one transaction. It needs the body `{ "confirm": "BORRAR TODO" }` and answers 204. The account, the settings, the stages and the Hevy connection stay. While a Hevy sync is running it answers `409 SYNC_IN_PROGRESS` and deletes nothing. What was imported once by hand does not come back on its own (tech spec 8.7).
 
@@ -167,7 +168,7 @@ Anything malformed or out of those limits answers `400 INVALID_PERIOD`.
 
 `GET /body` also has `composition`, with fat mass and muscle mass by week, and `scaleLatest`, the latest value of the 7 metrics of the scale with its change since about 30 days before. `scaleLatest` does not change with the period.
 
-`GET /report` compares 13 indicators of the three screens. It takes `period` (with `from` and `to`), or two stages: `stage` is "Ahora", and `against` is "Antes", another stage or `first_week` for the stage's own first week. It always compares, so it refuses `compare`.
+`GET /report` compares 13 indicators of the three screens. It takes `period` (with `from` and `to`), or two stages: `stage` is "Ahora", and `against` is "Antes", another stage or `first_week` for the stage's own first week. It always compares, so it refuses `compare`. Between two stages, each metric of Cuerpo that can be compared also has `startEnd`: its first and its last week with data in each stage, or `null` for a stage with only one. In any other case `startEnd` is `null`.
 
 `/stages` keeps the stages of the process (a name, a kind, a start and an optional end):
 
