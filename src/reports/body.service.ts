@@ -5,11 +5,13 @@ import { yesterdayInMexicoCity } from '../daily/yesterday';
 import { compareDays, comparisonOf, scopeOf, type Scope } from '../rules/comparison';
 import { type DayRange, type Period, type PeriodQuery, resolvePeriod } from '../rules/period';
 import { average, type DayValue, round, usualRange, type Week } from '../rules/weekly';
+import { SourcesService } from '../sources/sources.service';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
 import { StagesRepository } from '../stages/stages.repository';
 import type { BodyDto, BodyFatChangeDto, CompositionMetricDto, LatestWeekDto } from './body.dto';
 import { firstDay } from './first-day';
 import { DEFAULT_PERIOD } from './period-query';
+import { scaleLatest } from './scale-latest';
 import { roundedWeeks, weeklySeries } from './weekly-series';
 
 interface DailyRow {
@@ -30,6 +32,7 @@ export class BodyService {
     private readonly db: DataSource,
     private readonly settings: UserSettingsRepository,
     private readonly stages: StagesRepository,
+    private readonly sources: SourcesService,
   ) {}
 
   async body(userId: string, query: PeriodQuery = DEFAULT_PERIOD, now = new Date()): Promise<BodyDto> {
@@ -40,10 +43,12 @@ export class BodyService {
     const read = rangeRead(period, scope);
     // 7d draws no bands, as its approved image.
     const bands = period.key === '7d' ? null : period.weeks;
-    const [days, stages] = await Promise.all([
+    const [days, stages, sourceRows] = await Promise.all([
       read === null ? [] : this.days(userId, read),
       bands === null ? [] : this.stages.touching(userId, bands),
+      this.sources.rows(userId),
     ]);
+    const scaleRow = sourceRows.find((row) => row.source === 'renpho') ?? null;
     const weightDays = days.map(({ day, weight }) => ({ day, value: weight }));
     const bodyFatDays = days.map(({ day, bodyFat }) => ({ day, value: bodyFat }));
     const weight = metric(weightDays, period, 'Sin pesajes');
@@ -62,6 +67,8 @@ export class BodyService {
           days.map(({ day, muscleMass }) => ({ day, value: muscleMass })), 'muscleMass', 'Sin datos de la báscula', period, scope,
         ),
       },
+      // Outside the period: it is always the latest there is.
+      scaleLatest: await scaleLatest(this.db, userId, asOf, scaleRow, now),
       stages: stages.map(({ id, name, kind, startsOn, endsOn }) => ({ id, name, kind, startsOn, endsOn })),
     };
   }

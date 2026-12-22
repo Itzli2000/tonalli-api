@@ -3089,6 +3089,84 @@
           "muscleMass"
         ]
       },
+      "ScaleMetricDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "visceral_fat",
+              "body_water_pct",
+              "muscle_mass_kg",
+              "bone_mass_kg",
+              "protein_pct",
+              "bmr_kcal",
+              "metabolic_age"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "nullable": true,
+            "description": "Of the latest day with a morning value; whole for BMR and metabolic age."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "change": {
+            "type": "number",
+            "nullable": true,
+            "description": "value minus the one of previousDay."
+          },
+          "previousDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day closest to 30 days before, from 15 to 45; null without one."
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "day",
+          "change",
+          "previousDay"
+        ]
+      },
+      "ScaleLatestDto": {
+        "type": "object",
+        "properties": {
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The last upload of the scale CSV."
+          },
+          "lastMeasuredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The last weigh-in in the uploads, of any hour."
+          },
+          "behind": {
+            "type": "boolean",
+            "description": "More than 45 days without an upload, even if a later one failed (GET /sources answers error then)."
+          },
+          "metrics": {
+            "description": "The 7 metrics of the scale, always in the same order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScaleMetricDto"
+            }
+          }
+        },
+        "required": [
+          "uploadedAt",
+          "lastMeasuredAt",
+          "behind",
+          "metrics"
+        ]
+      },
       "StageSummaryDto": {
         "type": "object",
         "properties": {
@@ -3160,6 +3238,16 @@
           "composition": {
             "$ref": "#/components/schemas/CompositionDto"
           },
+          "scaleLatest": {
+            "nullable": true,
+            "description": "The latest analysis of the scale up to asOf, the same in every period; null before any upload.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScaleLatestDto"
+              }
+            ]
+          },
           "stages": {
             "description": "The stages that touch the weeks of the period, oldest first, with their real dates. Empty in 7d and without a complete week.",
             "type": "array",
@@ -3175,6 +3263,7 @@
           "weight",
           "bodyFat",
           "composition",
+          "scaleLatest",
           "stages"
         ]
       },
