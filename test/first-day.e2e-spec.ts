@@ -50,6 +50,13 @@ describe('firstDay', () => {
     expect(await first('body')).toBe('2026-02-10');
   });
 
+  it.each(['muscle_mass_kg', 'fat_mass_kg', 'visceral_fat'])('in body, counts %s', async (column) => {
+    await day('2026-01-10', 'steps');
+    await day('2026-02-10', column);
+    await day('2026-03-10', 'weight_kg');
+    expect(await first('body')).toBe('2026-02-10');
+  });
+
   it.each(['active_kcal', 'total_kcal', 'steps', 'sleep_min'])('in activity, counts %s', async (column) => {
     await day('2026-01-10', 'weight_kg');
     await day('2026-01-11', 'vo2max');
