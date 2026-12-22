@@ -295,6 +295,12 @@ CREATE TABLE renpho_measurements (
   raw_payload_id uuid REFERENCES raw_payloads(id) ON DELETE SET NULL,
   PRIMARY KEY (user_id, measured_at, metric)
 );
+
+-- Deleting a raw payload looks up its references: each one has its index (M8).
+CREATE INDEX body_measurements_raw_payload_idx ON body_measurements (raw_payload_id);
+CREATE INDEX daily_metric_values_raw_payload_idx ON daily_metric_values (raw_payload_id);
+CREATE INDEX sleep_nights_raw_payload_idx ON sleep_nights (raw_payload_id);
+CREATE INDEX renpho_measurements_raw_payload_idx ON renpho_measurements (raw_payload_id);
 ```
 
 The rows of `renpho_measurements` come only from the CSV upload (9.4). A newer file updates the value of a weigh-in it repeats *(M8)*.
@@ -324,6 +330,7 @@ CREATE TABLE workouts (
   UNIQUE (user_id, origin, external_id)
 );
 CREATE INDEX workouts_user_day_idx ON workouts (user_id, local_day);
+CREATE INDEX workouts_raw_payload_idx ON workouts (raw_payload_id);
 
 CREATE TABLE exercise_templates (
   id                text PRIMARY KEY,       -- Hevy id
