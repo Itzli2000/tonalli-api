@@ -23,7 +23,7 @@
 - **Logs:** counts and metric names only, never a value or a line of the file.
 - `null` means no data and 0 is a value. The web never computes an average, a change, a streak or the state of a source.
 - Days and times in `America/Mexico_City` (rule 4, D10). `asOf` is yesterday.
-- **One migration:** Task 1. If another task seems to need one, stop and ask.
+- **One migration:** Task 1. If another task seems to need one, stop and ask. A second one was approved on 2026-12-22: it indexes the references to `raw_payloads`, because without them `DELETE /data` took seconds with a large history (design 5.5).
 - shadcn components with their default classes, added with the CLI; only tokens for color; text at 24 px and cards at 16 px from the edge; 44 px touch targets; chart text of 12 px or more; one `h1` per screen; cards in a row have the same height; no red, green or arrow for a change. Both themes.
 - **Every screen PR** shows its approved board next to the built screen, at 390 and 1280 px, light and dark, with made-up data, and a table of differences, each one decided or pending. The PR has the built screenshots; the pairs with the board are shown to Itzli outside the repo. **The same images go to the private `posts/` folder** of the project notes, never to a repo.
 - **No code for a screen or state without its approved board** (Task 0).
