@@ -19,9 +19,32 @@ export class ReportSideDto {
   stage!: StageSummaryDto | null;
 }
 
+export class StartEndDto {
+  @ApiProperty({ description: 'The average of the first week with data of the stage.' })
+  start!: number;
+
+  @ApiProperty({ description: 'That of the last one.' })
+  end!: number;
+}
+
+export class StagesStartEndDto {
+  @ApiProperty({ type: StartEndDto, nullable: true, description: 'null without two different weeks with data.' })
+  before!: StartEndDto | null;
+
+  @ApiProperty({ type: StartEndDto, nullable: true, description: 'null without two different weeks with data.' })
+  now!: StartEndDto | null;
+}
+
 export class ReportMetricDto extends MetricComparisonDto {
   @ApiProperty({ enum: REPORT_METRICS, description: 'sets is "Todas" of Entrenos: each set once.' })
   key!: ReportMetricKey;
+
+  @ApiProperty({
+    type: StagesStartEndDto,
+    nullable: true,
+    description: 'null unless two stages are compared and the metric is one of the five of Cuerpo (weight, bodyFat, muscleMass, fatMass, visceralFat) with status ok.',
+  })
+  startEnd!: StagesStartEndDto | null;
 }
 
 export class ReportDto {

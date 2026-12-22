@@ -4134,6 +4134,52 @@
           "stage"
         ]
       },
+      "StartEndDto": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "number",
+            "description": "The average of the first week with data of the stage."
+          },
+          "end": {
+            "type": "number",
+            "description": "That of the last one."
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ]
+      },
+      "StagesStartEndDto": {
+        "type": "object",
+        "properties": {
+          "before": {
+            "nullable": true,
+            "description": "null without two different weeks with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StartEndDto"
+              }
+            ]
+          },
+          "now": {
+            "nullable": true,
+            "description": "null without two different weeks with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StartEndDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "before",
+          "now"
+        ]
+      },
       "ReportMetricDto": {
         "type": "object",
         "properties": {
@@ -4193,6 +4239,16 @@
               "sets"
             ],
             "description": "sets is \"Todas\" of Entrenos: each set once."
+          },
+          "startEnd": {
+            "nullable": true,
+            "description": "null unless two stages are compared and the metric is one of the five of Cuerpo (weight, bodyFat, muscleMass, fatMass, visceralFat) with status ok.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StagesStartEndDto"
+              }
+            ]
           }
         },
         "required": [
@@ -4202,7 +4258,8 @@
           "before",
           "now",
           "change",
-          "key"
+          "key",
+          "startEnd"
         ]
       },
       "ReportDto": {

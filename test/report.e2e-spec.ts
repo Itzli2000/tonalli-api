@@ -130,7 +130,7 @@ describe('GET /report by period', () => {
       sets: fromRow(training.setsComparison!, 'all'),
     };
     expect(report.metrics.map((metric) => metric.key)).toEqual(METRIC_KEYS);
-    for (const { key: metric, ...figures } of report.metrics) expect({ metric, ...figures }).toEqual({ metric, ...screens[metric] });
+    for (const { key: metric, ...figures } of report.metrics) expect({ metric, ...figures }).toEqual({ metric, ...screens[metric], startEnd: null });
     // The history makes every metric compare in some period, so the test is not only about nulls.
     expect(report.metrics.filter(({ status }) => status === 'ok').length).toBeGreaterThan(5);
   });
@@ -159,7 +159,7 @@ describe('GET /report by period', () => {
   it('answers the 13 metrics, in order, as no_data_to_compare for a user without data', async () => {
     const res = await (await login()).get('/report?period=30d');
     expect(res.status).toBe(200);
-    expect(res.body.metrics).toEqual(METRIC_KEYS.map((key) => ({ key, ...NO_DATA, beforeRange: expect.any(Object), nowRange: expect.any(Object) })));
+    expect(res.body.metrics).toEqual(METRIC_KEYS.map((key) => ({ key, ...NO_DATA, beforeRange: expect.any(Object), nowRange: expect.any(Object), startEnd: null })));
     expect(res.body).toMatchObject({ kind: 'average', before: { weeks: 4, stage: null }, now: { weeks: 4, stage: null } });
   });
 
@@ -205,7 +205,8 @@ describe('GET /report by period', () => {
         app.get(ReportService).byPeriod(userId, { key: '90d', compare: false }, NOW),
         byStages(now, before),
       ]);
-      expect(stages).toEqual({
+      // Only two stages have startEnd; its own tests are below.
+      expect({ ...stages, metrics: stages.metrics.map((metric) => ({ ...metric, startEnd: null })) }).toEqual({
         ...period,
         before: { ...period.before, stage: summary(before, 'Etapa A', '2026-06-22', '2026-09-20') },
         now: { ...period.now, stage: summary(now, 'Etapa B', '2026-09-21', null) },
@@ -243,6 +244,7 @@ describe('GET /report by period', () => {
       expect(report.metrics[0]).toEqual({
         key: 'weight', status: 'ok', before: 81, now: 78, change: -3,
         beforeRange: { from: '2026-09-28', to: '2026-10-04' }, nowRange: { from: '2026-12-14', to: '2026-12-20' },
+        startEnd: null,
       });
     });
 
@@ -254,6 +256,35 @@ describe('GET /report by period', () => {
         expect(report.now).toMatchObject({ range: null, weeks: 0 });
         expect(report.metrics).toHaveLength(13);
         expect(report.metrics.every(({ status }) => status === 'no_data_to_compare')).toBe(true);
+      }
+    });
+
+    it('a stage with data in only one week has no start and end, and the other stage has them', async () => {
+      // Etapa A is two weeks long, so one week with data is enough to compare it.
+      const a = await stage('Etapa A', '2026-09-07', '2026-09-20');
+      const b = await stage('Etapa B', '2026-09-21', '2026-10-04');
+      await db.query(`INSERT INTO daily_summary (user_id, day, weight_kg) VALUES ($1, '2026-09-08', 80), ($1, '2026-09-22', 79), ($1, '2026-09-29', 78)`, [userId]);
+      expect((await byStages(b, a)).metrics[0]).toMatchObject({ status: 'ok', startEnd: { before: null, now: { start: 79, end: 78 } } });
+      expect((await byStages(a, b)).metrics[0]).toMatchObject({ status: 'ok', startEnd: { before: { start: 79, end: 78 }, now: null } });
+    });
+
+    it('startEnd is null for the metrics outside Cuerpo, even when they compare', async () => {
+      await seedHistory();
+      const a = await stage('Etapa A', '2026-03-02', '2026-06-07');
+      const b = await stage('Etapa B', '2026-09-21', null);
+      const others = (await byStages(b, a)).metrics.slice(5);
+      expect(others.map(({ key }) => key)).toEqual(METRIC_KEYS.slice(5));
+      expect(others.every(({ status }) => status === 'ok')).toBe(true);
+      expect(others.map(({ startEnd }) => startEnd)).toEqual(Array(8).fill(null));
+    });
+
+    it('startEnd is null by period and against first_week', async () => {
+      await seedHistory();
+      const id = await stage('Etapa A', '2026-03-02', null);
+      const reports = await Promise.all([app.get(ReportService).byPeriod(userId, { key: '90d', compare: false }, NOW), byStages(id, 'first_week')]);
+      for (const report of reports) {
+        expect(report.metrics[0]).toMatchObject({ key: 'weight', status: 'ok' });
+        expect(report.metrics.map(({ startEnd }) => startEnd)).toEqual(Array(13).fill(null));
       }
     });
 
@@ -328,7 +359,7 @@ describe('GET /report by period', () => {
         ]);
         expect(rows(report)).toEqual(BY_HAND[query.key]);
         for (const key of ['muscleMass', 'fatMass'] as const) {
-          expect(report.metrics.find((metric) => metric.key === key)).toEqual({ key, ...body.composition[key].comparison });
+          expect(report.metrics.find((metric) => metric.key === key)).toEqual({ key, ...body.composition[key].comparison, startEnd: null });
         }
       });
 
@@ -339,6 +370,33 @@ describe('GET /report by period', () => {
         // Etapa A is all of the second step. Etapa B has one week of each of the second, third and fourth.
         expect(rows(await byStages(b, a))).toEqual(figures([52, 53.3, 1.3], [20, 18.7, -1.3], [10, 8.7, -1.3]));
         expect(rows(await byStages(b, 'first_week'))).toEqual(figures([52, 55, 3], [20, 17, -3], [10, 7, -3]));
+      });
+
+      const BODY_KEYS = ['weight', 'bodyFat', 'muscleMass', 'fatMass', 'visceralFat'];
+
+      it('between two stages, startEnd of the five Cuerpo metrics equals the report of each stage alone', async () => {
+        await seedWeighIns();
+        const a = await stage('Etapa A', '2026-09-07', '2026-11-29');
+        const b = await stage('Etapa B', '2026-11-30', null);
+        const [both, aloneA, aloneB] = await Promise.all([byStages(b, a), byStages(a, 'first_week'), byStages(b, 'first_week')]);
+        const metric = (report: typeof both, key: string) => report.metrics.find((m) => m.key === key)!;
+        const alone = (report: typeof both, key: string) => ({ start: metric(report, key).before, end: metric(report, key).now });
+        for (const key of BODY_KEYS) {
+          expect([key, metric(both, key).startEnd]).toEqual([key, { before: alone(aloneA, key), now: alone(aloneB, key) }]);
+        }
+        expect(metric(both, 'muscleMass').startEnd).toEqual({ before: { start: 50, end: 52 }, now: { start: 52, end: 55 } });
+      });
+
+      it('startEnd is null for a metric without data to compare', async () => {
+        await seedWeighIns('2026-10-26');
+        const a = await stage('Etapa A', '2026-09-07', '2026-10-25');
+        const b = await stage('Etapa B', '2026-11-30', null);
+        const { metrics } = await byStages(b, a);
+        // The scale has no data in Etapa A, and has two weeks or more in Etapa B.
+        for (const key of ['muscleMass', 'visceralFat']) {
+          expect(metrics.find((m) => m.key === key)).toMatchObject({ status: 'no_data_to_compare', startEnd: null });
+        }
+        expect(metrics.find((m) => m.key === 'fatMass')!.startEnd).not.toBeNull();
       });
 
       it('without scale data in a range has no muscle mass or visceral fat to compare, and compares fat mass', async () => {
