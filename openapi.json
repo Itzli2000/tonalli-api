@@ -1456,6 +1456,35 @@
       }
     },
     "/data": {
+      "get": {
+        "operationId": "DataController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "What is stored of each source.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataSummaryDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "data"
+        ]
+      },
       "delete": {
         "operationId": "DataController_delete",
         "parameters": [],
@@ -4468,6 +4497,63 @@
           "from",
           "to",
           "duplicateFile"
+        ]
+      },
+      "DataSourceSummaryDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "health",
+              "hevy",
+              "renpho"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "description": "Health: days with data. Hevy: workouts that are not deleted. The scale: weigh-ins."
+          },
+          "firstDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "In Mexico City; null without data."
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "In Mexico City; null without data."
+          }
+        },
+        "required": [
+          "source",
+          "count",
+          "firstDay",
+          "lastDay"
+        ]
+      },
+      "DataSummaryDto": {
+        "type": "object",
+        "properties": {
+          "firstDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The earliest of the three; null without data."
+          },
+          "sources": {
+            "description": "Always the three: health, hevy, renpho.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DataSourceSummaryDto"
+            }
+          }
+        },
+        "required": [
+          "firstDay",
+          "sources"
         ]
       }
     }

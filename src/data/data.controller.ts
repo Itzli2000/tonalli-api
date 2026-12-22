@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, HttpCode, HttpStatus, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Req } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
   ApiConflictResponse,
   ApiNoContentResponse,
+  ApiOkResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -12,6 +13,8 @@ import type { MeDto } from '../auth/dto/me.dto';
 import { ApiErrorDto } from '../common/api-error';
 import { CONFIRMATION_TEXT, parseConfirmation } from './confirmation';
 import { DataDeletionService } from './data-deletion.service';
+import { DataSummaryDto } from './data-summary.dto';
+import { DataSummaryService } from './data-summary.service';
 
 type AuthedRequest = Request & { user: MeDto };
 
@@ -19,7 +22,16 @@ type AuthedRequest = Request & { user: MeDto };
 @ApiUnauthorizedResponse({ type: ApiErrorDto, description: 'No session (UNAUTHENTICATED).' })
 @Controller('data')
 export class DataController {
-  constructor(private readonly deletion: DataDeletionService) {}
+  constructor(
+    private readonly deletion: DataDeletionService,
+    private readonly dataSummary: DataSummaryService,
+  ) {}
+
+  @Get()
+  @ApiOkResponse({ type: DataSummaryDto, description: 'What is stored of each source.' })
+  summary(@Req() req: AuthedRequest): Promise<DataSummaryDto> {
+    return this.dataSummary.summary(req.user.id);
+  }
 
   @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
