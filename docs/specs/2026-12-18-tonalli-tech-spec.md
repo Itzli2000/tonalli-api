@@ -283,7 +283,7 @@ CREATE TABLE sleep_nights (
   PRIMARY KEY (user_id, wake_day)
 );
 
--- Metrics only the Renpho CSV has (rule 9: never weight or body fat %). Not created yet: M8
+-- Metrics only the Renpho CSV has (rule 9: never weight or body fat %).
 CREATE TABLE renpho_measurements (
   user_id        uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   measured_at    timestamptz NOT NULL,
@@ -389,6 +389,10 @@ CREATE TABLE daily_summary (
   weight_kg         numeric(5,2),
   body_fat_pct      numeric(4,1),
   lean_mass_kg      numeric(5,2),
+  -- from the Renpho CSV, same rule 1 over renpho_measurements by the local day of measured_at (added in M8)
+  muscle_mass_kg    numeric(5,2),
+  fat_mass_kg       numeric(5,2),         -- round(weight_kg * body_fat_pct / 100, 2), null if either is missing
+  visceral_fat      numeric(4,1),
   -- activity (rule 2)
   active_kcal       numeric(7,1),
   basal_kcal        numeric(7,1),
