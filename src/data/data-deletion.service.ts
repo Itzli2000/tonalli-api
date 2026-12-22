@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { lockDailyRebuild } from '../daily/daily.repository';
+import { HEVY_SYNC_LOCK_KEY, syncInProgress } from '../hevy/hevy-sync.lock';
 
 /**
  * Where the user's health data lives (M8 design 7); exercises and sets go with their workouts.
@@ -26,6 +27,10 @@ export class DataDeletionService {
 
   async deleteAll(userId: string): Promise<void> {
     const deleted = await this.db.transaction(async (tx) => {
+      // A running sync would save its cursor afterwards, and the history would not come back.
+      // No waiting: a backfill can take minutes.
+      const [{ locked }] = await tx.query(`SELECT pg_try_advisory_xact_lock(${HEVY_SYNC_LOCK_KEY}) AS locked`, [userId]);
+      if (!locked) throw syncInProgress();
       // A rebuild running at the same time would write the old days back.
       await lockDailyRebuild(tx, userId);
       const counts: string[] = [];

@@ -2,6 +2,7 @@ import { Body, Controller, Delete, HttpCode, HttpStatus, Req } from '@nestjs/com
 import {
   ApiBadRequestResponse,
   ApiBody,
+  ApiConflictResponse,
   ApiNoContentResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -32,6 +33,7 @@ export class DataController {
   })
   @ApiNoContentResponse({ description: 'All the health data of the user is deleted.' })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'CONFIRMATION_REQUIRED; nothing is deleted.' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'SYNC_IN_PROGRESS: a Hevy sync is running; nothing is deleted.' })
   delete(@Req() req: AuthedRequest, @Body() body: unknown): Promise<void> {
     parseConfirmation(body);
     return this.deletion.deleteAll(req.user.id);

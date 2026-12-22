@@ -5,6 +5,9 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { DailyRepository } from '../src/daily/daily.repository';
+import { HevyClient } from '../src/hevy/hevy.client';
+import { HevyConnectionsService } from '../src/hevy/hevy-connections.service';
+import { HevySyncService } from '../src/hevy/hevy-sync.service';
 import { UsersService } from '../src/users/users.service';
 
 const PASSWORD = 'correct horse battery';
@@ -196,6 +199,35 @@ describe('DELETE /data', () => {
     }
     expect((await deletion).status).toBe(204);
     expect(await counts(DELETED, userId)).toEqual(all(DELETED, 0));
+  });
+
+  it('answers 409 and deletes nothing while a Hevy sync holds its lock', async () => {
+    const sync = db.createQueryRunner();
+    await sync.connect();
+    await sync.query(`SELECT pg_advisory_lock(hashtext('hevy-sync:' || $1))`, [userId]);
+    try {
+      const res = await remove();
+
+      expect(res.status).toBe(409);
+      expect(res.body).toEqual({ error: 'SYNC_IN_PROGRESS', message: 'A Hevy sync is already running' });
+      expect(await counts(DELETED, userId)).toEqual(all(DELETED, 1));
+    } finally {
+      await sync.query(`SELECT pg_advisory_unlock(hashtext('hevy-sync:' || $1))`, [userId]);
+      await sync.release();
+    }
+  });
+
+  it('leaves no lock behind, so the next sync runs and brings the history again', async () => {
+    jest.spyOn(app.get(HevyConnectionsService), 'getApiKey').mockResolvedValue('made-up-key');
+    jest.spyOn(app.get(HevyClient), 'forKey').mockReturnValue({
+      templatesPage: async () => ({ page: 1, page_count: 1, exercise_templates: [] }),
+      workoutsPage: async () => ({ page: 1, page_count: 1, workouts: [] }),
+    } as unknown as ReturnType<HevyClient['forKey']>);
+
+    await remove().expect(204);
+
+    expect((await db.query(`SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'`))[0].count).toBe('0');
+    expect((await app.get(HevySyncService).run(userId)).mode).toBe('backfill');
   });
 
   it('deletes nothing when one of the deletes fails', async () => {

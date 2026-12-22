@@ -1504,6 +1504,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "SYNC_IN_PROGRESS: a Hevy sync is running; nothing is deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
           }
         },
         "tags": [
