@@ -63,7 +63,7 @@ describe('Workout merging', () => {
     const hae = await repo.storeRaw(userId, 'health_auto_export', 'workout', body);
     const again = await repo.storeRaw(userId, 'health_auto_export', 'workout', body);
     const hevy = await repo.storeRaw(userId, 'hevy', 'workout', body);
-    expect(again).toEqual({ id: hae.id, duplicate: true });
+    expect(again).toEqual({ ...hae, duplicate: true });
     expect(hevy.duplicate).toBe(false);
     const sources = await db.query('SELECT source FROM raw_payloads ORDER BY source');
     expect(sources.map((r: { source: string }) => r.source)).toEqual(['health_auto_export', 'hevy']);

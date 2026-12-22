@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import type { Db } from '../database/db';
 import { yesterdayInMexicoCity } from './yesterday';
 
 /** Rule 1, on a table with `measured_at`: only what was measured before 12:00 local counts. */
@@ -93,7 +94,7 @@ const INSERT_DAYS = `
 
 @Injectable()
 export class DailyRepository {
-  constructor(private readonly db: DataSource) {}
+  constructor(@Inject(DataSource) private readonly db: Db) {}
 
   /**
    * Deletes and recomputes the days from `from` to `to` (YYYY-MM-DD, both included), never past

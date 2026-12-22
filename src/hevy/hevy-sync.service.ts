@@ -5,10 +5,10 @@ import { DailyRefreshService } from '../daily/daily-refresh.service';
 import { WorkoutsRepository } from '../workouts/workouts.repository';
 import { HevyApi, HevyClient } from './hevy.client';
 import { HevyRateLimitedError, HevyRequestError, HevyUnauthorizedError, HevyUnavailableError } from './hevy.errors';
-import { mapTemplate, mapWorkout } from './hevy-mapper';
 import { HevyConnectionsService } from './hevy-connections.service';
+import { HevyPageCleaner } from './hevy-page-cleaner';
 import { HEVY_SYNC_LOCK_KEY, syncInProgress } from './hevy-sync.lock';
-import type { HevyPage, HevyWorkout } from './hevy.types';
+import type { HevyPage } from './hevy.types';
 
 export interface HevySyncResult {
   mode: 'backfill' | 'events';
@@ -82,51 +82,35 @@ export class HevySyncService {
   }
 
   private async backfill(userId: string, api: HevyApi): Promise<HevySyncResult> {
+    const cleaner = new HevyPageCleaner(this.workouts, userId, api.template);
     const result: HevySyncResult = { mode: 'backfill', workoutsUpserted: 0, workoutsDeleted: 0, pages: 0 };
     await eachPage(api.templatesPage, async (body) => {
       result.pages++;
       await this.workouts.storeRaw(userId, 'hevy', 'template', body);
-      await this.workouts.upsertTemplates(body.exercise_templates.map(mapTemplate));
+      await cleaner.templatesPage(body);
     });
     await eachPage(api.workoutsPage, async (body) => {
       result.pages++;
       const raw = await this.workouts.storeRaw(userId, 'hevy', 'workout', body);
-      for (const workout of body.workouts) await this.upsert(userId, api, workout, raw.id);
-      result.workoutsUpserted += body.workouts.length;
+      result.workoutsUpserted += (await cleaner.workoutsPage(raw, body)).upserted;
     });
     return result;
   }
 
   private async events(userId: string, api: HevyApi, since: Date): Promise<HevySyncResult> {
+    const cleaner = new HevyPageCleaner(this.workouts, userId, api.template);
     const result: HevySyncResult = { mode: 'events', workoutsUpserted: 0, workoutsDeleted: 0, pages: 0 };
     await eachPage(
       (page) => api.eventsPage(since, page),
       async (body) => {
         result.pages++;
         const raw = await this.workouts.storeRaw(userId, 'hevy', 'event', body);
-        for (const event of body.events) {
-          if (event.type === 'updated') {
-            await this.upsert(userId, api, event.workout, raw.id);
-            result.workoutsUpserted++;
-          } else {
-            await this.workouts.markHevyWorkoutDeleted(userId, event.id, new Date(event.deleted_at ?? Date.now()));
-            result.workoutsDeleted++;
-          }
-        }
+        const { upserted, deleted } = await cleaner.eventsPage(raw, body);
+        result.workoutsUpserted += upserted;
+        result.workoutsDeleted += deleted;
       },
     );
     return result;
-  }
-
-  /** A workout may use an exercise created after the backfill: fetch its template first. */
-  private async upsert(userId: string, api: HevyApi, workout: HevyWorkout, rawId: string): Promise<void> {
-    const missing = await this.workouts.missingTemplateIds(workout.exercises.map((e) => e.exercise_template_id));
-    if (missing.length) {
-      const templates = [];
-      for (const id of missing) templates.push(mapTemplate(await api.template(id)));
-      await this.workouts.upsertTemplates(templates);
-    }
-    await this.workouts.upsertHevyWorkout(userId, mapWorkout(workout), rawId);
   }
 
   private async recordSuccess(userId: string, startedAt: Date, result: HevySyncResult): Promise<void> {
