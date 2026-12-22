@@ -24,6 +24,8 @@
     "user:create:prod": "node dist/cli/create-user.js",
     "daily:rebuild": "ts-node src/cli/rebuild-daily.ts",
     "daily:rebuild:prod": "node dist/cli/rebuild-daily.js",
+    "raw:replay": "ts-node src/cli/replay-raw.ts",
+    "raw:replay:prod": "node dist/cli/replay-raw.js",
     "backup:test": "bash scripts/backup-db.test.sh && bash scripts/backup-prod.test.sh",
     "backup:prod": "bash scripts/backup-prod.sh",
     "history:import": "ts-node scripts/import-health-history.ts",
