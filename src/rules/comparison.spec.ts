@@ -40,6 +40,9 @@ describe('DAY_METRICS', () => {
     expect(DAY_METRICS).toEqual({
       weight: { decimals: 1, minDays: 1 },
       bodyFat: { decimals: 1, minDays: 1 },
+      muscleMass: { decimals: 1, minDays: 1 },
+      fatMass: { decimals: 1, minDays: 1 },
+      visceralFat: { decimals: 1, minDays: 1 },
       steps: { decimals: 0, minDays: 4 },
       totalKcal: { decimals: 0, minDays: 4 },
       sleepMin: { decimals: 0, minDays: 4 },

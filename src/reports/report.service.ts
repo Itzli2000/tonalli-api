@@ -14,6 +14,9 @@ interface DailyRow {
   day: string;
   weight: number | null;
   bodyFat: number | null;
+  muscleMass: number | null;
+  fatMass: number | null;
+  visceralFat: number | null;
   steps: number | null;
   totalKcal: number | null;
   sleepMin: number | null;
@@ -25,10 +28,10 @@ interface DailyRow {
 /** In `against`, the stage's own first week instead of another stage. */
 export const FIRST_WEEK = 'first_week';
 
-const DAILY_METRICS = ['weight', 'bodyFat', 'steps', 'totalKcal', 'sleepMin', 'vo2max', 'restingHr', 'hrvSdnn'] as const;
+const DAILY_METRICS = ['weight', 'bodyFat', 'muscleMass', 'fatMass', 'visceralFat', 'steps', 'totalKcal', 'sleepMin', 'vo2max', 'restingHr', 'hrvSdnn'] as const;
 
 /**
- * The report: the 10 metrics before and now. It uses the same functions as Cuerpo, Actividad and
+ * The report: the 13 metrics before and now. It uses the same functions as Cuerpo, Actividad and
  * Entrenos, so the figures are the same as theirs.
  */
 @Injectable()
@@ -91,7 +94,8 @@ export class ReportService {
   /** Only the days with a row: compareDays skips the days without a value. */
   private days(userId: string, { from, to }: DayRange): Promise<DailyRow[]> {
     return this.db.query<DailyRow[]>(
-      `SELECT day::text, weight_kg::float8 AS weight, body_fat_pct::float8 AS "bodyFat", steps, total_kcal::float8 AS "totalKcal",
+      `SELECT day::text, weight_kg::float8 AS weight, body_fat_pct::float8 AS "bodyFat", muscle_mass_kg::float8 AS "muscleMass",
+              fat_mass_kg::float8 AS "fatMass", visceral_fat::float8 AS "visceralFat", steps, total_kcal::float8 AS "totalKcal",
               sleep_min AS "sleepMin", vo2max::float8 AS vo2max, resting_hr::float8 AS "restingHr", hrv_sdnn::float8 AS "hrvSdnn"
          FROM daily_summary WHERE user_id = $1 AND day BETWEEN $2 AND $3
         ORDER BY day`,

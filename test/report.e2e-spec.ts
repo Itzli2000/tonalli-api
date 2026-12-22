@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { addDays } from '../src/common/local-day';
+import { DailyRepository } from '../src/daily/daily.repository';
 import { ActivityService } from '../src/reports/activity.service';
 import { BodyService } from '../src/reports/body.service';
 import { ReportService } from '../src/reports/report.service';
@@ -22,7 +23,7 @@ const WEB = { Origin: 'http://localhost:5173' };
 // Made-up values. "Now" is Wednesday 2026-12-23 23:30 in Mexico City, so the last day is Tuesday the
 // 22nd and the last complete week goes from the 14th to the 20th.
 const NOW = new Date('2026-12-24T05:30:00Z');
-const METRIC_KEYS = ['weight', 'bodyFat', 'steps', 'totalKcal', 'sleepMin', 'vo2max', 'restingHr', 'hrvSdnn', 'strengthSessions', 'sets'];
+const METRIC_KEYS = ['weight', 'bodyFat', 'muscleMass', 'fatMass', 'visceralFat', 'steps', 'totalKcal', 'sleepMin', 'vo2max', 'restingHr', 'hrvSdnn', 'strengthSessions', 'sets'];
 const NO_DATA = { status: 'no_data_to_compare', before: null, now: null, change: null };
 
 describe('GET /report by period', () => {
@@ -109,7 +110,7 @@ describe('GET /report by period', () => {
     { key: 'custom', compare: true, from: '2026-09-02', to: '2026-12-16' },
   ];
 
-  it.each(QUERIES)('in $key has the same 10 figures as Cuerpo, Actividad and Entrenos, ranges included', async (query) => {
+  it.each(QUERIES)('in $key has the same 13 figures as Cuerpo, Actividad and Entrenos, ranges included', async (query) => {
     await seedHistory();
     const [report, body, activity, training] = await Promise.all([
       app.get(ReportService).byPeriod(userId, { ...query, compare: false }, NOW),
@@ -120,6 +121,10 @@ describe('GET /report by period', () => {
     const screens: Record<string, MetricComparison> = {
       weight: body.weight.comparison!,
       bodyFat: body.bodyFat.comparison!,
+      muscleMass: body.composition.muscleMass.comparison!,
+      fatMass: body.composition.fatMass.comparison!,
+      // No screen shows visceral fat; this history has none, so it answers as muscle mass without data.
+      visceralFat: body.composition.muscleMass.comparison!,
       ...activity.comparisons!,
       strengthSessions: fromRow(training.workoutsComparison!, 'strength'),
       sets: fromRow(training.setsComparison!, 'all'),
@@ -151,7 +156,7 @@ describe('GET /report by period', () => {
     });
   });
 
-  it('answers the 10 metrics, in order, as no_data_to_compare for a user without data', async () => {
+  it('answers the 13 metrics, in order, as no_data_to_compare for a user without data', async () => {
     const res = await (await login()).get('/report?period=30d');
     expect(res.status).toBe(200);
     expect(res.body.metrics).toEqual(METRIC_KEYS.map((key) => ({ key, ...NO_DATA, beforeRange: expect.any(Object), nowRange: expect.any(Object) })));
@@ -241,15 +246,111 @@ describe('GET /report by period', () => {
       });
     });
 
-    it('a stage without a complete week has 0 weeks and the ten metrics without data', async () => {
+    it('a stage without a complete week has 0 weeks and the thirteen metrics without data', async () => {
       await seedHistory();
       const short = await stage('Etapa corta', '2026-11-02', '2026-11-07');
       const long = await stage('Etapa larga', '2026-09-07', '2026-11-01');
       for (const report of [await byStages(short, long), await byStages(short, 'first_week')]) {
         expect(report.now).toMatchObject({ range: null, weeks: 0 });
-        expect(report.metrics).toHaveLength(10);
+        expect(report.metrics).toHaveLength(13);
         expect(report.metrics.every(({ status }) => status === 'no_data_to_compare')).toBe(true);
       }
+    });
+
+    describe('the three rows of the scale and of composition', () => {
+      // Fat mass, muscle mass and visceral fat of one weigh-in each Monday of 2026, from the Monday of each step on.
+      const STEPS = [
+        { from: '2026-01-05', fat: 24, muscle: 50, visceral: 12 },
+        { from: '2026-10-26', fat: 20, muscle: 52, visceral: 10 },
+        { from: '2026-12-07', fat: 19, muscle: 53, visceral: 9 },
+        { from: '2026-12-14', fat: 17, muscle: 55, visceral: 7 },
+        // The week that is not over yet: it counts for nothing.
+        { from: '2026-12-21', fat: 30, muscle: 40, visceral: 20 },
+      ];
+      const WEIGHT = 80;
+
+      /** Raw weigh-ins, morning and evening, so the day is picked by the rebuild. The evening ones are far off. */
+      const seedWeighIns = async (scaleFrom = STEPS[0].from) => {
+        for (let day = STEPS[0].from; day <= '2026-12-21'; day = addDays(day, 7)) {
+          const step = STEPS.findLast((s) => s.from <= day)!;
+          const morning = { at: `${day}T13:00:00Z`, weight: WEIGHT, bodyFat: (step.fat / WEIGHT) * 100, muscle: step.muscle, visceral: step.visceral };
+          // 21:00 in Mexico City.
+          const evening = { at: `${addDays(day, 1)}T03:00:00Z`, weight: 90, bodyFat: 40, muscle: 70, visceral: 25 };
+          for (const { at, weight, bodyFat, muscle, visceral } of [morning, evening]) {
+            await db.query(
+              `INSERT INTO body_measurements (user_id, metric, measured_at, local_day, value, source_name)
+               VALUES ($1, 'weight_kg', $2, $3, $4, 'Test'), ($1, 'body_fat_pct', $2, $3, $5, 'Test')`,
+              [userId, at, day, weight, bodyFat],
+            );
+            if (day < scaleFrom) continue;
+            await db.query(
+              `INSERT INTO renpho_measurements (user_id, measured_at, metric, value)
+               VALUES ($1, $2, 'muscle_mass_kg', $3), ($1, $2, 'visceral_fat', $4)`,
+              [userId, at, muscle, visceral],
+            );
+          }
+        }
+        await app.get(DailyRepository).rebuildAll(userId, NOW);
+      };
+
+      type Figures = [before: number, now: number, change: number];
+      const rows = (report: { metrics: { key: string; status: string; before: number | null; now: number | null; change: number | null }[] }) =>
+        report.metrics
+          .filter(({ key }) => ['muscleMass', 'fatMass', 'visceralFat'].includes(key))
+          .map(({ key, status, before, now, change }) => ({ key, status, before, now, change }));
+      const figures = (muscle: Figures, fat: Figures, visceral: Figures) =>
+        Object.entries({ muscleMass: muscle, fatMass: fat, visceralFat: visceral }).map(([key, [before, now, change]]) => (
+          { key, status: 'ok', before, now, change }
+        ));
+
+      // From the first week with data (January 5) to the last complete one (December 14).
+      const FIRST_AGAINST_LAST = figures([50, 55, 5], [24, 17, -7], [12, 7, -5]);
+      const BY_HAND: Record<string, ReturnType<typeof figures>> = {
+        // The week of December 7 against the week of the 14th.
+        '7d': figures([53, 55, 2], [19, 17, -2], [9, 7, -2]),
+        // Before, 4 weeks of the second step. Now, 2 of the second, 1 of the third and 1 of the fourth.
+        '30d': figures([52, 53, 1], [20, 19, -1], [10, 9, -1]),
+        // Before, the first step. Now, 13 weeks: 5 of the first, 6 of the second, 1 and 1.
+        // Muscle 670 / 13, fat 276 / 13, visceral 136 / 13.
+        '90d': figures([50, 51.5, 1.5], [24, 21.2, -2.8], [12, 10.5, -1.5]),
+        ytd: FIRST_AGAINST_LAST,
+        all: FIRST_AGAINST_LAST,
+        // Before, the first step. Now, September 7 to December 13: 7 weeks of the first, 6 of the second and 1
+        // of the third. Muscle 715 / 14, fat 307 / 14, visceral 153 / 14.
+        custom: figures([50, 51.1, 1.1], [24, 21.9, -2.1], [12, 10.9, -1.1]),
+      };
+
+      it.each(QUERIES)('in $key has the figures computed by hand, and those of Cuerpo', async (query) => {
+        await seedWeighIns();
+        const [report, body] = await Promise.all([
+          app.get(ReportService).byPeriod(userId, { ...query, compare: false }, NOW),
+          app.get(BodyService).body(userId, query, NOW),
+        ]);
+        expect(rows(report)).toEqual(BY_HAND[query.key]);
+        for (const key of ['muscleMass', 'fatMass'] as const) {
+          expect(report.metrics.find((metric) => metric.key === key)).toEqual({ key, ...body.composition[key].comparison });
+        }
+      });
+
+      it('between two stages has the figures computed by hand', async () => {
+        await seedWeighIns();
+        const a = await stage('Etapa A', '2026-10-26', '2026-11-29');
+        const b = await stage('Etapa B', '2026-11-30', null);
+        // Etapa A is all of the second step. Etapa B has one week of each of the second, third and fourth.
+        expect(rows(await byStages(b, a))).toEqual(figures([52, 53.3, 1.3], [20, 18.7, -1.3], [10, 8.7, -1.3]));
+        expect(rows(await byStages(b, 'first_week'))).toEqual(figures([52, 55, 3], [20, 17, -3], [10, 7, -3]));
+      });
+
+      it('without scale data in a range has no muscle mass or visceral fat to compare, and compares fat mass', async () => {
+        await seedWeighIns('2026-10-26');
+        const report = await app.get(ReportService).byPeriod(userId, { key: '90d', compare: false }, NOW);
+        const none = { status: 'no_data_to_compare', before: null, now: null, change: null };
+        expect(rows(report)).toEqual([
+          { key: 'muscleMass', ...none },
+          { key: 'fatMass', status: 'ok', before: 24, now: 21.2, change: -2.8 },
+          { key: 'visceralFat', ...none },
+        ]);
+      });
     });
 
     describe('over HTTP', () => {

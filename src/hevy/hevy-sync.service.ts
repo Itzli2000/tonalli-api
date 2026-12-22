@@ -7,6 +7,7 @@ import { HevyApi, HevyClient } from './hevy.client';
 import { HevyRateLimitedError, HevyRequestError, HevyUnauthorizedError, HevyUnavailableError } from './hevy.errors';
 import { mapTemplate, mapWorkout } from './hevy-mapper';
 import { HevyConnectionsService } from './hevy-connections.service';
+import { HEVY_SYNC_LOCK_KEY, syncInProgress } from './hevy-sync.lock';
 import type { HevyPage, HevyWorkout } from './hevy.types';
 
 export interface HevySyncResult {
@@ -39,12 +40,12 @@ export class HevySyncService {
     const lock = this.db.createQueryRunner();
     await lock.connect();
     try {
-      const [{ locked }] = await lock.query(`SELECT pg_try_advisory_lock(hashtext('hevy-sync:' || $1)) AS locked`, [userId]);
-      if (!locked) throw new ApiError('SYNC_IN_PROGRESS', HttpStatus.CONFLICT, 'A Hevy sync is already running');
+      const [{ locked }] = await lock.query(`SELECT pg_try_advisory_lock(${HEVY_SYNC_LOCK_KEY}) AS locked`, [userId]);
+      if (!locked) throw syncInProgress();
       try {
         return await this.runLocked(userId);
       } finally {
-        await lock.query(`SELECT pg_advisory_unlock(hashtext('hevy-sync:' || $1))`, [userId]);
+        await lock.query(`SELECT pg_advisory_unlock(${HEVY_SYNC_LOCK_KEY})`, [userId]);
       }
     } finally {
       await lock.release();

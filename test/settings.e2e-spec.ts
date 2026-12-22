@@ -9,7 +9,7 @@ import { UsersService } from '../src/users/users.service';
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
 const WEB = { Origin: 'http://localhost:5173' };
-const DEFAULTS = { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' };
+const DEFAULTS = { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, alertWeeks: 3, theme: 'system' };
 
 describe('User settings', () => {
   let app: INestApplication;
@@ -58,7 +58,7 @@ describe('User settings', () => {
     expect(first.body).toEqual({ ...DEFAULTS, weightLimitKg: 80.5 });
 
     await put({ stepsGoal: 8000, sleepGoalMin: 450, theme: 'dark' });
-    expect((await agent.get('/settings')).body).toEqual({ sleepGoalMin: 450, stepsGoal: 8000, weightLimitKg: 80.5, theme: 'dark' });
+    expect((await agent.get('/settings')).body).toEqual({ sleepGoalMin: 450, stepsGoal: 8000, weightLimitKg: 80.5, alertWeeks: 3, theme: 'dark' });
   });
 
   it('clears the weight limit with null', async () => {
@@ -67,7 +67,20 @@ describe('User settings', () => {
     expect((await agent.get('/settings')).body.weightLimitKg).toBeNull();
   });
 
+  it.each([2, 8])('saves %s weeks for the alert, and keeps them when another field changes', async (alertWeeks) => {
+    const res = await put({ alertWeeks });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ...DEFAULTS, alertWeeks });
+    expect((await put({ stepsGoal: 8000 })).body.alertWeeks).toBe(alertWeeks);
+    expect((await agent.get('/settings')).body.alertWeeks).toBe(alertWeeks);
+  });
+
   it.each([
+    { alertWeeks: 1 },
+    { alertWeeks: 9 },
+    { alertWeeks: 2.5 },
+    { alertWeeks: '3' },
+    { alertWeeks: null },
     { stepsGoal: 0 },
     { stepsGoal: 9000.5 },
     { stepsGoal: '9000' },

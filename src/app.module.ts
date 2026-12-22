@@ -8,11 +8,14 @@ import { CryptoModule } from './crypto/crypto.module';
 import { defaultJsonParser, ingestJsonParser } from './common/body-parser.middleware';
 import { validateEnv } from './config/env.validation';
 import { DailyModule } from './daily/daily.module';
+import { DataModule } from './data/data.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
 import { IngestModule } from './ingest/ingest.module';
+import { RenphoModule } from './renpho/renpho.module';
 import { ReportsModule } from './reports/reports.module';
 import { SettingsModule } from './settings/settings.module';
+import { SourcesModule } from './sources/sources.module';
 import { StagesModule } from './stages/stages.module';
 import { UsersModule } from './users/users.module';
 import { WorkoutsModule } from './workouts/workouts.module';
@@ -34,6 +37,9 @@ import { HealthDataModule } from './health-data/health-data.module';
     DailyModule,
     ReportsModule,
     StagesModule,
+    RenphoModule,
+    SourcesModule,
+    DataModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
 })

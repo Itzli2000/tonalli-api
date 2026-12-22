@@ -5,12 +5,15 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { addDays } from '../src/common/local-day';
+import { DailyRepository } from '../src/daily/daily.repository';
+import { RenphoIngestService } from '../src/renpho/renpho-ingest.service';
 import { BodyService } from '../src/reports/body.service';
 import { DEFAULT_PERIOD } from '../src/reports/period-query';
 import { HomeService } from '../src/reports/home.service';
 import type { PeriodQuery } from '../src/rules/period';
 import { UserSettingsRepository } from '../src/settings/user-settings.repository';
 import { UsersService } from '../src/users/users.service';
+import { renphoCsv, renphoRow } from './fixtures/renpho-csv';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
@@ -50,9 +53,10 @@ describe('GET /body', () => {
       user, date, weight, bodyFat,
     ]);
   const body = (query: PeriodQuery = DEFAULT_PERIOD, now = NOW) => app.get(BodyService).body(userId, query, now);
-  const login = async () => {
+  // Logins are limited by IP, so a test can bring its own.
+  const login = async (ip = '198.51.100.204') => {
     const agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.204' }).send({ email: EMAIL, password: PASSWORD });
+    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': ip }).send({ email: EMAIL, password: PASSWORD });
     return agent;
   };
 
@@ -224,6 +228,223 @@ describe('GET /body', () => {
           expect(res.body.comparison === null).toBe(compare === 'none');
         }
       }
+    });
+
+    describe('composition', () => {
+      // Fat mass for the 16 weeks from August 31 on; muscle mass only from November 2 on, as if the CSV started there.
+      const FIRST_DATA = '2026-08-31';
+      const CSV_START = '2026-11-02';
+      const history = async () => {
+        for (let week = 0; week < 16; week++) {
+          const date = addDays(FIRST_DATA, 7 * week);
+          await day(date, 80, 25);
+          await db.query('UPDATE daily_summary SET fat_mass_kg = $3, muscle_mass_kg = $4 WHERE user_id = $1 AND day = $2', [
+            userId, date, week < 3 ? 22 : 20, date < CSV_START ? null : date === LAST_WEEK ? 55.5 : 55,
+          ]);
+        }
+      };
+      const values = (series: { points: { value: number | null }[] } | null) => series?.points.map((p) => p.value);
+
+      it('in all, has muscle mass as null before it starts, over the same weeks as fat mass', async () => {
+        await history();
+        const { composition } = await body({ key: 'all', compare: false });
+        const { fatMass, muscleMass } = composition;
+        expect(values(fatMass.series)).toEqual([22, 22, 22, ...Array(13).fill(20)]);
+        expect(values(muscleMass.series)).toEqual([...Array(9).fill(null), ...Array(6).fill(55), 55.5]);
+        expect(muscleMass.series?.points.map((p) => p.date)).toEqual(fatMass.series?.points.map((p) => p.date));
+        expect(fatMass.series?.gaps).toEqual([]);
+        expect(muscleMass.series?.gaps).toEqual([
+          { from: FIRST_DATA, to: '2026-11-01', kind: 'no_weigh_ins', label: 'Sin datos de la báscula, 9 semanas' },
+        ]);
+        expect(fatMass).toMatchObject({
+          latest: { value: 20, weekStart: LAST_WEEK, lowConfidence: true },
+          average: 20.4,
+          change: { delta: -2, weeks: 15 },
+          context: null,
+          comparison: null,
+        });
+        expect(muscleMass).toMatchObject({
+          latest: { value: 55.5, weekStart: LAST_WEEK, lowConfidence: true },
+          average: 55.1,
+          change: { delta: 0.5, weeks: 6 },
+          context: null,
+          comparison: null,
+        });
+      });
+
+      it('compares both, and leaves the comparison of the screen to weight and body fat', async () => {
+        await history();
+        // A weigh-in of the scale older than the rest: muscle mass compares from a week that weight does not.
+        await db.query(`INSERT INTO daily_summary (user_id, day, muscle_mass_kg) VALUES ($1, '2026-08-17', 54)`, [userId]);
+        const query = { key: 'all' as const, compare: true };
+        const { comparison, composition } = await body(query);
+        const lastWeek = { from: LAST_WEEK, to: '2026-12-20' };
+        expect(composition.fatMass.comparison).toEqual({
+          status: 'ok', before: 22, now: 20, change: -2, beforeRange: { from: FIRST_DATA, to: '2026-09-06' }, nowRange: lastWeek,
+        });
+        expect(composition.muscleMass.comparison).toEqual({
+          status: 'ok', before: 54, now: 55.5, change: 1.5, beforeRange: { from: '2026-08-17', to: '2026-08-23' }, nowRange: lastWeek,
+        });
+        expect(comparison).toEqual({ kind: 'first_last', beforeRange: { from: FIRST_DATA, to: '2026-09-06' }, nowRange: lastWeek });
+      });
+
+      it('compares 90 days with the 13 weeks before them', async () => {
+        for (let week = 1; week <= 26; week++) {
+          await db.query('INSERT INTO daily_summary (user_id, day, muscle_mass_kg) VALUES ($1, $2, $3)', [
+            userId, addDays(LAST_WEEK, -7 * (week - 1)), week <= 13 ? 56 : 55,
+          ]);
+        }
+        const { composition } = await body({ key: '90d', compare: true });
+        expect(composition.muscleMass.comparison).toMatchObject({ status: 'ok', before: 55, now: 56, change: 1 });
+      });
+
+      it('in 7d, has the four weeks before as context', async () => {
+        await history();
+        const { composition } = await body({ key: '7d', compare: false });
+        expect(values(composition.muscleMass.series)).toEqual([55.5]);
+        expect(values(composition.muscleMass.context)).toEqual([55, 55, 55, 55]);
+        expect(values(composition.fatMass.context)).toEqual([20, 20, 20, 20]);
+      });
+
+      it('has no fat mass on a day with muscle mass and no fat mass, and says so', async () => {
+        await db.query('INSERT INTO daily_summary (user_id, day, muscle_mass_kg) VALUES ($1, $2, 55)', [userId, LAST_WEEK]);
+        const { composition } = await body();
+        const { fatMass, muscleMass } = composition;
+        expect(muscleMass.latest?.value).toBe(55);
+        expect(fatMass).toMatchObject({ latest: null, average: null, change: null });
+        expect(fatMass.series?.gaps).toEqual([{ ...fatMass.series?.range, kind: 'no_weigh_ins', label: 'Sin pesajes, 13 semanas' }]);
+      });
+
+      it('has every figure of muscle mass null without scale data, over HTTP', async () => {
+        await day(LAST_WEEK, 80, 25);
+        const res = await (await login()).get('/body').query({ compare: 'previous' });
+        const { muscleMass } = res.body.composition;
+        expect(muscleMass).toMatchObject({
+          latest: null,
+          average: null,
+          change: null,
+          context: null,
+          comparison: { status: 'no_data_to_compare', before: null, now: null, change: null },
+        });
+        expect(muscleMass.series.points.every((p: { value: number | null }) => p.value === null)).toBe(true);
+        expect(muscleMass.series.gaps).toEqual([{ ...muscleMass.series.range, kind: 'no_weigh_ins', label: 'Sin datos de la báscula, 13 semanas' }]);
+      });
+    });
+
+    describe('scale latest', () => {
+      type Row = ReturnType<typeof renphoRow>;
+      const upload = async (rows: Row[], user = userId) => {
+        await app.get(RenphoIngestService).upload(user, Buffer.from(renphoCsv(rows)));
+        // The upload rebuilds up to the real yesterday; the tests have their own "now".
+        await app.get(DailyRepository).rebuildAll(user, NOW);
+      };
+      const uploadedDaysAgo = (days: number) =>
+        db.query(`UPDATE source_status SET last_data_at = $2 WHERE user_id = $1 AND source = 'renpho'`, [
+          userId, new Date(NOW.getTime() - days * 86_400_000),
+        ]);
+      const metric = (key: string, value: number | null, date: string | null, change: number | null = null, previousDay: string | null = null) =>
+        ({ key, value, day: date, change, previousDay });
+
+      it('is null before any upload, over HTTP, whatever another user uploaded', async () => {
+        const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
+        await upload([renphoRow({ date: '2026.12.10' })], other);
+        const res = await (await login('198.51.100.205')).get('/body');
+        expect(res.status).toBe(200);
+        expect(res.body.scaleLatest).toBeNull();
+      });
+
+      it('has the latest morning value of the 7 metrics and their change, each with its own day', async () => {
+        await upload([
+          renphoRow({ date: '2026.11.10' }),
+          // Only an evening weigh-in exactly 30 days before the latest: not one to compare with.
+          renphoRow({ date: '2026.11.14', time: '21:00:00', muscle_mass_kg: '40', protein_pct: '10' }),
+        ]);
+        await upload([
+          renphoRow({
+            date: '2026.12.10', visceral_fat: '7', body_water_pct: '56', muscle_mass_kg: '51', bone_mass_kg: '3',
+            protein_pct: '18', bmr_kcal: '1610', metabolic_age: '29',
+          }),
+          renphoRow({ date: '2026.12.14', time: '11:59:59', muscle_mass_kg: '--', protein_pct: '--' }),
+          renphoRow({ date: '2026.12.14', time: '12:00:00', muscle_mass_kg: '60', protein_pct: '30', bmr_kcal: '1900' }),
+        ]);
+        // Another user weighs in later, with other values for all 7: none of it is this user's.
+        const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
+        await upload([
+          renphoRow({
+            date: '2026.12.16', visceral_fat: '12', body_water_pct: '48', muscle_mass_kg: '70', bone_mass_kg: '4',
+            protein_pct: '22', bmr_kcal: '2000', metabolic_age: '45',
+          }),
+        ], other);
+        const { scaleLatest } = await body();
+        const [d14, d10, nov10] = ['2026-12-14', '2026-12-10', '2026-11-10'];
+        expect(scaleLatest?.metrics).toEqual([
+          metric('visceral_fat', 8, d14, 0, nov10),
+          metric('body_water_pct', 55.5, d14, 0, nov10),
+          metric('muscle_mass_kg', 51, d10, 0.8, nov10),
+          metric('bone_mass_kg', 2.9, d14, 0, nov10),
+          metric('protein_pct', 18, d10, 0.7, nov10),
+          metric('bmr_kcal', 1600, d14, 0, nov10),
+          metric('metabolic_age', 30, d14, 0, nov10),
+        ]);
+        expect(scaleLatest?.lastMeasuredAt).toEqual(new Date('2026-12-14T18:00:00Z'));
+      });
+
+      it('takes nothing after the last day, but dates the last weigh-in of the file', async () => {
+        await upload([renphoRow({ date: '2026.12.23' })]);
+        const { scaleLatest } = await body();
+        expect(scaleLatest?.lastMeasuredAt).toEqual(new Date('2026-12-23T13:30:00Z'));
+        expect(scaleLatest?.metrics).toHaveLength(7);
+        expect(scaleLatest?.metrics.every((m) => m.value === null && m.day === null && m.change === null)).toBe(true);
+      });
+
+      it('is the same in every period', async () => {
+        await upload([renphoRow({ date: '2026.02.10' }), renphoRow({ date: '2026.03.10' })]);
+        const { scaleLatest } = await body();
+        expect(scaleLatest?.metrics[0]).toEqual(metric('visceral_fat', 8, '2026-03-10', 0, '2026-02-10'));
+        for (const key of ['7d', '30d', 'ytd', 'all'] as const) {
+          expect((await body({ key, compare: true })).scaleLatest).toEqual(scaleLatest);
+        }
+        expect((await body({ key: 'custom', compare: false, from: '2026-11-04', to: '2026-12-16' })).scaleLatest).toEqual(scaleLatest);
+      });
+
+      it('has the first day with muscle mass of the whole history, whatever the period and its gaps', async () => {
+        // Another user has muscle mass from before: it does not count.
+        const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
+        await upload([renphoRow({ date: '2026.01.05' })], other);
+        await upload([
+          // A weigh-in without muscle mass is not where it starts.
+          renphoRow({ date: '2026.02.10', muscle_mass_kg: '--' }),
+          renphoRow({ date: '2026.03.10' }),
+          renphoRow({ date: '2026.12.10' }),
+        ]);
+        for (const key of ['7d', '30d', 'all'] as const) {
+          expect((await body({ key, compare: false })).scaleLatest?.muscleMassSince).toBe('2026-03-10');
+        }
+      });
+
+      it('has no first day of muscle mass when no weigh-in has it', async () => {
+        const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
+        await upload([renphoRow({ date: '2026.03.10' })], other);
+        await upload([renphoRow({ date: '2026.12.10', muscle_mass_kg: '--' })]);
+        expect((await body()).scaleLatest).toMatchObject({ muscleMassSince: null });
+      });
+
+      it('says when it was uploaded and whether that is behind', async () => {
+        await upload([renphoRow({ date: '2026.12.10' })]);
+        await uploadedDaysAgo(44);
+        expect((await body()).scaleLatest).toMatchObject({ uploadedAt: new Date(NOW.getTime() - 44 * 86_400_000), behind: false });
+        await uploadedDaysAgo(46);
+        expect((await body()).scaleLatest?.behind).toBe(true);
+      });
+
+      it('is behind by age alone: a failed upload does not hide it', async () => {
+        await upload([renphoRow({ date: '2026.12.10' })]);
+        await db.query(`UPDATE source_status SET last_error = 'INVALID_PAYLOAD', last_error_at = $2 WHERE user_id = $1 AND source = 'renpho'`, [userId, NOW]);
+        await uploadedDaysAgo(46);
+        expect((await body()).scaleLatest?.behind).toBe(true);
+        await uploadedDaysAgo(44);
+        expect((await body()).scaleLatest?.behind).toBe(false);
+      });
     });
 
     describe('stages', () => {

@@ -23,7 +23,7 @@
 - **Logs:** counts and metric names only, never a value or a line of the file.
 - `null` means no data and 0 is a value. The web never computes an average, a change, a streak or the state of a source.
 - Days and times in `America/Mexico_City` (rule 4, D10). `asOf` is yesterday.
-- **One migration:** Task 1. If another task seems to need one, stop and ask.
+- **One migration:** Task 1. If another task seems to need one, stop and ask. A second one was approved on 2026-12-22: it indexes the references to `raw_payloads`, because without them `DELETE /data` took seconds with a large history (design 5.5).
 - shadcn components with their default classes, added with the CLI; only tokens for color; text at 24 px and cards at 16 px from the edge; 44 px touch targets; chart text of 12 px or more; one `h1` per screen; cards in a row have the same height; no red, green or arrow for a change. Both themes.
 - **Every screen PR** shows its approved board next to the built screen, at 390 and 1280 px, light and dark, with made-up data, and a table of differences, each one decided or pending. The PR has the built screenshots; the pairs with the board are shown to Itzli outside the repo. **The same images go to the private `posts/` folder** of the project notes, never to a repo.
 - **No code for a screen or state without its approved board** (Task 0).
@@ -62,8 +62,8 @@ Two API tasks at once always meet in `openapi.json`.
 
 ## Task 0 (before any code): plan, branches, boards
 
-- [ ] **Step 1 (Itzli):** merge the PR of `docs/m8-design`, which has the design and this plan. Then create `feat/m8` from a fresh `main` in both repos.
-- [ ] **Step 2:** draw these boards in the canvas, with made-up data, in both themes, at 390 and 1280 px. They follow the approved style of Horizonte 2 and M7:
+- [x] **Step 1 (Itzli):** merge the PR of `docs/m8-design`, which has the design and this plan. Then create `feat/m8` from a fresh `main` in both repos.
+- [x] **Step 2:** draw these boards in the canvas, with made-up data, in both themes, at 390 and 1280 px. They follow the approved style of Horizonte 2 and M7:
 
   | Board | What it draws | Blocks |
   |---|---|---|
@@ -73,9 +73,19 @@ Two API tasks at once always meet in `openapi.json`.
   | **B4** | Ajustes, "Borrar datos de salud": the button and the dialog, with the button disabled and enabled | 13 |
   | **B5** | Inicio: the alert banner at the top, with and without the mark of a source behind, at 320 px too | 14 |
 
-- [ ] **Step 3 (Itzli):** approve them. Each board blocks only its tasks; **Tasks 1 to 10, 17 and 18 need no board.** If he changes one, write the change in the design before its task. The words of the states in B3 (for example "Al día", "Atrasada", "Con error") are decided here.
+- [x] **Step 3 (Itzli):** approve them. Each board blocks only its tasks; **Tasks 1 to 10, 17 and 18 need no board.** If he changes one, write the change in the design before its task. The words of the states in B3 (for example "Al día", "Atrasada", "Con error") are decided here.
 
 **Done when:** each board has its date of approval written here.
+
+| Board | Approved |
+|---|---|
+| B1 | 2026-12-22 |
+| B2 | 2026-12-22 |
+| B3 | 2026-12-22 |
+| B4 | 2026-12-22 |
+| B5 | 2026-12-22 |
+
+What they fix is written in design 6 and 8. Where a later task says otherwise, the design wins.
 
 ---
 

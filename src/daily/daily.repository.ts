@@ -1,19 +1,31 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { yesterdayInMexicoCity } from './yesterday';
+
+/** Rule 1, on a table with `measured_at`: only what was measured before 12:00 local counts. */
+export const BEFORE_NOON = `(measured_at AT TIME ZONE 'America/Mexico_City')::time < '12:00'`;
+
+/**
+ * Held by whoever writes a user's daily rows: a rebuild, and the full deletion. Waits for the
+ * other one; the lock is released when the transaction ends.
+ */
+export async function lockDailyRebuild(tx: EntityManager, userId: string): Promise<void> {
+  await tx.query(`SELECT pg_advisory_xact_lock(hashtext('daily-rebuild:' || $1))`, [userId]);
+}
 
 // One row per day in the range, with data or not. Each block is reduced to one row per day before
 // the join, so joining another block can never multiply rows.
 const INSERT_DAYS = `
   INSERT INTO daily_summary (user_id, day, weight_kg, body_fat_pct, lean_mass_kg,
                              active_kcal, basal_kcal, total_kcal, steps, exercise_min,
-                             sleep_min, resting_hr, hrv_sdnn, vo2max, workouts, strength_sessions, has_watch_data)
+                             sleep_min, resting_hr, hrv_sdnn, vo2max, workouts, strength_sessions, has_watch_data,
+                             muscle_mass_kg, fat_mass_kg, visceral_fat)
   WITH morning AS (
     -- Rule 1: the first measurement before 12:00 local, for each metric.
     SELECT DISTINCT ON (local_day, metric) local_day AS day, metric, value
       FROM body_measurements
      WHERE user_id = $1 AND local_day BETWEEN $2 AND $3
-       AND (measured_at AT TIME ZONE 'America/Mexico_City')::time < '12:00'
+       AND ${BEFORE_NOON}
      ORDER BY local_day, metric, measured_at
   ), body AS (
     SELECT day,
@@ -21,6 +33,23 @@ const INSERT_DAYS = `
            max(value) FILTER (WHERE metric = 'body_fat_pct') AS body_fat_pct,
            max(value) FILTER (WHERE metric = 'lean_mass_kg') AS lean_mass_kg
       FROM morning GROUP BY day
+  ), scale AS (
+    -- Rule 1 again, over the scale's own table. It has no local_day, so the day comes from measured_at.
+    SELECT DISTINCT ON (day, metric) day, metric, value
+      FROM (SELECT (measured_at AT TIME ZONE 'America/Mexico_City')::date AS day,
+                   measured_at, metric, value
+              FROM renpho_measurements
+             WHERE user_id = $1 AND metric IN ('muscle_mass_kg', 'visceral_fat')
+               AND ${BEFORE_NOON}
+               AND measured_at >= ($2::date::timestamp AT TIME ZONE 'America/Mexico_City') - interval '1 day'
+               AND measured_at <  (($3::date + 1)::timestamp AT TIME ZONE 'America/Mexico_City') + interval '1 day') w
+     WHERE day BETWEEN $2 AND $3
+     ORDER BY day, metric, measured_at
+  ), scale_day AS (
+    SELECT day,
+           max(value) FILTER (WHERE metric = 'muscle_mass_kg') AS muscle_mass_kg,
+           max(value) FILTER (WHERE metric = 'visceral_fat')   AS visceral_fat
+      FROM scale GROUP BY day
   ), metrics AS (
     SELECT day,
            max(value) FILTER (WHERE metric = 'active_kcal')  AS active_kcal,
@@ -50,12 +79,16 @@ const INSERT_DAYS = `
          m.active_kcal, m.basal_kcal, m.active_kcal + m.basal_kcal, -- null if either is missing
          round(m.steps), round(m.exercise_min),
          s.asleep_min, m.resting_hr, m.hrv_sdnn, m.vo2max,
-         coalesce(t.workouts, 0), coalesce(t.strength_sessions, 0), coalesce(m.has_watch_data, false)
+         coalesce(t.workouts, 0), coalesce(t.strength_sessions, 0), coalesce(m.has_watch_data, false),
+         sc.muscle_mass_kg,
+         round(b.weight_kg * b.body_fat_pct / 100, 2), -- null if either is missing
+         sc.visceral_fat
     FROM (SELECT generate_series($2::date, $3::date, interval '1 day')::date AS day) d
     LEFT JOIN body b USING (day)
     LEFT JOIN metrics m USING (day)
     LEFT JOIN sleep_nights s ON s.user_id = $1 AND s.wake_day = d.day
     LEFT JOIN training t USING (day)
+    LEFT JOIN scale_day sc USING (day)
   RETURNING day`;
 
 @Injectable()
@@ -72,8 +105,8 @@ export class DailyRepository {
     if (from > until) return 0;
     return this.db.transaction(async (tx) => {
       // One rebuild per user at a time: two at once would both delete and then both insert the same
-      // days. The lock is released when the transaction ends.
-      await tx.query(`SELECT pg_advisory_xact_lock(hashtext('daily-rebuild:' || $1))`, [userId]);
+      // days.
+      await lockDailyRebuild(tx, userId);
       await tx.query('DELETE FROM daily_summary WHERE user_id = $1 AND day BETWEEN $2 AND $3', [userId, from, until]);
       const written: unknown[] = await tx.query(INSERT_DAYS, [userId, from, until]);
       return written.length;
@@ -88,6 +121,7 @@ export class DailyRepository {
          UNION ALL SELECT min(local_day) FROM body_measurements WHERE user_id = $1
          UNION ALL SELECT min(wake_day) FROM sleep_nights WHERE user_id = $1
          UNION ALL SELECT min(local_day) FROM workouts WHERE user_id = $1
+         UNION ALL SELECT min((measured_at AT TIME ZONE 'America/Mexico_City')::date) FROM renpho_measurements WHERE user_id = $1
          UNION ALL SELECT min(day) FROM daily_summary WHERE user_id = $1
        ) firsts`,
       [userId],

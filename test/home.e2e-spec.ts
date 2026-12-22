@@ -195,6 +195,37 @@ describe('GET /home', () => {
     });
   });
 
+  describe('weight alert', () => {
+    const limitKg = 70;
+    const above = async (dates: string[]) => {
+      for (const date of dates) await day(date, { weight_kg: 71 });
+    };
+
+    it('warns after 3 complete weeks above the limit, however long ago the streak started', async () => {
+      // 30 weeks with weigh-ins: more than the 17 that the rest of Inicio reads.
+      const weeks = Array.from({ length: 30 }, (_, week) => addDays(LAST_DAY, -7 * week - 6));
+      await above(weeks);
+      await limit(limitKg);
+      expect((await home()).weightAlert).toEqual({ weeksAbove: 30, limitKg, since: weeks.at(-1) });
+    });
+
+    it('waits for the number of weeks in the settings', async () => {
+      await above(['2026-11-30', '2026-12-07', '2026-12-14']);
+      await limit(limitKg);
+      await app.get(UserSettingsRepository).update(userId, { alertWeeks: 4 });
+      expect((await home()).weightAlert).toBeNull();
+    });
+
+    it('leaves out the current week and the weigh-ins of another user', async () => {
+      const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
+      await above(['2026-11-30', '2026-12-07', '2026-12-14']);
+      await day('2026-12-21', { weight_kg: 60 });
+      await day(LAST_DAY, { weight_kg: 50 }, other);
+      await limit(limitKg);
+      expect((await home()).weightAlert).toEqual({ weeksAbove: 3, limitKg, since: '2026-11-30' });
+    });
+  });
+
   describe('stale sources', () => {
     const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000);
     const status = (source: string, values: { data?: number; run?: number; error?: string }) =>

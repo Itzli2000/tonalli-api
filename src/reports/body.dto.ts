@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { RENPHO_METRICS, type RenphoMetric } from '../renpho/renpho-csv';
 import { MetricComparisonDto, PeriodComparisonDto, PeriodDto } from './period.dto';
 import { SeriesDto } from './series.dto';
 import { StageSummaryDto } from '../stages/stages.dto';
@@ -60,6 +61,58 @@ export class BodyFatDto extends BodyMetricDto {
   change!: BodyFatChangeDto | null;
 }
 
+export class CompositionMetricDto extends BodyFatDto {}
+
+export class CompositionDto {
+  @ApiProperty({ type: CompositionMetricDto, description: 'Weight times body fat of the morning weigh-in, in kg.' })
+  fatMass!: CompositionMetricDto;
+
+  @ApiProperty({ type: CompositionMetricDto, description: 'From the scale, in kg. Same weeks as fatMass, null where there is no data.' })
+  muscleMass!: CompositionMetricDto;
+}
+
+export class ScaleMetricDto {
+  @ApiProperty({ enum: RENPHO_METRICS })
+  key!: RenphoMetric;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Of the latest day with a morning value; whole for BMR and metabolic age.' })
+  value!: number | null;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  day!: string | null;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'value minus the one of previousDay.' })
+  change!: number | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description: 'The day closest to 30 days before, from 15 to 45; null without one.',
+  })
+  previousDay!: string | null;
+}
+
+export class ScaleLatestDto {
+  @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'The last upload of the scale CSV.' })
+  uploadedAt!: Date | null;
+
+  @ApiProperty({ type: String, format: 'date-time', description: 'The last weigh-in in the uploads, of any hour.' })
+  lastMeasuredAt!: Date;
+
+  @ApiProperty({ description: 'More than 45 days without an upload, even if a later one failed (GET /sources answers error then).' })
+  behind!: boolean;
+
+  @ApiProperty({
+    type: String, format: 'date', nullable: true,
+    description: 'The first day with muscle mass in the whole history, whatever the period; null without any.',
+  })
+  muscleMassSince!: string | null;
+
+  @ApiProperty({ type: [ScaleMetricDto], description: 'The 7 metrics of the scale, always in the same order.' })
+  metrics!: ScaleMetricDto[];
+}
+
 export class BodyDto {
   @ApiProperty({ format: 'date', description: 'The last complete day in Mexico City; nothing after it counts.' })
   asOf!: string;
@@ -75,6 +128,16 @@ export class BodyDto {
 
   @ApiProperty()
   bodyFat!: BodyFatDto;
+
+  @ApiProperty()
+  composition!: CompositionDto;
+
+  @ApiProperty({
+    type: ScaleLatestDto,
+    nullable: true,
+    description: 'The latest analysis of the scale up to asOf, the same in every period; null before any upload.',
+  })
+  scaleLatest!: ScaleLatestDto | null;
 
   @ApiProperty({
     type: [StageSummaryDto],

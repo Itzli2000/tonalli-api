@@ -90,7 +90,8 @@ In one sentence: a NestJS API on Railway receives and syncs the data, always kee
 | Component | Responsibility | Technology |
 |---|---|---|
 | `AuthModule` | Login, logout, session, current user | `@nestjs/passport` + `passport-local`, `express-session`, `connect-pg-simple`, `argon2` |
-| `IngestModule` | Receive Health Auto Export, the Health history and the Renpho CSV; store the raw data; clean it | Nest, `csv-parse`, `class-validator` |
+| `IngestModule` | Receive Health Auto Export and the Health history; store the raw data; clean it | Nest, `class-validator` |
+| `RenphoModule` | Receive the Renpho CSV from the web app, store the raw data, read and clean it *(M8)* | Nest, `multer` |
 | `HevyModule` | Hevy API client, initial load and event-based sync | Node's native `fetch`, `@nestjs/schedule` |
 | Rules (`src/rules/`) | Weekly averages, usual range, 7-day average, bars, goal counts, muscle groups, sets, 1RM and summary sentence, as pure functions | TypeScript with no dependencies; imported directly, so there is no Nest module *(M6a)* |
 | `DailyModule` | Rebuild `daily_summary` | Hand-written SQL inside a transaction |
@@ -283,7 +284,7 @@ CREATE TABLE sleep_nights (
   PRIMARY KEY (user_id, wake_day)
 );
 
--- Metrics only the Renpho CSV has (rule 9: never weight or body fat %). Not created yet: M8
+-- Metrics only the Renpho CSV has (rule 9: never weight or body fat %).
 CREATE TABLE renpho_measurements (
   user_id        uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   measured_at    timestamptz NOT NULL,
@@ -294,7 +295,15 @@ CREATE TABLE renpho_measurements (
   raw_payload_id uuid REFERENCES raw_payloads(id) ON DELETE SET NULL,
   PRIMARY KEY (user_id, measured_at, metric)
 );
+
+-- Deleting a raw payload looks up its references: each one has its index (M8).
+CREATE INDEX body_measurements_raw_payload_idx ON body_measurements (raw_payload_id);
+CREATE INDEX daily_metric_values_raw_payload_idx ON daily_metric_values (raw_payload_id);
+CREATE INDEX sleep_nights_raw_payload_idx ON sleep_nights (raw_payload_id);
+CREATE INDEX renpho_measurements_raw_payload_idx ON renpho_measurements (raw_payload_id);
 ```
+
+The rows of `renpho_measurements` come only from the CSV upload (9.4). A newer file updates the value of a weigh-in it repeats *(M8)*.
 
 `origin` in `daily_metric_values` and `sleep_nights` records where each day came from: the XML (watch only, history) or Health Auto Export (Apple's aggregate, day to day). The difference measured in M1 is under 0.2%. If a day arrives both ways, the day decides: the XML wins up to 2026-12-17 and Health Auto Export from 2026-12-18, and the other source only fills what the winner does not have. Health Auto Export workouts that started before 2026-12-18 are left out, because the XML already has them under other ids. *(Changed 2026-12-21. The first rule, "Health Auto Export always wins", let its 7-day resend replace history days.)* The size of the resend window does not matter: rows are matched by day, instant or Health id, never by window. The date is one constant because there is one user with one history import; with more users it would have to be stored per user.
 
@@ -321,6 +330,7 @@ CREATE TABLE workouts (
   UNIQUE (user_id, origin, external_id)
 );
 CREATE INDEX workouts_user_day_idx ON workouts (user_id, local_day);
+CREATE INDEX workouts_raw_payload_idx ON workouts (raw_payload_id);
 
 CREATE TABLE exercise_templates (
   id                text PRIMARY KEY,       -- Hevy id
@@ -389,6 +399,10 @@ CREATE TABLE daily_summary (
   weight_kg         numeric(5,2),
   body_fat_pct      numeric(4,1),
   lean_mass_kg      numeric(5,2),
+  -- from the Renpho CSV, same rule 1 over renpho_measurements by the local day of measured_at (added in M8)
+  muscle_mass_kg    numeric(5,2),
+  fat_mass_kg       numeric(5,2),         -- round(weight_kg * body_fat_pct / 100, 2), null if either is missing
+  visceral_fat      numeric(4,1),
   -- activity (rule 2)
   active_kcal       numeric(7,1),
   basal_kcal        numeric(7,1),
@@ -410,6 +424,8 @@ CREATE TABLE daily_summary (
 );
 ```
 
+An upload of the scale CSV rebuilds the table like any ingestion, and the first day with data also counts `renpho_measurements` *(M8)*.
+
 There is no `stage_id` *(decided in the M7 design; before: M7 added it)*: stages are few and never overlap, so their dates find the stage of a day when it is asked for, and editing a stage rebuilds nothing.
 
 Fill rules:
@@ -422,7 +438,19 @@ Expected size: about 365 rows per year. With 3 years, ~1,100 rows: any period qu
 
 ### 8.7 Full deletion
 
-`DELETE /data` deletes, in one transaction, all of the user's rows in the data tables (raw, clean, derived, source status) and keeps `users`, `user_sessions`, `user_settings` and `stages` **(default)**. It requires the body `{ "confirm": "BORRAR TODO" }`, matching what the screen asks the user to type.
+`DELETE /data` requires the body `{ "confirm": "BORRAR TODO" }`, exactly and with no other field, matching what the screen asks the user to type. It answers 204, also when there is nothing left to delete.
+
+In one transaction, under the same lock as the daily rebuild (so a rebuild running at the same time cannot write old days back), it deletes the user's rows in `body_measurements`, `daily_metric_values`, `sleep_nights`, `renpho_measurements`, `workouts` (with their exercises and sets), `daily_summary`, `source_status` and `raw_payloads`. The log gets the row counts only.
+
+While a Hevy sync of the user is running, it answers `409 SYNC_IN_PROGRESS` and deletes nothing: the sync would save its cursor afterwards, and the history would not come back. It tries the sync's lock and does not wait, because a backfill can take minutes.
+
+It keeps `users`, `user_sessions`, `user_settings`, `stages`, the Hevy connection (`hevy_connections`) and `exercise_templates` (the exercise catalog, shared by all users).
+
+What comes back afterwards:
+
+- **Hevy:** the sync cursor is in `source_status`, so it goes too, and the next sync is a backfill of the whole workout history. To keep it empty, disconnect Hevy first.
+- **Health Auto Export:** the iPhone automations keep sending what is new.
+- **The one-time history imports** (Health history and early weigh-ins) and the scale CSV: they do not come back on their own. The imports have to be run again by hand, and the CSV uploaded again.
 
 ---
 
@@ -470,9 +498,13 @@ It can run twice without duplicating (rule 10): an identical month answers `dupl
 
 ### 9.4 Renpho CSV
 
-- `POST /ingest/renpho`, `multipart/form-data`, one file of up to 2 MB, with a session.
-- The full text is stored as raw data (the hash prevents uploading the same file twice) and only the columns of the `renpho_measurements` table are read (rule 9).
-- Response: `200 { rowsRead, stored, duplicate }`, which the Settings screen shows in words.
+*Updated in M8 (design `docs/specs/2026-12-22-m8-design.md`, section 5).*
+
+- `POST /renpho/csv`, `multipart/form-data`, one file in the field `file`, of up to 2 MB, with a session and the `Origin` check. It is not under `/ingest/`: that prefix is public, takes the Health token and skips the `Origin` check.
+- A file that is not UTF-8 text, or has a NUL character, is rejected and leaves no raw row. Any other file is stored as raw data in `body_text`, and only the columns of the `renpho_measurements` table are read, by header name (rule 9).
+- The same file again is not read: it answers `duplicateFile: true` and leaves the source status as it was. A file that failed before is read again.
+- Response: `200 { rowsRead, rowsSkipped, stored, duplicate, from, to, duplicateFile }`. `stored` and `duplicate` count weigh-ins; `from` and `to` are local days. The Settings screen shows it in words.
+- Errors: `413 PAYLOAD_TOO_LARGE`, and `422 INVALID_PAYLOAD`: a file that is not text, one with missing headers (named in `details`), or one without any weigh-in that can be read (no `details`). A failure records `last_error` for the source `renpho`.
 
 ---
 
@@ -538,7 +570,7 @@ Every route except `/health`, `/auth/login` and the ingestion routes requires a 
 | `POST /auth/login` · `POST /auth/logout` · `GET /auth/me` | Session | M3 |
 | `POST /ingest/health-auto-export` | Day-to-day data (token) | M5 |
 | `POST /ingest/health-history` | History batches (token) | M5 |
-| `POST /ingest/renpho` | Renpho CSV | M8 |
+| `POST /renpho/csv` | Upload the Renpho CSV | M8 |
 | `POST /sync/hevy` | Trigger the sync by hand | M4 |
 | `GET /home` | Home: 6 indicators, 12 weeks of weight, sentence and stale sources (the alert, in M8) | M6a |
 | `GET /body` | Weekly weight and body fat (stages in M7, Renpho metrics in M8) | M6b |
@@ -548,7 +580,7 @@ Every route except `/health`, `/auth/login` and the ingestion routes requires a 
 | `GET /exercises/:templateId` | Progression, 1RM, tonnage and records | M6b |
 | `GET /settings` · `PUT /settings` | Goals, weight limit and theme | M6a |
 | `GET/POST /stages` · `PATCH/DELETE /stages/:id` | Stages | M7 |
-| `GET /report` | 10 metrics before, now and their change: by period, two stages, or a stage with its first week | M7 |
+| `GET /report` | 13 metrics before, now and their change: by period, two stages, or a stage with its first week | M7 |
 | `GET /sources` | Status of each source | M8 |
 | `DELETE /data` | Full deletion | M8 |
 
@@ -628,7 +660,7 @@ The routes of M6b *(examples in the [M6b design](2026-12-21-m6b-design.md), sect
 
 ### 11.4 Errors
 
-A global filter turns every exception into `{ "error": "CODE", "message": "English text for logs and developers" }`. The web app maps each `error` code to its own Spanish text for the user.
+A global filter turns every exception into `{ "error": "CODE", "message": "English text for logs and developers" }`. Two errors carry a third field: `stage` (`STAGE_OVERLAP`) and `details` (the missing headers of the scale CSV). The web app maps each `error` code to its own Spanish text for the user.
 
 | Code | HTTP | When |
 |---|---|---|
@@ -640,10 +672,10 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 | `INVALID_PERIOD` | 400 | Malformed period, `from > to`, dates after yesterday or too far apart, or parameters that do not go together |
 | `INVALID_PAYLOAD` | 422 | Health Auto Export, history or CSV with an unexpected format, or a setting out of range |
 | `PAYLOAD_TOO_LARGE` | 413 | Body over the route's limit |
-| `STAGE_OVERLAP` | 409 | The stage overlaps another one. The only error with a third field, `stage`: the id, name and dates of the other one. Checked under a lock, with the `EXCLUDE` constraint behind |
-| `CONFIRMATION_REQUIRED` | 400 | `DELETE /data` without the exact text |
+| `STAGE_OVERLAP` | 409 | The stage overlaps another one. With a third field, `stage`: the id, name and dates of the other one. Checked under a lock, with the `EXCLUDE` constraint behind |
+| `CONFIRMATION_REQUIRED` | 400 | `DELETE /data` with a body other than exactly `{ "confirm": "BORRAR TODO" }` *(M8)* |
 | `NOT_FOUND` | 404 | Unknown or malformed id, a workout of another user, or an exercise that the user has never done or that is not of weight and repetitions *(M6b)*. In M7, also a stage |
-| `SYNC_IN_PROGRESS` | 409 | `POST /sync/hevy` while another run holds the lock |
+| `SYNC_IN_PROGRESS` | 409 | `POST /sync/hevy` or `DELETE /data` *(M8)* while a sync holds the lock |
 | `HEVY_NOT_CONFIGURED` | 409 | `POST /sync/hevy` without a saved key |
 | `INVALID_HEVY_KEY` | 422 | Hevy rejects the key |
 | `HEVY_UNAVAILABLE` | 502 | `POST /sync/hevy` when Hevy fails after the retries |
@@ -793,7 +825,7 @@ No feature flags: there is a single user and each milestone ships complete. Roll
 | Vercel Hobby with `tonalli.codigo-obsidiana.dev` and the team's `GITHUB_TOKEN` | Infrastructure | M2 |
 | Health Auto Export with REST automations | Third-party app | Trial until 2026-12-25, then a license |
 | Hevy API (Hevy Pro) | Third-party service | Confirmed in M4 |
-| `@nestjs/passport`, `passport-local`, `express-session`, `connect-pg-simple`, `argon2`, `@nestjs/throttler`, `helmet`, `@nestjs/schedule`, `sax`, `csv-parse` | API libraries | Maintained |
+| `@nestjs/passport`, `passport-local`, `express-session`, `connect-pg-simple`, `argon2`, `@nestjs/throttler`, `helmet`, `@nestjs/schedule`, `sax`, `multer` | API libraries | Maintained |
 | `openapi-typescript`, `react-router`, `recharts`, `vite-plugin-pwa` (not installed yet) | Web libraries | Maintained |
 | `@codigo-obsidiana/design-tokens` 3 and `@codigo-obsidiana/themes` | Design | Published |
 
@@ -815,6 +847,7 @@ Decisions worth keeping separately, because someone will ask "why this way?" whe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.8 | 2026-12-22 | Itzli with Claude | M8 scale CSV upload: `POST /renpho/csv` (was `/ingest/renpho`), its response and errors; the reader is written in the API, without `csv-parse` |
 | v1.7 | 2026-12-21 | Itzli with Claude | M7 design, approved by Itzli: comparison off by default and only with the previous period, with complete weeks; `GET /report`; `STAGE_OVERLAP` names the other stage; no `stage_id` in `daily_summary`; one color for the stages; the period in the address, in Spanish |
 | v1.6 | 2026-12-21 | Itzli with Claude | The 1RM takes sets of 1 to 15 reps |
 | v1.5 | 2026-12-21 | Itzli with Claude | M6b closed. `GET /training` replaces two planned routes; `/body`, `/workouts` and `/exercises` described; the usual range is the middle half of the weeks and leaves `/home`; a set counts once per muscle group; rules for best set, tonnage and records; the Hevy sync errors are in 11.4; sets per muscle and the exercise detail move from M7 to M6b |

@@ -18,3 +18,28 @@ export function addDays(day: string, count: number): string {
   date.setUTCDate(date.getUTCDate() + count);
   return date.toISOString().slice(0, 10);
 }
+
+const partsFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Mexico_City',
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
+/** Milliseconds Mexico City is ahead of UTC at an instant (negative: behind), as `Intl` knows it for that day. */
+function offsetAt(instant: Date): number {
+  const parts = Object.fromEntries(partsFormatter.formatToParts(instant).map((p) => [p.type, Number(p.value)]));
+  const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+  return asUtc - Math.floor(instant.getTime() / 1000) * 1000;
+}
+
+/** The instant of a local date (YYYY-MM-DD) and time (HH:MM:SS) in America/Mexico_City (rule 4, D10). */
+export function fromMexicoCityLocal(day: string, time: string): Date {
+  const asUtc = new Date(`${day}T${time}Z`).getTime();
+  const guess = asUtc - offsetAt(new Date(asUtc));
+  return new Date(asUtc - offsetAt(new Date(guess)));
+}

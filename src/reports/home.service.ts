@@ -4,9 +4,11 @@ import { addDays } from '../common/local-day';
 import { yesterdayInMexicoCity } from '../daily/yesterday';
 import { summarySentence } from '../rules/summary-sentence';
 import { average, type DayValue, round } from '../rules/weekly';
+import { weightAlert } from '../rules/weight-alert';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
 import type { UserSettings } from '../settings/user-settings';
-import { HEVY_FAILING } from './hevy-failing';
+import { isStaleOnHome } from '../sources/source-state';
+import { SourcesService } from '../sources/sources.service';
 import type { HomeDto, HomeIndicatorsDto, StaleSourceDto, WeeklyIndicatorDto } from './home.dto';
 import type { ComparisonDto } from './series.dto';
 import { roundedWeeks, weeklySeries } from './weekly-series';
@@ -27,18 +29,20 @@ const SERIES_WEEKS = 12;
 // The current week, the 12 of the series, and 4 more to compare the oldest one with.
 const WEEKS_READ = 1 + SERIES_WEEKS + 4;
 
-/** What Inicio shows (tech spec 11.3). One query reads the days; everything else is computed from them. */
+/** What Inicio shows (tech spec 11.3). The weight alert reads all the weigh-ins; the rest, the latest weeks. */
 @Injectable()
 export class HomeService {
   constructor(
     private readonly db: DataSource,
     private readonly settings: UserSettingsRepository,
+    private readonly sources: SourcesService,
   ) {}
 
   async home(userId: string, now = new Date()): Promise<HomeDto> {
     const asOf = yesterdayInMexicoCity(now);
-    const [days, settings, staleSources] = await Promise.all([
+    const [days, weighIns, settings, staleSources] = await Promise.all([
       this.days(userId, asOf),
+      this.weighIns(userId, asOf),
       this.settings.get(userId),
       this.staleSources(userId, now),
     ]);
@@ -59,7 +63,7 @@ export class HomeService {
         // On the 1st, the last complete month is already over: "este mes" would be wrong.
         strengthThisMonth: addDays(asOf, 1).endsWith('-01') ? null : indicators.strength.value,
       }),
-      weightAlert: null,
+      weightAlert: weightAlert(weighIns, weightLimitKg, settings.alertWeeks, asOf),
       staleSources,
     };
   }
@@ -82,16 +86,22 @@ export class HomeService {
     );
   }
 
-  /** Health is behind after 36 h without data; Hevy, when its sync fails (tech spec 8.5). */
-  private staleSources(userId: string, now: Date): Promise<StaleSourceDto[]> {
-    return this.db.query<StaleSourceDto[]>(
-      `SELECT source, last_data_at AS "lastDataAt" FROM source_status
-        WHERE user_id = $1
-          AND ((source = 'health' AND last_data_at < $2::timestamptz - interval '36 hours')
-            OR (source = 'hevy' AND ${HEVY_FAILING}))
-        ORDER BY source`,
-      [userId, now],
+  /** Every day with a weight up to `asOf`: the streak of the alert has no maximum. */
+  private weighIns(userId: string, asOf: string): Promise<DayValue[]> {
+    return this.db.query<DayValue[]>(
+      `SELECT day::text, weight_kg::float8 AS value FROM daily_summary
+        WHERE user_id = $1 AND day <= $2 AND weight_kg IS NOT NULL
+        ORDER BY day`,
+      [userId, asOf],
     );
+  }
+
+  private async staleSources(userId: string, now: Date): Promise<StaleSourceDto[]> {
+    const rows = await this.sources.rows(userId);
+    return rows
+      .filter((row) => isStaleOnHome(row, now))
+      // The scale is never stale on Inicio (D7).
+      .map(({ source, lastDataAt }) => ({ source: source as StaleSourceDto['source'], lastDataAt }));
   }
 }
 

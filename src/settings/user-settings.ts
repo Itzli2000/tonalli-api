@@ -7,6 +7,8 @@ export interface UserSettings {
   sleepGoalMin: number;
   stepsGoal: number;
   weightLimitKg: number | null;
+  /** Weeks in a row above the limit before Inicio warns. */
+  alertWeeks: number;
   theme: (typeof THEMES)[number];
 }
 
@@ -21,6 +23,7 @@ const RULES: Record<keyof UserSettings, { valid: (value: unknown) => boolean; ex
     valid: (v) => v === null || (typeof v === 'number' && v >= 1 && v <= 999),
     expected: 'null or a number from 1 to 999',
   },
+  alertWeeks: { valid: (v) => isIntegerIn(v, 2, 8), expected: 'an integer from 2 to 8' },
   theme: { valid: (v) => THEMES.some((theme) => theme === v), expected: `one of ${THEMES.join(', ')}` },
 };
 

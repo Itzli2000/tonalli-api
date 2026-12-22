@@ -48,13 +48,13 @@ export class HomeIndicatorsDto {
 }
 
 export class WeightAlertDto {
-  @ApiProperty({ type: 'integer' })
+  @ApiProperty({ type: 'integer', description: 'Complete weeks in a row above the limit, skipping those without weigh-ins.' })
   weeksAbove!: number;
 
   @ApiProperty()
   limitKg!: number;
 
-  @ApiProperty({ format: 'date' })
+  @ApiProperty({ format: 'date', description: 'Monday of the first of those weeks.' })
   since!: string;
 }
 
@@ -85,9 +85,12 @@ export class HomeDto {
   @ApiProperty({ description: 'Text for the user, in Spanish.' })
   summary!: string;
 
-  @ApiProperty({ type: WeightAlertDto, nullable: true, description: 'Always null until the alert exists (M8).' })
+  @ApiProperty({ type: WeightAlertDto, nullable: true, description: 'null when the alert does not apply.' })
   weightAlert!: WeightAlertDto | null;
 
-  @ApiProperty({ type: [StaleSourceDto] })
+  @ApiProperty({
+    type: [StaleSourceDto],
+    description: 'Health after 36 h without data; Hevy when its sync fails or has not run in 24 h. Never the scale.',
+  })
   staleSources!: StaleSourceDto[];
 }

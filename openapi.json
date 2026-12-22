@@ -1083,7 +1083,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The 10 metrics, before and now. Without data, 200 with no_data_to_compare.",
+            "description": "The 13 metrics, before and now. Without data, 200 with no_data_to_compare.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1125,6 +1125,40 @@
         },
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/sources": {
+      "get": {
+        "operationId": "SourcesController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Always the three: health, hevy, renpho.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SourceDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "sources"
         ]
       }
     },
@@ -1350,6 +1384,142 @@
           "stages"
         ]
       }
+    },
+    "/renpho/csv": {
+      "post": {
+        "operationId": "RenphoController_upload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenphoUploadDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: more than 2 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_PAYLOAD: not one text file, or headers are missing (in `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "renpho"
+        ]
+      }
+    },
+    "/data": {
+      "delete": {
+        "operationId": "DataController_delete",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "confirm"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string",
+                    "enum": [
+                      "BORRAR TODO"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "All the health data of the user is deleted."
+          },
+          "400": {
+            "description": "CONFIRMATION_REQUIRED; nothing is deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SYNC_IN_PROGRESS: a Hevy sync is running; nothing is deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "data"
+        ]
+      }
     }
   },
   "info": {
@@ -1487,6 +1657,7 @@
               "HEVY_NOT_CONFIGURED",
               "SYNC_IN_PROGRESS",
               "STAGE_OVERLAP",
+              "CONFIRMATION_REQUIRED",
               "INGEST_USER_UNRESOLVED",
               "INTERNAL"
             ]
@@ -1501,6 +1672,13 @@
                 "$ref": "#/components/schemas/OverlappedStageDto"
               }
             ]
+          },
+          "details": {
+            "description": "Only with INVALID_PAYLOAD of the scale CSV: the missing headers.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -1738,6 +1916,12 @@
             "maximum": 999,
             "description": "null when no limit is set."
           },
+          "alertWeeks": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 8,
+            "description": "Weeks above the limit before the alert."
+          },
           "theme": {
             "type": "string",
             "enum": [
@@ -1751,6 +1935,7 @@
           "sleepGoalMin",
           "stepsGoal",
           "weightLimitKg",
+          "alertWeeks",
           "theme"
         ]
       },
@@ -1775,6 +1960,12 @@
             "minimum": 1,
             "maximum": 999,
             "description": "null when no limit is set."
+          },
+          "alertWeeks": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 8,
+            "description": "Weeks above the limit before the alert."
           },
           "theme": {
             "type": "string",
@@ -2144,14 +2335,16 @@
         "type": "object",
         "properties": {
           "weeksAbove": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Complete weeks in a row above the limit, skipping those without weigh-ins."
           },
           "limitKg": {
             "type": "number"
           },
           "since": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Monday of the first of those weeks."
           }
         },
         "required": [
@@ -2215,7 +2408,7 @@
           },
           "weightAlert": {
             "nullable": true,
-            "description": "Always null until the alert exists (M8).",
+            "description": "null when the alert does not apply.",
             "type": "object",
             "allOf": [
               {
@@ -2224,6 +2417,7 @@
             ]
           },
           "staleSources": {
+            "description": "Health after 36 h without data; Hevy when its sync fails or has not run in 24 h. Never the scale.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StaleSourceDto"
@@ -2869,6 +3063,184 @@
           "change"
         ]
       },
+      "CompositionMetricDto": {
+        "type": "object",
+        "properties": {
+          "latest": {
+            "nullable": true,
+            "description": "The last complete week with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LatestWeekDto"
+              }
+            ]
+          },
+          "average": {
+            "type": "number",
+            "nullable": true,
+            "description": "Average of the days with data in the weeks of the period."
+          },
+          "series": {
+            "nullable": true,
+            "description": "The complete weeks of the period; null without any.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "context": {
+            "nullable": true,
+            "description": "Only in 7d: the four weeks before, to draw in grey. They count for nothing else.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "comparison": {
+            "nullable": true,
+            "description": "null without compare=previous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetricComparisonDto"
+              }
+            ]
+          },
+          "change": {
+            "nullable": true,
+            "description": "null with fewer than 2 weeks with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BodyFatChangeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "latest",
+          "average",
+          "series",
+          "context",
+          "comparison",
+          "change"
+        ]
+      },
+      "CompositionDto": {
+        "type": "object",
+        "properties": {
+          "fatMass": {
+            "description": "Weight times body fat of the morning weigh-in, in kg.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CompositionMetricDto"
+              }
+            ]
+          },
+          "muscleMass": {
+            "description": "From the scale, in kg. Same weeks as fatMass, null where there is no data.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CompositionMetricDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "fatMass",
+          "muscleMass"
+        ]
+      },
+      "ScaleMetricDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "visceral_fat",
+              "body_water_pct",
+              "muscle_mass_kg",
+              "bone_mass_kg",
+              "protein_pct",
+              "bmr_kcal",
+              "metabolic_age"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "nullable": true,
+            "description": "Of the latest day with a morning value; whole for BMR and metabolic age."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "change": {
+            "type": "number",
+            "nullable": true,
+            "description": "value minus the one of previousDay."
+          },
+          "previousDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day closest to 30 days before, from 15 to 45; null without one."
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "day",
+          "change",
+          "previousDay"
+        ]
+      },
+      "ScaleLatestDto": {
+        "type": "object",
+        "properties": {
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The last upload of the scale CSV."
+          },
+          "lastMeasuredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The last weigh-in in the uploads, of any hour."
+          },
+          "behind": {
+            "type": "boolean",
+            "description": "More than 45 days without an upload, even if a later one failed (GET /sources answers error then)."
+          },
+          "muscleMassSince": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The first day with muscle mass in the whole history, whatever the period; null without any."
+          },
+          "metrics": {
+            "description": "The 7 metrics of the scale, always in the same order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScaleMetricDto"
+            }
+          }
+        },
+        "required": [
+          "uploadedAt",
+          "lastMeasuredAt",
+          "behind",
+          "muscleMassSince",
+          "metrics"
+        ]
+      },
       "StageSummaryDto": {
         "type": "object",
         "properties": {
@@ -2937,6 +3309,19 @@
           "bodyFat": {
             "$ref": "#/components/schemas/BodyFatDto"
           },
+          "composition": {
+            "$ref": "#/components/schemas/CompositionDto"
+          },
+          "scaleLatest": {
+            "nullable": true,
+            "description": "The latest analysis of the scale up to asOf, the same in every period; null before any upload.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScaleLatestDto"
+              }
+            ]
+          },
           "stages": {
             "description": "The stages that touch the weeks of the period, oldest first, with their real dates. Empty in 7d and without a complete week.",
             "type": "array",
@@ -2951,6 +3336,8 @@
           "comparison",
           "weight",
           "bodyFat",
+          "composition",
+          "scaleLatest",
           "stages"
         ]
       },
@@ -3764,6 +4151,9 @@
             "enum": [
               "weight",
               "bodyFat",
+              "muscleMass",
+              "fatMass",
+              "visceralFat",
               "steps",
               "totalKcal",
               "sleepMin",
@@ -3818,7 +4208,7 @@
             ]
           },
           "metrics": {
-            "description": "Always the 10, in this order: weight, bodyFat, steps, totalKcal, sleepMin, vo2max, restingHr, hrvSdnn, strengthSessions, sets.",
+            "description": "Always the 13, in this order: weight, bodyFat, muscleMass, fatMass, visceralFat, steps, totalKcal, sleepMin, vo2max, restingHr, hrvSdnn, strengthSessions, sets.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ReportMetricDto"
@@ -3831,6 +4221,66 @@
           "before",
           "now",
           "metrics"
+        ]
+      },
+      "SourceDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "health",
+              "hevy",
+              "renpho"
+            ]
+          },
+          "lastDataAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "For the scale, its last upload."
+          },
+          "lastRunAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Last sync that worked; only Hevy has one."
+          },
+          "lastErrorAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Last failure, even if a success came after."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "behind",
+              "error",
+              "never"
+            ],
+            "description": "behind: Health 36 h without data, Hevy 24 h without a sync, the scale 45 days without an upload."
+          },
+          "lastMeasuredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Only in the scale: its latest weigh-in."
+          },
+          "lastWorkoutAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Only in Hevy: the start of its latest workout that is not deleted."
+          }
+        },
+        "required": [
+          "source",
+          "lastDataAt",
+          "lastRunAt",
+          "lastErrorAt",
+          "state"
         ]
       },
       "StageDto": {
@@ -3974,6 +4424,51 @@
             "maxLength": 500
           }
         }
+      },
+      "RenphoUploadDto": {
+        "type": "object",
+        "properties": {
+          "rowsRead": {
+            "type": "integer"
+          },
+          "rowsSkipped": {
+            "type": "integer",
+            "description": "Rows without a readable date, time or value."
+          },
+          "stored": {
+            "type": "integer",
+            "description": "New weigh-ins."
+          },
+          "duplicate": {
+            "type": "integer",
+            "description": "Weigh-ins already stored, plus rows that repeat one of the file."
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Local day of the first weigh-in of the file."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Local day of the last one."
+          },
+          "duplicateFile": {
+            "type": "boolean",
+            "description": "The same file was already uploaded: it was not read again, so the counts are 0."
+          }
+        },
+        "required": [
+          "rowsRead",
+          "rowsSkipped",
+          "stored",
+          "duplicate",
+          "from",
+          "to",
+          "duplicateFile"
+        ]
       }
     }
   }
