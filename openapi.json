@@ -1350,6 +1350,76 @@
           "stages"
         ]
       }
+    },
+    "/renpho/csv": {
+      "post": {
+        "operationId": "RenphoController_upload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenphoUploadDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: more than 2 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_PAYLOAD: not one text file, or headers are missing (in `details`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "renpho"
+        ]
+      }
     }
   },
   "info": {
@@ -3981,6 +4051,51 @@
             "maxLength": 500
           }
         }
+      },
+      "RenphoUploadDto": {
+        "type": "object",
+        "properties": {
+          "rowsRead": {
+            "type": "integer"
+          },
+          "rowsSkipped": {
+            "type": "integer",
+            "description": "Rows without a readable date, time or value."
+          },
+          "stored": {
+            "type": "integer",
+            "description": "New weigh-ins."
+          },
+          "duplicate": {
+            "type": "integer",
+            "description": "Weigh-ins already stored, plus rows that repeat one of the file."
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Local day of the first weigh-in of the file."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Local day of the last one."
+          },
+          "duplicateFile": {
+            "type": "boolean",
+            "description": "The same file was already uploaded: it was not read again, so the counts are 0."
+          }
+        },
+        "required": [
+          "rowsRead",
+          "rowsSkipped",
+          "stored",
+          "duplicate",
+          "from",
+          "to",
+          "duplicateFile"
+        ]
       }
     }
   }
