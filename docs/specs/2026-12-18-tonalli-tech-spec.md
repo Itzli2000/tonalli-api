@@ -587,6 +587,7 @@ Every route except `/health`, `/auth/login` and the ingestion routes requires a 
 | `GET /report` | 13 metrics before, now and their change: by period, two stages, or a stage with its first week | M7 |
 | `GET /sources` | Status of each source | M8 |
 | `DELETE /data` | Full deletion | M8 |
+| `GET /data` | What is stored of each source: how much, from which day to which. Health counts days, Hevy workouts, the scale weigh-ins ([polish design](2026-12-22-polish-design.md), 10.1) | Polish |
 
 ### 11.2 Shape of a series with gaps
 
