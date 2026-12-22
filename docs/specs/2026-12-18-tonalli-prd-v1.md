@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
-| **Version** | v1.7 |
+| **Version** | v1.8 |
 | **Updated** | 2026-12-21 |
 | **Reviewer** | Itzli Molina (product, frontend and backend) |
 
@@ -135,7 +135,7 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 - [ ] Status of each source with the date of its last data. Health is marked as behind with no new data in 36 hours; Hevy, if its sync fails or does not run for 1 day; Renpho gets a soft notice at 45 days.
 
 **Weight limit alert**
-- [ ] Fires when the weekly average is above the weight limit and does not come down for 3 weeks in a row (configurable number). The text suggests reviewing the plan with your doctor; the app gives no medical instructions.
+- [ ] Fires when the weekly average is above the weight limit and does not come down for 3 weeks in a row (configurable number). The text suggests reviewing the plan with your doctor; the app gives no medical instructions. It can be closed, and it comes back the next week if it is still active.
 
 **Screen states**
 - [ ] Every chart distinguishes three cases: no data in the period, loading and API error. A screen is never left blank.
@@ -240,6 +240,7 @@ By sessions, not by dates (detail in `docs/roadmap.md`): PRD approved; wireframe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.8 | 2026-12-22 | Itzli with Claude | M8 design (`2026-12-22-m8-design.md`): the weight limit alert can be closed and comes back the next week if it is still active |
 | v1.7 | 2026-12-21 | Itzli with Claude | M7 design (`2026-12-21-m7-design.md`), approved by Itzli: comparison off by default, with complete weeks and a rule for enough data; the report by periods or stages replaces comparing a period with another range or a stage; stages in one color |
 | v1.6 | 2026-12-21 | Itzli with Claude | The 1RM takes sets of up to 15 reps, not 10: with 10, exercises trained with 12 to 15 had no estimate |
 | v1.5 | 2026-12-21 | Itzli with Claude | Two decisions of M6b: a set counts once per muscle group, and workouts per month are three rows instead of a stacked bar |

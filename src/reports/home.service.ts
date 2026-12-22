@@ -4,6 +4,7 @@ import { addDays } from '../common/local-day';
 import { yesterdayInMexicoCity } from '../daily/yesterday';
 import { summarySentence } from '../rules/summary-sentence';
 import { average, type DayValue, round } from '../rules/weekly';
+import { weightAlert } from '../rules/weight-alert';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
 import type { UserSettings } from '../settings/user-settings';
 import { isStaleOnHome } from '../sources/source-state';
@@ -28,7 +29,7 @@ const SERIES_WEEKS = 12;
 // The current week, the 12 of the series, and 4 more to compare the oldest one with.
 const WEEKS_READ = 1 + SERIES_WEEKS + 4;
 
-/** What Inicio shows (tech spec 11.3). One query reads the days; everything else is computed from them. */
+/** What Inicio shows (tech spec 11.3). The weight alert reads all the weigh-ins; the rest, the latest weeks. */
 @Injectable()
 export class HomeService {
   constructor(
@@ -39,8 +40,9 @@ export class HomeService {
 
   async home(userId: string, now = new Date()): Promise<HomeDto> {
     const asOf = yesterdayInMexicoCity(now);
-    const [days, settings, staleSources] = await Promise.all([
+    const [days, weighIns, settings, staleSources] = await Promise.all([
       this.days(userId, asOf),
+      this.weighIns(userId, asOf),
       this.settings.get(userId),
       this.staleSources(userId, now),
     ]);
@@ -61,7 +63,7 @@ export class HomeService {
         // On the 1st, the last complete month is already over: "este mes" would be wrong.
         strengthThisMonth: addDays(asOf, 1).endsWith('-01') ? null : indicators.strength.value,
       }),
-      weightAlert: null,
+      weightAlert: weightAlert(weighIns, weightLimitKg, settings.alertWeeks, asOf),
       staleSources,
     };
   }
@@ -81,6 +83,16 @@ export class HomeService {
          LEFT JOIN daily_summary s ON s.user_id = $1 AND s.day = d.day
         ORDER BY d.day`,
       [userId, asOf, WEEKS_READ * 7 - 1],
+    );
+  }
+
+  /** Every day with a weight up to `asOf`: the streak of the alert has no maximum. */
+  private weighIns(userId: string, asOf: string): Promise<DayValue[]> {
+    return this.db.query<DayValue[]>(
+      `SELECT day::text, weight_kg::float8 AS value FROM daily_summary
+        WHERE user_id = $1 AND day <= $2 AND weight_kg IS NOT NULL
+        ORDER BY day`,
+      [userId, asOf],
     );
   }
 
