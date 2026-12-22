@@ -25,6 +25,7 @@ All project documentation lives here:
 | Roadmap | [`docs/roadmap.md`](docs/roadmap.md) |
 | Milestone plans | [`docs/plans/`](docs/plans/) |
 | Learning notes | [`docs/learnings/`](docs/learnings/) |
+| Retrospective of version 1 (draft) | [`docs/retrospective-v1.md`](docs/retrospective-v1.md) |
 
 ## Running locally
 
@@ -133,6 +134,23 @@ Every Hevy page is stored raw in `raw_payloads` before the clean tables are writ
 [HevySyncCron] Hevy sync events: 1 upserted, 0 deleted, 1 pages
 ```
 
+## The scale CSV
+
+The scale's app sends weight and body fat to Apple Health, but not the rest. The user exports a CSV from it and uploads it in the web app's Ajustes: `POST /renpho/csv`, `multipart/form-data`, one file of up to 2 MB in the field `file`, with a session.
+
+- Columns are found by their Spanish header, never by position. Only 7 metrics are read: visceral fat, body water, muscle mass, bone mass, protein, basal metabolism and metabolic age. Weight and body fat always come from Health.
+- The file is stored raw first, in `raw_payloads`. Every weigh-in is kept; charts and the report use the first one before noon.
+- The answer counts what happened: `{ rowsRead, rowsSkipped, stored, duplicate, from, to, duplicateFile }`. The same file again stores nothing, and a newer file that overlaps adds only what is new.
+- A file over 2 MB answers `413 PAYLOAD_TOO_LARGE`. One that is not the scale's CSV answers `422 INVALID_PAYLOAD`, with the missing headers in `details`.
+
+The logs show counts only, never a value or a line of the file.
+
+## Sources, weight alert and deletion
+
+- **`GET /sources`** gives the state of Health, Hevy and the scale: `ok`, `behind`, `error` or `never`. It is worked out when it is asked for. Behind means 36 hours without Health data, 24 hours without a Hevy sync, or 45 days without a scale upload.
+- **`weightAlert` in `GET /home`** is there when the weekly average has been above the weight limit for enough weeks in a row, and `null` otherwise. `PUT /settings` sets the limit and the weeks (`alertWeeks`, 2 to 8, 3 by default). A week without weigh-ins neither counts nor ends the streak.
+- **`DELETE /data`** deletes all the health data of the user, in one transaction. It needs the body `{ "confirm": "BORRAR TODO" }` and answers 204. The account, the settings, the stages and the Hevy connection stay. While a Hevy sync is running it answers `409 SYNC_IN_PROGRESS` and deletes nothing. What was imported once by hand does not come back on its own (tech spec 8.7).
+
 ## Reading by period
 
 `GET /body`, `/activity`, `/training` and `/exercises/:templateId` take the same query. Without parameters they answer 90 days without comparison.
@@ -147,7 +165,9 @@ Every response over 1 KB goes out compressed, with Brotli or gzip, when the clie
 
 Anything malformed or out of those limits answers `400 INVALID_PERIOD`.
 
-`GET /report` compares the 10 indicators of the three screens. It takes `period` (with `from` and `to`), or two stages: `stage` is "Ahora", and `against` is "Antes", another stage or `first_week` for the stage's own first week. It always compares, so it refuses `compare`.
+`GET /body` also has `composition`, with fat mass and muscle mass by week, and `scaleLatest`, the latest value of the 7 metrics of the scale with its change since about 30 days before. `scaleLatest` does not change with the period.
+
+`GET /report` compares 13 indicators of the three screens. It takes `period` (with `from` and `to`), or two stages: `stage` is "Ahora", and `against` is "Antes", another stage or `first_week` for the stage's own first week. It always compares, so it refuses `compare`.
 
 `/stages` keeps the stages of the process (a name, a kind, a start and an optional end):
 
