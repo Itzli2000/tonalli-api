@@ -367,6 +367,14 @@ describe('GET /body', () => {
           renphoRow({ date: '2026.12.14', time: '11:59:59', muscle_mass_kg: '--', protein_pct: '--' }),
           renphoRow({ date: '2026.12.14', time: '12:00:00', muscle_mass_kg: '60', protein_pct: '30', bmr_kcal: '1900' }),
         ]);
+        // Another user weighs in later, with other values for all 7: none of it is this user's.
+        const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
+        await upload([
+          renphoRow({
+            date: '2026.12.16', visceral_fat: '12', body_water_pct: '48', muscle_mass_kg: '70', bone_mass_kg: '4',
+            protein_pct: '22', bmr_kcal: '2000', metabolic_age: '45',
+          }),
+        ], other);
         const { scaleLatest } = await body();
         const [d14, d10, nov10] = ['2026-12-14', '2026-12-10', '2026-11-10'];
         expect(scaleLatest?.metrics).toEqual([

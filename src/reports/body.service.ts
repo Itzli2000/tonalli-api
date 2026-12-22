@@ -43,10 +43,11 @@ export class BodyService {
     const read = rangeRead(period, scope);
     // 7d draws no bands, as its approved image.
     const bands = period.key === '7d' ? null : period.weeks;
-    const [days, stages, sourceRows] = await Promise.all([
+    const [days, stages, sourceRows, lastMeasuredAt] = await Promise.all([
       read === null ? [] : this.days(userId, read),
       bands === null ? [] : this.stages.touching(userId, bands),
       this.sources.rows(userId),
+      this.sources.lastMeasuredAt(userId),
     ]);
     const scaleRow = sourceRows.find((row) => row.source === 'renpho') ?? null;
     const weightDays = days.map(({ day, weight }) => ({ day, value: weight }));
@@ -68,7 +69,7 @@ export class BodyService {
         ),
       },
       // Outside the period: it is always the latest there is.
-      scaleLatest: await scaleLatest(this.db, userId, asOf, scaleRow, now),
+      scaleLatest: await scaleLatest(this.db, userId, asOf, scaleRow, lastMeasuredAt, now),
       stages: stages.map(({ id, name, kind, startsOn, endsOn }) => ({ id, name, kind, startsOn, endsOn })),
     };
   }
