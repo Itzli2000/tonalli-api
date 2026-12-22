@@ -407,6 +407,28 @@ describe('GET /body', () => {
         expect((await body({ key: 'custom', compare: false, from: '2026-11-04', to: '2026-12-16' })).scaleLatest).toEqual(scaleLatest);
       });
 
+      it('has the first day with muscle mass of the whole history, whatever the period and its gaps', async () => {
+        // Another user has muscle mass from before: it does not count.
+        const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
+        await upload([renphoRow({ date: '2026.01.05' })], other);
+        await upload([
+          // A weigh-in without muscle mass is not where it starts.
+          renphoRow({ date: '2026.02.10', muscle_mass_kg: '--' }),
+          renphoRow({ date: '2026.03.10' }),
+          renphoRow({ date: '2026.12.10' }),
+        ]);
+        for (const key of ['7d', '30d', 'all'] as const) {
+          expect((await body({ key, compare: false })).scaleLatest?.muscleMassSince).toBe('2026-03-10');
+        }
+      });
+
+      it('has no first day of muscle mass when no weigh-in has it', async () => {
+        const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
+        await upload([renphoRow({ date: '2026.03.10' })], other);
+        await upload([renphoRow({ date: '2026.12.10', muscle_mass_kg: '--' })]);
+        expect((await body()).scaleLatest).toMatchObject({ muscleMassSince: null });
+      });
+
       it('says when it was uploaded and whether that is behind', async () => {
         await upload([renphoRow({ date: '2026.12.10' })]);
         await uploadedDaysAgo(44);
