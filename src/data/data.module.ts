@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { DataDeletionService } from './data-deletion.service';
+import { DataSummaryService } from './data-summary.service';
 import { DataController } from './data.controller';
 
-/** Full deletion of the health data (M8). */
+/** The user's health data as a whole: its summary by source and its full deletion (M8). */
 @Module({
   controllers: [DataController],
-  providers: [DataDeletionService],
+  providers: [DataDeletionService, DataSummaryService],
 })
 export class DataModule {}

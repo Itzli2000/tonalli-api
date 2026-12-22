@@ -2,12 +2,13 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ApiError } from '../common/api-error';
 import { yesterdayInMexicoCity } from '../daily/yesterday';
-import { compareCounts, compareDays, comparisonOf, type MetricComparison, type RowsComparison, scopeOf, type Scope } from '../rules/comparison';
+import { compareCounts, compareDays, comparisonOf, type DAY_METRICS, type MetricComparison, type RowsComparison, scopeOf, type Scope } from '../rules/comparison';
 import { type DayRange, type PeriodQuery, resolvePeriod, stageWeeks, weekCount } from '../rules/period';
+import type { DayValue } from '../rules/weekly';
 import type { Stage } from '../stages/stage';
 import { StagesRepository } from '../stages/stages.repository';
 import { firstDay } from './first-day';
-import type { ReportDto, ReportMetricDto, ReportSideDto } from './report.dto';
+import type { ReportDto, ReportMetricDto, ReportSideDto, StartEndDto } from './report.dto';
 import { setWeeks, workoutWeeks } from './training-weeks';
 
 interface DailyRow {
@@ -28,7 +29,11 @@ interface DailyRow {
 /** In `against`, the stage's own first week instead of another stage. */
 export const FIRST_WEEK = 'first_week';
 
-const DAILY_METRICS = ['weight', 'bodyFat', 'muscleMass', 'fatMass', 'visceralFat', 'steps', 'totalKcal', 'sleepMin', 'vo2max', 'restingHr', 'hrvSdnn'] as const;
+type AverageScope = Extract<Scope, { kind: 'average' }>;
+
+/** The metrics of Cuerpo: the only ones with a start and an end of each stage. */
+const BODY_METRICS = ['weight', 'bodyFat', 'muscleMass', 'fatMass', 'visceralFat'] as const;
+const DAILY_METRICS = [...BODY_METRICS, 'steps', 'totalKcal', 'sleepMin', 'vo2max', 'restingHr', 'hrvSdnn'] as const;
 
 /**
  * The report: the 13 metrics before and now. It uses the same functions as Cuerpo, Actividad and
@@ -63,7 +68,7 @@ export class ReportService {
     ]);
     const within = stageWeeks(stage, asOf);
     const scope: Scope = before ? { kind: 'average', before: stageWeeks(before, asOf), now: within } : { kind: 'first_last', within };
-    const metrics = await this.metrics(userId, scope);
+    const metrics = await this.metrics(userId, scope, scope.kind === 'average' ? scope : null);
     const { beforeRange, nowRange } = comparisonOf(scope, metrics);
     return { asOf, kind: scope.kind, before: side(beforeRange, before ?? stage), now: side(nowRange, stage), metrics };
   }
@@ -75,19 +80,24 @@ export class ReportService {
     return stage;
   }
 
-  private async metrics(userId: string, scope: Scope): Promise<ReportMetricDto[]> {
+  /** `twoStages` is the scope when it compares two stages, which alone have startEnd. */
+  private async metrics(userId: string, scope: Scope, twoStages: AverageScope | null = null): Promise<ReportMetricDto[]> {
     const read = rangeRead(scope);
     const [days, workouts, sets] = read
       ? await Promise.all([this.days(userId, read), workoutWeeks(this.db, userId, read), setWeeks(this.db, userId, read)])
       : [[], [], []];
-    const daily = DAILY_METRICS.map((key) => ({
-      key,
-      ...compareDays(days.map((row) => ({ day: row.day, value: row[key] })), key, scope),
-    }));
+    const daily = DAILY_METRICS.map((key) => {
+      const values = days.map((row) => ({ day: row.day, value: row[key] }));
+      const compared = compareDays(values, key, scope);
+      const startEnd = twoStages && isBodyMetric(key) && compared.status === 'ok'
+        ? { before: startEndOf(values, key, twoStages.before), now: startEndOf(values, key, twoStages.now) }
+        : null;
+      return { key, ...compared, startEnd };
+    });
     return [
       ...daily,
-      { key: 'strengthSessions', ...rowOf(compareCounts(workouts, ['strength'], scope)) },
-      { key: 'sets', ...rowOf(compareCounts(sets, ['all'], scope)) },
+      { key: 'strengthSessions', ...rowOf(compareCounts(workouts, ['strength'], scope)), startEnd: null },
+      { key: 'sets', ...rowOf(compareCounts(sets, ['all'], scope)), startEnd: null },
     ];
   }
 
@@ -102,6 +112,16 @@ export class ReportService {
       [userId, from, to],
     );
   }
+}
+
+function isBodyMetric(key: string): boolean {
+  return (BODY_METRICS as readonly string[]).includes(key);
+}
+
+/** The first and the last week with data of a stage, as in first against last. null without two different weeks. */
+function startEndOf(days: DayValue[], metric: keyof typeof DAY_METRICS, within: DayRange | null): StartEndDto | null {
+  const { status, before, now } = compareDays(days, metric, { kind: 'first_last', within });
+  return status === 'ok' ? { start: before!, end: now! } : null;
 }
 
 /**
