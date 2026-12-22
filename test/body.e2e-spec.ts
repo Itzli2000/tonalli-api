@@ -5,12 +5,15 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { addDays } from '../src/common/local-day';
+import { DailyRepository } from '../src/daily/daily.repository';
+import { RenphoIngestService } from '../src/renpho/renpho-ingest.service';
 import { BodyService } from '../src/reports/body.service';
 import { DEFAULT_PERIOD } from '../src/reports/period-query';
 import { HomeService } from '../src/reports/home.service';
 import type { PeriodQuery } from '../src/rules/period';
 import { UserSettingsRepository } from '../src/settings/user-settings.repository';
 import { UsersService } from '../src/users/users.service';
+import { renphoCsv, renphoRow } from './fixtures/renpho-csv';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
@@ -50,9 +53,10 @@ describe('GET /body', () => {
       user, date, weight, bodyFat,
     ]);
   const body = (query: PeriodQuery = DEFAULT_PERIOD, now = NOW) => app.get(BodyService).body(userId, query, now);
-  const login = async () => {
+  // Logins are limited by IP, so a test can bring its own.
+  const login = async (ip = '198.51.100.204') => {
     const agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.204' }).send({ email: EMAIL, password: PASSWORD });
+    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': ip }).send({ email: EMAIL, password: PASSWORD });
     return agent;
   };
 
@@ -302,6 +306,15 @@ describe('GET /body', () => {
         expect(values(composition.fatMass.context)).toEqual([20, 20, 20, 20]);
       });
 
+      it('has no fat mass on a day with muscle mass and no fat mass, and says so', async () => {
+        await db.query('INSERT INTO daily_summary (user_id, day, muscle_mass_kg) VALUES ($1, $2, 55)', [userId, LAST_WEEK]);
+        const { composition } = await body();
+        const { fatMass, muscleMass } = composition;
+        expect(muscleMass.latest?.value).toBe(55);
+        expect(fatMass).toMatchObject({ latest: null, average: null, change: null });
+        expect(fatMass.series?.gaps).toEqual([{ ...fatMass.series?.range, kind: 'no_weigh_ins', label: 'Sin pesajes, 13 semanas' }]);
+      });
+
       it('has every figure of muscle mass null without scale data, over HTTP', async () => {
         await day(LAST_WEEK, 80, 25);
         const res = await (await login()).get('/body').query({ compare: 'previous' });
@@ -315,6 +328,83 @@ describe('GET /body', () => {
         });
         expect(muscleMass.series.points.every((p: { value: number | null }) => p.value === null)).toBe(true);
         expect(muscleMass.series.gaps).toEqual([{ ...muscleMass.series.range, kind: 'no_weigh_ins', label: 'Sin datos de la báscula, 13 semanas' }]);
+      });
+    });
+
+    describe('scale latest', () => {
+      type Row = ReturnType<typeof renphoRow>;
+      const upload = async (rows: Row[], user = userId) => {
+        await app.get(RenphoIngestService).upload(user, Buffer.from(renphoCsv(rows)));
+        // The upload rebuilds up to the real yesterday; the tests have their own "now".
+        await app.get(DailyRepository).rebuildAll(user, NOW);
+      };
+      const uploadedDaysAgo = (days: number) =>
+        db.query(`UPDATE source_status SET last_data_at = $2 WHERE user_id = $1 AND source = 'renpho'`, [
+          userId, new Date(NOW.getTime() - days * 86_400_000),
+        ]);
+      const metric = (key: string, value: number | null, date: string | null, change: number | null = null, previousDay: string | null = null) =>
+        ({ key, value, day: date, change, previousDay });
+
+      it('is null before any upload, over HTTP, whatever another user uploaded', async () => {
+        const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
+        await upload([renphoRow({ date: '2026.12.10' })], other);
+        const res = await (await login('198.51.100.205')).get('/body');
+        expect(res.status).toBe(200);
+        expect(res.body.scaleLatest).toBeNull();
+      });
+
+      it('has the latest morning value of the 7 metrics and their change, each with its own day', async () => {
+        await upload([
+          renphoRow({ date: '2026.11.10' }),
+          // Only an evening weigh-in exactly 30 days before the latest: not one to compare with.
+          renphoRow({ date: '2026.11.14', time: '21:00:00', muscle_mass_kg: '40', protein_pct: '10' }),
+        ]);
+        await upload([
+          renphoRow({
+            date: '2026.12.10', visceral_fat: '7', body_water_pct: '56', muscle_mass_kg: '51', bone_mass_kg: '3',
+            protein_pct: '18', bmr_kcal: '1610', metabolic_age: '29',
+          }),
+          renphoRow({ date: '2026.12.14', time: '11:59:59', muscle_mass_kg: '--', protein_pct: '--' }),
+          renphoRow({ date: '2026.12.14', time: '12:00:00', muscle_mass_kg: '60', protein_pct: '30', bmr_kcal: '1900' }),
+        ]);
+        const { scaleLatest } = await body();
+        const [d14, d10, nov10] = ['2026-12-14', '2026-12-10', '2026-11-10'];
+        expect(scaleLatest?.metrics).toEqual([
+          metric('visceral_fat', 8, d14, 0, nov10),
+          metric('body_water_pct', 55.5, d14, 0, nov10),
+          metric('muscle_mass_kg', 51, d10, 0.8, nov10),
+          metric('bone_mass_kg', 2.9, d14, 0, nov10),
+          metric('protein_pct', 18, d10, 0.7, nov10),
+          metric('bmr_kcal', 1600, d14, 0, nov10),
+          metric('metabolic_age', 30, d14, 0, nov10),
+        ]);
+        expect(scaleLatest?.lastMeasuredAt).toEqual(new Date('2026-12-14T18:00:00Z'));
+      });
+
+      it('takes nothing after the last day, but dates the last weigh-in of the file', async () => {
+        await upload([renphoRow({ date: '2026.12.23' })]);
+        const { scaleLatest } = await body();
+        expect(scaleLatest?.lastMeasuredAt).toEqual(new Date('2026-12-23T13:30:00Z'));
+        expect(scaleLatest?.metrics).toHaveLength(7);
+        expect(scaleLatest?.metrics.every((m) => m.value === null && m.day === null && m.change === null)).toBe(true);
+      });
+
+      it('is the same in every period', async () => {
+        await upload([renphoRow({ date: '2026.02.10' }), renphoRow({ date: '2026.03.10' })]);
+        const { scaleLatest } = await body();
+        expect(scaleLatest?.metrics[0]).toEqual(metric('visceral_fat', 8, '2026-03-10', 0, '2026-02-10'));
+        for (const key of ['7d', '30d', 'ytd', 'all'] as const) {
+          expect((await body({ key, compare: true })).scaleLatest).toEqual(scaleLatest);
+        }
+        expect((await body({ key: 'custom', compare: false, from: '2026-11-04', to: '2026-12-16' })).scaleLatest).toEqual(scaleLatest);
+      });
+
+      it('says when it was uploaded and whether that is behind', async () => {
+        await upload([renphoRow({ date: '2026.12.10' })]);
+        await uploadedDaysAgo(44);
+        expect((await body()).scaleLatest).toMatchObject({ uploadedAt: new Date(NOW.getTime() - 44 * 86_400_000), behind: false });
+        await uploadedDaysAgo(46);
+        expect((await body()).scaleLatest?.behind).toBe(true);
       });
     });
 

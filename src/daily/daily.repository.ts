@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { yesterdayInMexicoCity } from './yesterday';
 
+/** Rule 1, on a table with `measured_at`: only what was measured before 12:00 local counts. */
+export const BEFORE_NOON = `(measured_at AT TIME ZONE 'America/Mexico_City')::time < '12:00'`;
+
 // One row per day in the range, with data or not. Each block is reduced to one row per day before
 // the join, so joining another block can never multiply rows.
 const INSERT_DAYS = `
@@ -14,7 +17,7 @@ const INSERT_DAYS = `
     SELECT DISTINCT ON (local_day, metric) local_day AS day, metric, value
       FROM body_measurements
      WHERE user_id = $1 AND local_day BETWEEN $2 AND $3
-       AND (measured_at AT TIME ZONE 'America/Mexico_City')::time < '12:00'
+       AND ${BEFORE_NOON}
      ORDER BY local_day, metric, measured_at
   ), body AS (
     SELECT day,
@@ -26,13 +29,13 @@ const INSERT_DAYS = `
     -- Rule 1 again, over the scale's own table. It has no local_day, so the day comes from measured_at.
     SELECT DISTINCT ON (day, metric) day, metric, value
       FROM (SELECT (measured_at AT TIME ZONE 'America/Mexico_City')::date AS day,
-                   (measured_at AT TIME ZONE 'America/Mexico_City')::time AS local_time,
                    measured_at, metric, value
               FROM renpho_measurements
              WHERE user_id = $1 AND metric IN ('muscle_mass_kg', 'visceral_fat')
+               AND ${BEFORE_NOON}
                AND measured_at >= ($2::date::timestamp AT TIME ZONE 'America/Mexico_City') - interval '1 day'
                AND measured_at <  (($3::date + 1)::timestamp AT TIME ZONE 'America/Mexico_City') + interval '1 day') w
-     WHERE day BETWEEN $2 AND $3 AND local_time < '12:00'
+     WHERE day BETWEEN $2 AND $3
      ORDER BY day, metric, measured_at
   ), scale_day AS (
     SELECT day,

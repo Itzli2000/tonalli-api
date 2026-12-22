@@ -5,7 +5,7 @@
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
 | **Version** | v1.8 |
-| **Updated** | 2026-12-21 |
+| **Updated** | 2026-12-22 |
 | **Reviewer** | Itzli Molina (product, frontend and backend) |
 
 Related documents: design `docs/specs/2026-12-18-tonalli-design.md` (the data rules in section 7 are part of this PRD and are not repeated here), roadmap `docs/roadmap.md`. The how (tables, endpoints, authentication, deployment) goes in the tech spec, not here.
@@ -119,7 +119,7 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 
 **Body**
 - [ ] Weekly weight and body fat, with the weight limit line and the stages as bands with their name under the weight chart, all in one color *(changed 2026-12-21, before: colored bands)*.
-- [ ] Renpho's extra metrics (visceral fat, water, muscle and bone mass, protein, BMR, metabolic age) with their latest date.
+- [ ] Renpho's extra metrics (visceral fat, water, muscle and bone mass, protein, BMR, metabolic age) with their latest date and their change since about 30 days before *(changed 2026-12-22, before: no change shown)*.
 
 **Activity**
 - [ ] Daily energy (bars for active calories and a 7-day moving average of the total), steps with a 7-day moving average and a 10,000 reference, sleep against the goal, and monthly fitness (VO2max, resting HR, HRV SDNN).
@@ -240,6 +240,7 @@ By sessions, not by dates (detail in `docs/roadmap.md`): PRD approved; wireframe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.9 | 2026-12-22 | Itzli with Claude | M8 design, D12: the scale's extra metrics also show their change since about 30 days before |
 | v1.8 | 2026-12-22 | Itzli with Claude | M8 design (`2026-12-22-m8-design.md`): the weight limit alert can be closed and comes back the next week if it is still active |
 | v1.7 | 2026-12-21 | Itzli with Claude | M7 design (`2026-12-21-m7-design.md`), approved by Itzli: comparison off by default, with complete weeks and a rule for enough data; the report by periods or stages replaces comparing a period with another range or a stage; stages in one color |
 | v1.6 | 2026-12-21 | Itzli with Claude | The 1RM takes sets of up to 15 reps, not 10: with 10, exercises trained with 12 to 15 had no estimate |
