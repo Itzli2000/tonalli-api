@@ -177,6 +177,39 @@ describe('POST /renpho/csv', () => {
   });
 
   it.each([
+    ['a header and no rows', renphoCsv([])],
+    ['only rows that are skipped', renphoCsv([renphoRow({ date: 'not a date' })])],
+  ])('%s: 422 without details, the raw row keeps its error, and the file is read again', async (_, file) => {
+    const res = await upload(file);
+
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual({ error: 'INVALID_PAYLOAD', message: expect.any(String) });
+    expect(await weighIns()).toBe(0);
+    expect((await raws())[0]).toMatchObject({ body_text: file, processed_at: null, error: expect.any(String) });
+    expect(await status()).toMatchObject({ last_error: 'INVALID_PAYLOAD', last_data_at: null });
+    expect((await upload(file)).status).toBe(422);
+    expect(await raws()).toHaveLength(1);
+  });
+
+  it('when the failure cannot be recorded, the original error is the one reported', async () => {
+    const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    jest.spyOn(app.get(RenphoRepository), 'upsert').mockRejectedValueOnce(new Error('boom'));
+    const query = db.query.bind(db);
+    jest.spyOn(db, 'query').mockImplementation((sql, ...rest) => {
+      if (sql.startsWith('UPDATE raw_payloads SET error')) return Promise.reject(new Error('database down'));
+      return query(sql, ...rest);
+    });
+
+    const res = await upload(FIRST);
+
+    expect(res.status).toBe(500);
+    const lines = logged.mock.calls.map((call) => call.join(' ')).join('\n');
+    expect(lines).toContain('boom');
+    expect(lines).toContain('renpho csv: could not record the failure');
+    expect(lines).not.toContain('database down');
+  });
+
+  it.each([
     ['bytes that are not UTF-8', Buffer.concat([Buffer.from(FIRST), Buffer.from([0xff, 0xd8])])],
     ['a NUL character', Buffer.from(`${FIRST}\0`)],
   ])('%s: 422, nothing stored, the source marked', async (_, file) => {
@@ -224,6 +257,8 @@ describe('POST /renpho/csv', () => {
 
     const lines = [...log.mock.calls, ...warn.mock.calls].map((call) => String(call[0]));
     expect(lines).toContain('renpho csv: 5 rows, 1 skipped, 3 stored, 1 duplicate');
-    expect(lines.join('\n')).not.toMatch(/50\.2|2026|export\.csv/);
+    // The raw id is a UUID, whose digits could look like anything.
+    const text = lines.join('\n').replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, 'ID');
+    expect(text).not.toMatch(/50\.2|\d{4}[.-]\d{2}[.-]\d{2}|export\.csv/);
   });
 });

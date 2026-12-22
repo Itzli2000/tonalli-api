@@ -54,14 +54,18 @@ export class RenphoIngestService {
     let summary: RenphoUploadDto;
     try {
       const csv = parseRenphoCsv(text);
+      // A file that brings nothing is not an upload: it must not count as data received.
+      if (!csv.weighIns.length) throw new InvalidRenphoCsvError('No usable weigh-in', []);
       summary = await this.db.transaction((tx) => this.store(tx, userId, raw.id, csv));
     } catch (error) {
       const invalid = error instanceof InvalidRenphoCsvError;
-      await this.db.query('UPDATE raw_payloads SET error = $2 WHERE id = $1', [raw.id, (error as Error).message]);
-      await this.recordError(userId, invalid ? 'INVALID_PAYLOAD' : 'INTERNAL');
+      await this.recordFailure(userId, raw.id, (error as Error).message, invalid ? 'INVALID_PAYLOAD' : 'INTERNAL');
       if (!invalid) throw error;
       this.logger.warn(`renpho csv: INVALID_PAYLOAD (raw ${raw.id})`);
-      throw invalidFile('The file is not the scale CSV', error.missingHeaders);
+      const { missingHeaders } = error;
+      throw missingHeaders.length
+        ? invalidFile('The file is not the scale CSV', missingHeaders)
+        : invalidFile('The file has no weigh-in that can be read');
     }
     await this.daily.refresh(userId, { changed: true });
 
@@ -92,6 +96,17 @@ export class RenphoIngestService {
       to: localDays.at(-1) ?? null,
       duplicateFile: false,
     };
+  }
+
+  /** Keeps the error with the raw row and on the source. It never throws: the upload's own error is the one to report. */
+  private async recordFailure(userId: string, rawId: string, message: string, errorCode: 'INVALID_PAYLOAD' | 'INTERNAL'): Promise<void> {
+    try {
+      await this.db.query('UPDATE raw_payloads SET error = $2 WHERE id = $1', [rawId, message]);
+      await this.recordError(userId, errorCode);
+    } catch {
+      // Nothing of that error goes to the log: a database error can quote what it was writing.
+      this.logger.error(`renpho csv: could not record the failure (raw ${rawId})`);
+    }
   }
 
   private async recordError(userId: string, errorCode: 'INVALID_PAYLOAD' | 'INTERNAL'): Promise<void> {

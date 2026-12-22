@@ -485,7 +485,7 @@ It can run twice without duplicating (rule 10): an identical month answers `dupl
 - A file that is not UTF-8 text, or has a NUL character, is rejected and leaves no raw row. Any other file is stored as raw data in `body_text`, and only the columns of the `renpho_measurements` table are read, by header name (rule 9).
 - The same file again is not read: it answers `duplicateFile: true` and leaves the source status as it was. A file that failed before is read again.
 - Response: `200 { rowsRead, rowsSkipped, stored, duplicate, from, to, duplicateFile }`. `stored` and `duplicate` count weigh-ins; `from` and `to` are local days. The Settings screen shows it in words.
-- Errors: `413 PAYLOAD_TOO_LARGE`, and `422 INVALID_PAYLOAD`, with the missing headers in `details`. A failure records `last_error` for the source `renpho`.
+- Errors: `413 PAYLOAD_TOO_LARGE`, and `422 INVALID_PAYLOAD`: a file that is not text, one with missing headers (named in `details`), or one without any weigh-in that can be read (no `details`). A failure records `last_error` for the source `renpho`.
 
 ---
 
