@@ -49,6 +49,9 @@ export class ApiErrorDto {
 
   @ApiPropertyOptional({ type: OverlappedStageDto, description: 'Only with STAGE_OVERLAP.' })
   stage?: OverlappedStageDto;
+
+  @ApiPropertyOptional({ type: [String], description: 'Only with INVALID_PAYLOAD of the scale CSV: the missing headers.' })
+  details?: string[];
 }
 
 /** An error with a stable code; ApiExceptionFilter turns it into ApiErrorDto. */
@@ -58,6 +61,7 @@ export class ApiError extends HttpException {
     status: HttpStatus,
     message: string,
     readonly stage?: OverlappedStageDto,
+    readonly details?: string[],
   ) {
     super(message, status);
   }
