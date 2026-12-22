@@ -111,7 +111,7 @@ If one of them fails, the decision goes back to Itzli before removing visx.
 
 ## 7. Motion
 
-**One sequence per screen, the first time its data arrives, in under 1 second. Nothing else moves on its own.** Movement that answers an action (reading a point, changing section) is allowed. This replaces "a single moment of motion, if any".
+**One sequence per screen, the first time its data arrives, in under 1 second. Nothing else moves on its own.** Movement that answers an action (reading a point, changing section or period) is allowed. This replaces "a single moment of motion, if any".
 
 One curve for everything: `cubic-bezier(.22, 1, .36, 1)`, with no bounce.
 
@@ -123,16 +123,19 @@ One curve for everything: `cubic-bezier(.22, 1, .36, 1)`, with no bounce.
 | Daily bars (Actividad) | Grow from the base, sweeping from left to right | 400 ms | 0 ms |
 | Average line (Actividad) | Drawn from left to right | 600 ms | 300 ms |
 | Section change | Cross-fade with the View Transitions API, no sliding | 150 ms | on tap |
+| Period, "Comparar", stages or dates change | Crossfade from the old content to the new, only opacity | 220 ms | on arrival |
 | A value that changes on reload | The mark goes from the old value to the new one | 250 ms | on arrival |
 | Reading a point | Guide and label | none | on hover or touch |
 
 The approved spec also gives times for a separate weight line (700 ms, from 150 ms) and its last point (150 ms, from 800 ms). Inicio no longer has that chart; Cuerpo uses them.
 
+**The period crossfade** (`2026-12-22-polish-design.md`, section 8) uses the same curve. The old content stays until the answer arrives, and dims if that takes more than 300 ms (with reduced motion, in one step). The new content comes in at once, with no fade, with `prefers-reduced-motion: reduce`, during a section change, while a dialog or a list is open, and in a browser without View Transitions. An error also replaces the content with no fade. A tap during the fade ends it and reaches its element; a press that acts before the tap ends, such as a mouse opening a list, is still lost.
+
 **The sequence does not run:**
 
-- with `prefers-reduced-motion: reduce`: everything is in its final state, and the section change has no fade;
+- with `prefers-reduced-motion: reduce`: everything is in its final state, and the section and period changes have no fade;
 - when returning to a screen already seen since the page loaded. Reloading the page plays it again (decided by Itzli on 2026-12-21);
-- when the data reloads without reloading the page;
+- when the data reloads without reloading the page, or the period changes;
 - in charts below the fold on arrival, which are already drawn (on mobile, only the first Actividad card moves);
 - in the empty and error states. The loading skeleton does not pulse.
 
