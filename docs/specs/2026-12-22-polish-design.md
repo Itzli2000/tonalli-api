@@ -82,7 +82,7 @@ All example numbers, dates and names are made up. No real health value goes into
 
 A popover over the button on desktop, and a sheet from the bottom on a phone. From top to bottom:
 
-1. The circle, the email and "Datos desde el 4 de agosto de 2025", the earliest first day of the three sources.
+1. The circle, the email and "Datos desde el 6 de octubre de 2025", the earliest first day of the three sources.
 2. One row per source: name, what it stores, first and last day, and how much.
 
    | Source | What it stores | Count |
@@ -193,11 +193,11 @@ Each one was reproduced with today's code. The rules work for any data, not only
 
 ```json
 {
-  "firstDay": "2025-08-04",
+  "firstDay": "2025-10-06",
   "sources": [
-    { "source": "health", "count": 498, "firstDay": "2025-08-04", "lastDay": "2026-12-22" },
-    { "source": "hevy",   "count": 146, "firstDay": "2025-08-11", "lastDay": "2026-12-20" },
-    { "source": "renpho", "count": 212, "firstDay": "2025-09-01", "lastDay": "2026-12-21" }
+    { "source": "health", "count": 300, "firstDay": "2025-10-06", "lastDay": "2026-12-15" },
+    { "source": "hevy",   "count": 90, "firstDay": "2025-10-13", "lastDay": "2026-12-13" },
+    { "source": "renpho", "count": 120, "firstDay": "2025-11-03", "lastDay": "2026-12-14" }
   ]
 }
 ```

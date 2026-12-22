@@ -171,7 +171,7 @@ The copy is two keys of `localStorage`: `tonalli-theme` (the value) and `tonalli
 
 - [ ] **Step 1: failing tests:**
   - `asks for the summary each time it opens, and not before`.
-  - `shows the three sources` with the texts of design 5.2, "498 días", "146 entrenos", "212 pesajes", and "Datos desde el 4 de agosto de 2025". With a count of 1: "1 día", "1 entreno", "1 pesaje".
+  - `shows the three sources` with the texts of design 5.2, "300 días", "90 entrenos", "120 pesajes", and "Datos desde el 6 de octubre de 2025". With a count of 1: "1 día", "1 entreno", "1 pesaje".
   - `a source without data says "Aún no hay datos"`; without any data there is no "Datos desde".
   - `if it fails, says it, "Reintentar" asks again, and "Cerrar sesión" works`.
   - `the link to Ajustes keeps the period and closes the menu`.
