@@ -123,7 +123,7 @@ describe('POST /renpho/csv', () => {
     expect(first).toBe('2026-03-10');
   });
 
-  it('the same file again is not read, and leaves the source status as it was', async () => {
+  it('the same file again is not read, and does not move the date of the last data', async () => {
     await upload(FIRST);
     await db.query(`UPDATE source_status SET last_data_at = '2026-01-01T00:00:00Z', last_error = 'INVALID_PAYLOAD'`);
     const res = await upload(FIRST);
@@ -132,7 +132,31 @@ describe('POST /renpho/csv', () => {
     expect(res.body).toEqual({ rowsRead: 0, rowsSkipped: 0, stored: 0, duplicate: 0, from: null, to: null, duplicateFile: true });
     expect(await weighIns()).toBe(3);
     expect(await raws()).toHaveLength(1);
-    expect(await status()).toMatchObject({ last_data_at: new Date('2026-01-01T00:00:00Z'), last_error: 'INVALID_PAYLOAD' });
+    expect(await status()).toMatchObject({ last_data_at: new Date('2026-01-01T00:00:00Z'), last_error: null });
+  });
+
+  it('a good file uploaded again after a wrong one takes the scale out of its error, and only that', async () => {
+    const scale = async (who = agent) =>
+      (await who.get('/sources')).body.find((source: { source: string }) => source.source === 'renpho');
+    await upload(FIRST);
+    const first = await scale();
+    await upload(NO_DATE);
+    await upload(NO_DATE, other);
+    await db.query(
+      `INSERT INTO source_status (user_id, source, last_error, last_error_at) VALUES ($1, 'health', 'INTERNAL', now())`,
+      [userId],
+    );
+    const failed = await scale();
+    expect(failed).toMatchObject({ state: 'error', lastErrorAt: expect.any(String) });
+
+    const res = await upload(FIRST);
+
+    expect(res.body).toMatchObject({ duplicateFile: true });
+    // As after a new good file, the time of the error stays.
+    expect(await scale()).toMatchObject({ state: 'ok', lastDataAt: first.lastDataAt, lastErrorAt: failed.lastErrorAt });
+    expect(await scale(other)).toMatchObject({ state: 'error' });
+    const [health] = await db.query(`SELECT last_error FROM source_status WHERE user_id = $1 AND source = 'health'`, [userId]);
+    expect(health.last_error).toBe('INTERNAL');
   });
 
   it('a newer file that overlaps counts the known weigh-ins apart and takes their new values', async () => {
