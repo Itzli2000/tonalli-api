@@ -19,7 +19,7 @@ export class ReportController {
   @ApiPeriodQuery({ compare: false })
   @ApiQuery({ name: 'stage', required: false, schema: { type: 'string', format: 'uuid' }, description: 'Ahora. Only with against, and without period.' })
   @ApiQuery({ name: 'against', required: false, schema: { type: 'string' }, description: `Antes: the id of another stage, or ${FIRST_WEEK}.` })
-  @ApiOkResponse({ type: ReportDto, description: 'The 10 metrics, before and now. Without data, 200 with no_data_to_compare.' })
+  @ApiOkResponse({ type: ReportDto, description: 'The 13 metrics, before and now. Without data, 200 with no_data_to_compare.' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'stage or against is not a stage of the user (NOT_FOUND).' })
   get(@Req() req: Request & { user: MeDto }, @Query() query: Record<string, unknown>): Promise<ReportDto> {
     const stages = parseStagesQuery(query);

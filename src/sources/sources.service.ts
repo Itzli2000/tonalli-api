@@ -20,6 +20,15 @@ export class SourcesService {
     );
   }
 
+  /** The time of the user's latest weigh-in of the scale, whatever its hour; null without any. */
+  async lastMeasuredAt(userId: string): Promise<Date | null> {
+    const [row]: { at: Date | null }[] = await this.db.query(
+      'SELECT max(measured_at) AS at FROM renpho_measurements WHERE user_id = $1',
+      [userId],
+    );
+    return row.at;
+  }
+
   async sources(userId: string, now = new Date()): Promise<SourceDto[]> {
     const [rows, lastMeasuredAt] = await Promise.all([this.rows(userId), this.lastMeasuredAt(userId)]);
     return SOURCES.map((source) => {
@@ -33,13 +42,5 @@ export class SourcesService {
         ...(source === 'renpho' && { lastMeasuredAt }),
       };
     });
-  }
-
-  private async lastMeasuredAt(userId: string): Promise<Date | null> {
-    const [row]: { at: Date | null }[] = await this.db.query(
-      'SELECT max(measured_at) AS at FROM renpho_measurements WHERE user_id = $1',
-      [userId],
-    );
-    return row.at;
   }
 }

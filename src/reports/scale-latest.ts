@@ -18,19 +18,17 @@ interface MetricDay {
 
 /**
  * The latest value of each scale metric up to `asOf` and its change (design 6.2, D12). `source` is the
- * scale's row of source_status. null without any weigh-in stored.
+ * scale's row of source_status
+ * and `lastMeasuredAt` its latest weigh-in, as GET /sources has it. null without any weigh-in stored.
  */
 export async function scaleLatest(
   db: DataSource,
   userId: string,
   asOf: string,
   source: SourceRow | null,
+  lastMeasuredAt: Date | null,
   now: Date,
 ): Promise<ScaleLatestDto | null> {
-  const [{ lastMeasuredAt }]: { lastMeasuredAt: Date | null }[] = await db.query(
-    'SELECT max(measured_at) AS "lastMeasuredAt" FROM renpho_measurements WHERE user_id = $1',
-    [userId],
-  );
   if (lastMeasuredAt === null) return null;
 
   const [summary, scale] = await Promise.all([
