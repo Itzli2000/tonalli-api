@@ -1501,6 +1501,13 @@
                 "$ref": "#/components/schemas/OverlappedStageDto"
               }
             ]
+          },
+          "details": {
+            "description": "Only with INVALID_PAYLOAD of the scale CSV: the missing headers.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
