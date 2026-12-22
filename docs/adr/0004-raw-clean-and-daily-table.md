@@ -37,7 +37,7 @@ The app asks for any period (7, 30 or 90 days, year, all time or a custom range)
 ### Consequences
 
 **Positive:**
-- A wrong rule gets fixed and everything is recomputed from the raw layer.
+- A wrong rule gets fixed and everything is recomputed from the raw layer. *(Note 2026-12-22: `raw:replay` does it. It writes the clean rows again but deletes none, so a row the new rule no longer produces needs a migration: [runbook](../runbooks/raw-replay.md).)*
 - The daily table can be checked against the manual dashboard row by row.
 - With ~1,100 rows in 3 years, any period is instant.
 

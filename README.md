@@ -152,6 +152,10 @@ The logs show counts only, never a value or a line of the file.
 - **`weightAlert` in `GET /home`** is there when the weekly average has been above the weight limit for enough weeks in a row, and `null` otherwise. `PUT /settings` sets the limit and the weeks (`alertWeeks`, 2 to 8, 3 by default). A week without weigh-ins neither counts nor ends the streak.
 - **`DELETE /data`** deletes all the health data of the user, in one transaction. It needs the body `{ "confirm": "BORRAR TODO" }` and answers 204. The account, the settings, the stages and the Hevy connection stay. While a Hevy sync is running it answers `409 SYNC_IN_PROGRESS` and deletes nothing. What was imported once by hand does not come back on its own (tech spec 8.7).
 
+## Cleaning the raw data again
+
+When a rule that cleans the data was wrong, `pnpm raw:replay --all` reads every row of `raw_payloads` again with the fixed rule and rebuilds the daily table. `--dry-run` saves nothing. When to use it, and how to run it in production: [`docs/runbooks/raw-replay.md`](docs/runbooks/raw-replay.md).
+
 ## Reading by period
 
 `GET /body`, `/activity`, `/training` and `/exercises/:templateId` take the same query. Without parameters they answer 90 days without comparison.
