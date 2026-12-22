@@ -1,6 +1,7 @@
 import { INestApplication, Logger } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
+import { spawnSync } from 'node:child_process';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
@@ -481,6 +482,39 @@ describe('raw:replay', () => {
       }
       expect((await db.query(`SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'`))[0].count).toBe('0');
     });
+  });
+
+  describe('the command, through npm', () => {
+    const npm = (...args: string[]) => {
+      // Jest's own copy of process.env, with the values of setup-env.ts: a child does not get it by itself.
+      const options = { encoding: 'utf8', env: process.env } as const;
+      const { status, stdout, stderr } = spawnSync('npm', ['run', '--silent', 'raw:replay', ...args], options);
+      return { status, stdout, stderr };
+    };
+
+    it('does not save when npm keeps --dry-run for itself', async () => {
+      await hae(steps(['2026-12-19', 200]));
+      await db.query('UPDATE daily_metric_values SET value = 1');
+
+      const { status, stdout, stderr } = npm('--dry-run', '--', '--all');
+
+      expect(await stepsOf('2026-12-19')).toBe(1);
+      expect(status).toBe(1);
+      expect(stdout).toBe('');
+      expect(stderr).toMatch(/npm kept[^]*Usage: raw:replay --all \[--dry-run\]/);
+    }, 30_000);
+
+    it('ends with 0 when a body fails as when it arrived, and with 2 when one fails for a new reason', async () => {
+      await hae(steps(['2026-12-19', 200]));
+      await post('/ingest/health-auto-export', { data: { metrics: 'secret-value' } }).expect(422);
+      expect(npm('--', '--all', '--dry-run')).toMatchObject({ status: 0, stdout: expect.stringMatching(/^Dry run: nothing will be saved\n/) });
+
+      await app.get(WorkoutsRepository).storeRaw(userId, 'hevy', 'workout', {});
+      await db.query('UPDATE daily_metric_values SET value = 1');
+
+      expect(npm('--', '--all')).toMatchObject({ status: 2, stdout: expect.stringMatching(/^This run saves\n[^]*\nSaved\n$/) });
+      expect(await stepsOf('2026-12-19')).toBe(200);
+    }, 30_000);
   });
 
   it('runs without the Hevy client and without the scheduler, so it cannot call Hevy or start a sync', async () => {
