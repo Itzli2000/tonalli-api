@@ -88,6 +88,9 @@ export class HomeDto {
   @ApiProperty({ type: WeightAlertDto, nullable: true, description: 'Always null until the alert exists (M8).' })
   weightAlert!: WeightAlertDto | null;
 
-  @ApiProperty({ type: [StaleSourceDto] })
+  @ApiProperty({
+    type: [StaleSourceDto],
+    description: 'Health after 36 h without data; Hevy when its sync fails or has not run in 24 h. Never the scale.',
+  })
   staleSources!: StaleSourceDto[];
 }

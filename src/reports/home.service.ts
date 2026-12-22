@@ -6,7 +6,8 @@ import { summarySentence } from '../rules/summary-sentence';
 import { average, type DayValue, round } from '../rules/weekly';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
 import type { UserSettings } from '../settings/user-settings';
-import { HEVY_FAILING } from './hevy-failing';
+import { isStaleOnHome } from '../sources/source-state';
+import { SourcesService } from '../sources/sources.service';
 import type { HomeDto, HomeIndicatorsDto, StaleSourceDto, WeeklyIndicatorDto } from './home.dto';
 import type { ComparisonDto } from './series.dto';
 import { roundedWeeks, weeklySeries } from './weekly-series';
@@ -33,6 +34,7 @@ export class HomeService {
   constructor(
     private readonly db: DataSource,
     private readonly settings: UserSettingsRepository,
+    private readonly sources: SourcesService,
   ) {}
 
   async home(userId: string, now = new Date()): Promise<HomeDto> {
@@ -82,16 +84,12 @@ export class HomeService {
     );
   }
 
-  /** Health is behind after 36 h without data; Hevy, when its sync fails (tech spec 8.5). */
-  private staleSources(userId: string, now: Date): Promise<StaleSourceDto[]> {
-    return this.db.query<StaleSourceDto[]>(
-      `SELECT source, last_data_at AS "lastDataAt" FROM source_status
-        WHERE user_id = $1
-          AND ((source = 'health' AND last_data_at < $2::timestamptz - interval '36 hours')
-            OR (source = 'hevy' AND ${HEVY_FAILING}))
-        ORDER BY source`,
-      [userId, now],
-    );
+  private async staleSources(userId: string, now: Date): Promise<StaleSourceDto[]> {
+    const rows = await this.sources.rows(userId);
+    return rows
+      .filter((row) => isStaleOnHome(row, now))
+      // The scale is never stale on Inicio (D7).
+      .map(({ source, lastDataAt }) => ({ source: source as StaleSourceDto['source'], lastDataAt }));
   }
 }
 

@@ -14,6 +14,7 @@ import { IngestModule } from './ingest/ingest.module';
 import { RenphoModule } from './renpho/renpho.module';
 import { ReportsModule } from './reports/reports.module';
 import { SettingsModule } from './settings/settings.module';
+import { SourcesModule } from './sources/sources.module';
 import { StagesModule } from './stages/stages.module';
 import { UsersModule } from './users/users.module';
 import { WorkoutsModule } from './workouts/workouts.module';
@@ -36,6 +37,7 @@ import { HealthDataModule } from './health-data/health-data.module';
     ReportsModule,
     StagesModule,
     RenphoModule,
+    SourcesModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
 })
