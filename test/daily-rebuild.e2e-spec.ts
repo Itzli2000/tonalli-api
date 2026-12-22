@@ -159,6 +159,87 @@ describe('rebuildDays', () => {
     ]);
   });
 
+  describe('scale columns (rule 1 over renpho_measurements)', () => {
+    /** `local` is a Mexico City wall time on `day`. */
+    const scale = (metric: string, local: string, value: number, day = DAY) =>
+      db.query('INSERT INTO renpho_measurements (user_id, measured_at, metric, value) VALUES ($1, $2, $3, $4)', [
+        userId, new Date(`${day}T${local}-06:00`), metric, value,
+      ]);
+    const scaleRows = () =>
+      db.query(
+        'SELECT day::text, muscle_mass_kg::float, fat_mass_kg::float, visceral_fat::float FROM daily_summary WHERE user_id = $1 ORDER BY day',
+        [userId],
+      );
+
+    it('takes the first muscle mass and visceral fat before noon, not the later weigh-in', async () => {
+      await scale('muscle_mass_kg', '19:00:00', 49, DAY);
+      await scale('visceral_fat', '19:00:00', 9.5, DAY);
+      await scale('muscle_mass_kg', '09:00:00', 48.9);
+      await scale('visceral_fat', '09:00:00', 8.9);
+      await scale('muscle_mass_kg', '06:00:00', 48.2);
+      await scale('visceral_fat', '06:00:00', 8.5);
+      await rebuild();
+      expect(await scaleRows()).toEqual([{ day: DAY, muscle_mass_kg: 48.2, fat_mass_kg: null, visceral_fat: 8.5 }]);
+    });
+
+    it('11:59:59 counts and 12:00:00 does not', async () => {
+      await scale('muscle_mass_kg', '12:00:00', 50);
+      await scale('muscle_mass_kg', '11:59:59', 48);
+      await rebuild();
+      expect(await scaleRows()).toEqual([{ day: DAY, muscle_mass_kg: 48, fat_mass_kg: null, visceral_fat: null }]);
+    });
+
+    it('a day with only a 12:00:00 weigh-in has null', async () => {
+      await scale('muscle_mass_kg', '12:00:00', 50);
+      await scale('visceral_fat', '12:00:00', 9);
+      await rebuild();
+      expect(await scaleRows()).toEqual([{ day: DAY, muscle_mass_kg: null, fat_mass_kg: null, visceral_fat: null }]);
+    });
+
+    // 23:30 on the 19th is already the 20th in UTC and before noon there: it must not count for either day.
+    it('an evening weigh-in is excluded and does not leak into the next day', async () => {
+      await scale('muscle_mass_kg', '23:30:00', 47, '2026-12-19');
+      await rebuild('2026-12-19', DAY);
+      expect(await scaleRows()).toEqual([
+        { day: '2026-12-19', muscle_mass_kg: null, fat_mass_kg: null, visceral_fat: null },
+        { day: DAY, muscle_mass_kg: null, fat_mass_kg: null, visceral_fat: null },
+      ]);
+    });
+
+    it('fat mass is weight times body fat over 100, from the morning measurements', async () => {
+      await measure('weight_kg', '07:00:00', 90);
+      await measure('body_fat_pct', '07:00:00', 25);
+      await rebuild();
+      expect(await scaleRows()).toEqual([{ day: DAY, muscle_mass_kg: null, fat_mass_kg: 22.5, visceral_fat: null }]);
+    });
+
+    it.each(['weight_kg', 'body_fat_pct'] as const)('fat mass is null with only %s', async (metric) => {
+      await measure(metric, '07:00:00', 80);
+      await rebuild();
+      expect(await scaleRows()).toEqual([{ day: DAY, muscle_mass_kg: null, fat_mass_kg: null, visceral_fat: null }]);
+    });
+
+    it('leaves the other columns as they were', async () => {
+      await values(DAY, { steps: 9000 });
+      await measure('weight_kg', '07:00:00', 80);
+      await rebuild();
+      const before = await rows();
+      await scale('muscle_mass_kg', '06:00:00', 48.2);
+      await scale('visceral_fat', '06:00:00', 8.5);
+      await rebuild();
+      expect(await rows()).toEqual(before);
+    });
+
+    it('does not mix users', async () => {
+      const other = (await app.get(UsersService).create('other@example.com', 'correct horse battery')).id;
+      await db.query('INSERT INTO renpho_measurements (user_id, measured_at, metric, value) VALUES ($1, $2, $3, $4)', [
+        other, new Date(`${DAY}T06:00:00-06:00`), 'muscle_mass_kg', 48,
+      ]);
+      await rebuild();
+      expect(await scaleRows()).toEqual([{ day: DAY, muscle_mass_kg: null, fat_mass_kg: null, visceral_fat: null }]);
+    });
+  });
+
   describe('workouts', () => {
     const hevy = (id: string, day: string) =>
       workouts.upsertHevyWorkout(
@@ -254,6 +335,14 @@ describe('rebuildDays', () => {
       await db.query('DELETE FROM daily_metric_values');
       await daily.rebuildAll(userId, NOW);
       expect((await rows()).map((r: { steps: number | null }) => r.steps)).toEqual([null, null, null]);
+    });
+
+    it('starts on the day of a scale weigh-in when it is the only data', async () => {
+      await db.query('INSERT INTO renpho_measurements (user_id, measured_at, metric, value) VALUES ($1, $2, $3, $4)', [
+        userId, new Date('2026-12-18T06:00:00-06:00'), 'muscle_mass_kg', 48,
+      ]);
+      expect(await daily.rebuildAll(userId, NOW)).toBe(3);
+      expect((await rows()).map((r: { day: string }) => r.day)).toEqual(['2026-12-18', '2026-12-19', DAY]);
     });
 
     it('writes nothing for a user without data', async () => {
