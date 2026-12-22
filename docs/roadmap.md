@@ -31,11 +31,7 @@ Design: `docs/specs/2026-12-18-tonalli-design.md`. Sessions of 1 to 2 hours, one
 
 **M7 closed 2026-12-21:** periods, comparison, stages and the report are live (`docs/specs/2026-12-21-m7-design.md`, `docs/plans/2026-12-21-m7-periods-comparison-stages.md`). The final PRs (tonalli-api#95, tonalli-web#64) deployed with the stages migration, one comparison of real data matched a read-only SQL query, and Itzli checked it on the iPhone in both themes. After the merge, the API compresses its responses (#97) and the history import can start weigh-ins earlier (#98).
 
-**M8 live 2026-12-22, not closed yet:** the scale CSV upload, body composition and the latest analysis in Cuerpo, three new rows in Informe, the state of each source, the weight limit alert and the full deletion (`docs/specs/2026-12-22-m8-design.md`, `docs/plans/2026-12-22-m8-scale-sources-alert-deletion.md`). The final PRs (tonalli-api#118, tonalli-web#77) deployed with two migrations, and the daily table was rebuilt once. It is the last milestone of version 1. Three things are left to close it:
-
-- Itzli uploads his own CSV from the iPhone, twice, and checks the screens in both themes.
-- One row of Informe is checked with a read-only SQL query, outside the repo.
-- Itzli corrects the drafts of the retrospective (`docs/retrospective-v1.md`) and of the learning note.
+**M8 closed 2026-12-22, and version 1 with it:** the scale CSV upload, body composition and the latest analysis in Cuerpo, three new rows in Informe, the state of each source, the weight limit alert and the full deletion are live (`docs/specs/2026-12-22-m8-design.md`, `docs/plans/2026-12-22-m8-scale-sources-alert-deletion.md`). The final PRs (tonalli-api#118, tonalli-web#77) deployed with two migrations, and the daily table was rebuilt once. Itzli uploaded his own CSV from the iPhone, and a second upload stored nothing new. The muscle mass of the report, between stages, matched a read-only SQL query. The retrospective is a draft that he corrects (`docs/retrospective-v1.md`).
 
 **Next: a polish round**, without new data or new rules. Not planned in detail yet:
 

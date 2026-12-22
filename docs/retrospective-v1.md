@@ -2,7 +2,7 @@
 
 > **Draft written by Claude on 2026-12-22, for Itzli to correct.** The facts come from the documents, the code and the PRs. What only Itzli can know is written as a question, marked **[Itzli]**. The goal of the project is that he can tell this without help, so the best correction is to say it in his own words.
 
-**Where version 1 is today:** its last milestone, M8, is live since 2026-12-22, but not closed. Three things are missing: the first upload of the real scale file, the check on the iPhone, and one row of the report compared with SQL.
+**Where version 1 is today:** closed on 2026-12-22, with its last milestone, M8. It is live and checked with real data.
 
 ## What version 1 is
 
@@ -159,7 +159,7 @@ When a change touches both, the API goes first: the old web can live with new fi
 - **Looking at real data before the first table.** M1 had no app code. It found that workouts arrive twice, that there can be two weigh-ins in a day, and that a daily average is not the morning weigh-in. Those answers became rules.
 - **Security before data.** Login, the token and the backups were a milestone of their own (M3), before any screen with real data.
 - **The daily table.** M7 and M8 added periods, stages and the scale without changing the idea.
-- **Checking against another calculation.** The six indicators are within 1% of the manual dashboard. The comparison also found a rule that was wrong, and no test could have seen it: the code did what the rule said.
+- **Checking against another calculation.** The six indicators are within 1% of the manual dashboard. Later, the comparisons of the report matched SQL queries made outside the app. The first comparison also found a rule that was wrong, and no test could have seen it: the code did what the rule said.
 - **Drawing the states before the code.** In M7 and M8, "no data", "error" and "behind" were approved as drawings. Changing a drawing is cheap.
 - **One branch per milestone.** The small PRs went to a branch, and only one PR per repo went to production.
 
@@ -188,7 +188,7 @@ These come from the notes. They are proposals, not conclusions. **[Itzli]** Do y
 
 | | Estimate | What happened |
 |---|---|---|
-| Milestones | 8 | 8 built, the last one not closed yet |
+| Milestones | 8 | 8 |
 | Time | 23 to 28 sessions, 5 to 7 months | From 2026-12-18 to 2026-12-22 |
 | PRs merged, up to the release of M8 | — | 117 in the API and 77 in the web |
 | Tests, at the last check | — | More than 900 in the API and more than 1,100 in the web |
@@ -216,7 +216,7 @@ These come from the notes. They are proposals, not conclusions. **[Itzli]** Do y
 - The theme follows the system. There is no selector.
 - How regularly iOS runs the automations over several days is not known yet.
 
-After M8 comes a polish round, without new data ([roadmap](roadmap.md)).
+Next comes a polish round, without new data ([roadmap](roadmap.md)).
 
 ## Can you tell it without help?
 

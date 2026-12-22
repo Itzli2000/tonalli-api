@@ -8,7 +8,7 @@
 
 The scale's CSV is uploaded from Ajustes. With it, Cuerpo shows fat mass next to muscle mass, and the latest value of the 7 metrics that Health does not carry. The report compares 13 indicators, not 10. Ajustes says whether each source is up to date, Inicio warns when the weekly weight stays above the limit, and all the health data can be deleted.
 
-All of it was checked with made-up data. The first real file is not uploaded yet.
+It was checked first with made-up data, and then with the real file, uploaded from the iPhone.
 
 All the example numbers below are made up.
 
@@ -53,9 +53,10 @@ The row from 1970 is not an invention for a test: a scale that loses its clock c
 2. You upload a file, it fails, and you upload the same file again. Why does it not answer "already uploaded"?
 3. What would you lose if the deletion did not look at the sync's lock?
 
-## Open
+**Closing is checking with real data, outside the repo.** As in M7, the last check compared the app with a read-only SQL query in production: the muscle mass of the report, between stages, computed straight from the stored weigh-ins. It matches. Only that sentence enters the repo.
 
-- Upload the real file from the iPhone, twice, and look at Cuerpo, Informe and Ajustes in both themes.
-- Before that, look at the first date of the file. If it is older than the rest of the data, Entrenos and the report would show those early weeks as 0 workouts, when really there is no data.
-- Check one row of the report with a read-only SQL query, outside the repo.
+## Closed
+
+- Deployed on 2026-12-22, with two migrations and one rebuild of the daily table. Itzli uploaded his file from the iPhone. The second time, nothing new was stored.
+- **Known limit:** a file that starts before the rest of the data would show those early weeks as 0 workouts in Entrenos and in the report, when really there is no data.
 - Next: a polish round ([roadmap](../roadmap.md)).

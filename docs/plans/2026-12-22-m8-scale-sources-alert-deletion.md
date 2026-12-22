@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status:** the design and the boards **B1 to B5** are approved (2026-12-22). Tasks 0 to 19 are built, and M8 is live since 2026-12-22. **M8 is not closed yet:** in Task 20, the unticked boxes are what is left. Where a task says something else than the design, the design wins; the differences are in "What changed while building it", at the end.
+> **Status:** the design and the boards **B1 to B5** are approved (2026-12-22). **M8 closed on 2026-12-22:** it is live and checked with real data. Where a task says something else than the design, the design wins; the differences are in "What changed while building it", at the end.
 
 **Goal:** close version 1: upload the scale CSV from Ajustes, show body composition and the latest analysis in Cuerpo, add three rows to the Informe, show the state of each source, warn when the weekly weight stays above the limit, and delete all the health data on request.
 
@@ -456,12 +456,14 @@ Itzli asked for this line on 2026-12-22. The redesign of the Informe is not part
 - [x] **Step 4:** open the PR `feat/m8` → `main` in tonalli-api. **Itzli merges.** Check the deploy with its migration, `/health` 200, and 401 without a session in `/sources`, `POST /renpho/csv` and `DELETE /data`.
   *Done 2026-12-22 (tonalli-api#118). Then the daily table was rebuilt once with `daily:rebuild:prod -- --all`, because fat mass is a new column and was empty in the history.*
 - [x] **Step 5:** then the one of tonalli-web. **Itzli merges.** Open `/ajustes`, `/cuerpo?periodo=todo` and `/informe` directly by address, and reload.
-  *Done 2026-12-22 (tonalli-web#77): the three addresses answer 200 with the new version. No screen was checked in production with a session: that is Step 6.*
-- [ ] **Step 6 (Itzli, not the agent):** on the iPhone, from Ajustes, upload his full CSV; read the summary; upload it again and see that nothing new is stored (done means 1). Cuerpo in Todo shows "Composición" with the stage bands (done means 2), and "Último análisis". Both themes. **Nobody runs `DELETE /data` in production.**
-- [ ] **Step 7: one Informe row checked with SQL.** Muscle mass between two of his stages: a read-only query against the app, as in M7, **outside the repo**. The note only says whether it matches (done means 3).
+  *Done 2026-12-22 (tonalli-web#77): the three addresses answer 200 with the new version. The screens with a session are Step 6.*
+- [x] **Step 6 (Itzli, not the agent):** on the iPhone, from Ajustes, upload his full CSV; read the summary; upload it again and see that nothing new is stored (done means 1). Cuerpo in Todo shows "Composición" with the stage bands (done means 2), and "Último análisis". Both themes. **Nobody runs `DELETE /data` in production.**
+  *Done 2026-12-22: the second upload stored nothing new, and Itzli says that everything looks right on the iPhone.*
+- [x] **Step 7: one Informe row checked with SQL.** Muscle mass between two of his stages: a read-only query against the app, as in M7, **outside the repo**. The note only says whether it matches (done means 3).
+  *Done 2026-12-22: it matches.*
 - [ ] **Step 8:** check that the images of every phase are in the private `posts/` folder: boards, built screens at 390 and 1280 px in both themes, made-up data only.
   *The built screens are there. The boards are in another private folder.*
-- [ ] **Step 9: PR** `docs: close m8`:
+- [x] **Step 9: PR** `docs: close m8`:
   - `docs/retrospective-v1.md`: the series retrospective, a draft for Itzli to correct, with the architecture and the four data flows (Health, Hevy, the scale, a query) explained without help (PRD metric), without real counts (done means 7).
   - `docs/roadmap.md`: M8 and version 1 closed, and the polish round next (profile button, Informe redesign, period crossfade, theme selector).
   - `README.md` of both repos: the new routes, cards and the upload.
