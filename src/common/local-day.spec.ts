@@ -32,6 +32,10 @@ describe('fromMexicoCityLocal', () => {
     expect(fromMexicoCityLocal('2022-10-31', '12:00:00').toISOString()).toBe('2022-10-31T18:00:00.000Z');
   });
 
+  it('takes the offset of the resulting instant: 04:00 on the morning daylight saving time ended is -6', () => {
+    expect(fromMexicoCityLocal('2022-10-30', '04:00:00').toISOString()).toBe('2022-10-30T10:00:00.000Z');
+  });
+
   it('round-trips with toLocalDay: a 23:30 weigh-in stays on its own day', () => {
     expect(toLocalDay(fromMexicoCityLocal('2026-03-10', '23:30:00'))).toBe('2026-03-10');
   });

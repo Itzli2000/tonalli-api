@@ -61,7 +61,7 @@ function readRecords(text: string): string[][] {
       if (char !== '"') field += char;
       else if (text[i + 1] === '"') { field += '"'; i++; }
       else quoted = false;
-    } else if (char === '"') quoted = true;
+    } else if (char === '"' && field.trim() === '') quoted = true; // elsewhere a quote is plain text
     else if (char === ',') { record.push(field); field = ''; }
     else if (char === '\n' || char === '\r') {
       record.push(field); records.push(record);
@@ -119,7 +119,9 @@ export function parseRenphoCsv(text: string): ParsedRenphoCsv {
     const existing = byInstant.get(measuredAt.getTime());
     if (!existing) { byInstant.set(measuredAt.getTime(), { measuredAt, values }); continue; }
     repeatedRows++;
-    for (const metric of RENPHO_METRICS) existing.values[metric] ??= values[metric];
+    for (const metric of RENPHO_METRICS) {
+      if (values[metric] !== undefined) existing.values[metric] ??= values[metric];
+    }
   }
   return { rowsRead: rows.length, rowsSkipped, repeatedRows, weighIns: [...byInstant.values()] };
 }

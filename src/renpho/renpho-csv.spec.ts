@@ -57,6 +57,13 @@ describe('parseRenphoCsv', () => {
     expect(result.weighIns[0].values).toEqual(ROW_VALUES);
   });
 
+  it('keeps reading rows after a quote in the middle of an unquoted field', () => {
+    const rows = [renphoRow({ invented: 'a 5" b' }), renphoRow({ time: '08:00:00' }), renphoRow({ time: '09:00:00' })];
+    const result = parseRenphoCsv(renphoCsv(rows));
+    expect(result).toMatchObject({ rowsRead: 3, rowsSkipped: 0 });
+    expect(result.weighIns.map((w) => w.values)).toEqual([ROW_VALUES, ROW_VALUES, ROW_VALUES]);
+  });
+
   it('keeps the other metrics when one is "--", empty or not a number', () => {
     for (const bad of ['--', '', 'abc']) {
       const { weighIns } = parseRenphoCsv(renphoCsv([renphoRow({ bone_mass_kg: bad })]));
@@ -134,6 +141,12 @@ describe('parseRenphoCsv', () => {
     expect(result).toMatchObject({ rowsRead: 2, rowsSkipped: 0, repeatedRows: 1 });
     expect(result.weighIns).toHaveLength(1);
     expect(result.weighIns[0].values).toMatchObject({ muscle_mass_kg: 49, bone_mass_kg: 3.1 });
+  });
+
+  it('does not add a key for a metric that no row of the same instant has', () => {
+    const row = renphoRow({ muscle_mass_kg: '--' });
+    const { weighIns } = parseRenphoCsv(renphoCsv([row, row]));
+    expect(Object.keys(weighIns[0].values)).toEqual(RENPHO_METRICS.filter((m) => m !== 'muscle_mass_kg'));
   });
 
   it('counts every extra row of the same instant, and adds up: read = skipped + repeated + weigh-ins', () => {
