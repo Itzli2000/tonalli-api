@@ -113,6 +113,16 @@ describe('POST /renpho/csv', () => {
     expect(await status()).toMatchObject({ last_data_at: expect.any(Date), last_error: null });
   });
 
+  it('a row from 1970 is not stored, and the daily table does not start before the good one', async () => {
+    const res = await upload(renphoCsv([renphoRow({ date: '1970.01.01' }), morning]));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ rowsRead: 2, rowsSkipped: 1, stored: 1, duplicate: 0, from: '2026-03-10', to: '2026-03-10' });
+    expect(await weighIns()).toBe(1);
+    const [{ first }] = await db.query('SELECT min(day)::text AS first FROM daily_summary WHERE user_id = $1', [userId]);
+    expect(first).toBe('2026-03-10');
+  });
+
   it('the same file again is not read, and leaves the source status as it was', async () => {
     await upload(FIRST);
     await db.query(`UPDATE source_status SET last_data_at = '2026-01-01T00:00:00Z', last_error = 'INVALID_PAYLOAD'`);
