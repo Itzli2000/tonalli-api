@@ -46,8 +46,9 @@ export class RenphoIngestService {
       throw invalidFile('The file is not UTF-8 text');
     }
     const raw = await this.workouts.storeRawText(userId, 'renpho_csv', 'csv', text);
-    // Nothing new arrived, so the source status stays as it is.
     if (raw.processed) {
+      // The last upload was a good file, so the error ends (D13); nothing new arrived, so the date does not move.
+      await this.db.query(`UPDATE source_status SET last_error = NULL WHERE user_id = $1 AND source = 'renpho'`, [userId]);
       return { rowsRead: 0, rowsSkipped: 0, stored: 0, duplicate: 0, from: null, to: null, duplicateFile: true };
     }
 
