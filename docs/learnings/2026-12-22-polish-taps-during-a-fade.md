@@ -35,7 +35,7 @@ This note is only about that fade. It was the smallest thing on the list to look
 ## What is still open
 
 - A mouse press that opens a list during the fade is lost, because the list opens on the press and the code gives back a click.
-- All this was checked in Chromium and WebKit on a computer. **A real iPhone is pending.**
+- The 17 moments were checked in Chromium and WebKit on a computer. On a real iPhone it was only used by hand, and nothing was wrong.
 
 ## Questions to check yourself
 
@@ -45,4 +45,4 @@ This note is only about that fade. It was the smallest thing on the list to look
 
 ## Closed
 
-- Deployed on 2026-12-22, without migrations. The checks on the iPhone are the next step ([roadmap](../roadmap.md)).
+- Deployed on 2026-12-22, without migrations. Itzli tried it on his iPhone the same day ([roadmap](../roadmap.md)).

@@ -242,7 +242,7 @@ Both are additions, so the live web keeps working. The API goes to production fi
 | Old figures read as those of the new period while it loads | They dim after 300 ms, and the dates change with the figures |
 | A redesign of Informe changes a figure without anyone noticing | The formats and the API's figures are not touched; the existing tests of the figures stay |
 | The popover covers much of Inicio on desktop | Accepted by Itzli when he chose it |
-| The transition blocks taps for 220 ms | Checked on the iPhone with quick taps on the selector; the last one must win. *Built:* the browser did lose those taps, so section 8 has a rule for them. It was checked in Chromium and WebKit; the iPhone is pending |
+| The transition blocks taps for 220 ms | Checked on the iPhone with quick taps on the selector; the last one must win. *Built:* the browser did lose those taps, so section 8 has a rule for them. It was checked in Chromium and WebKit, and used by hand on an iPhone |
 
 ## 13. What changes in other documents
 

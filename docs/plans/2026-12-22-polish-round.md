@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status:** the design, its boards and this plan are approved (2026-12-22). **Built and live since 2026-12-22.** The checks on the iPhone are pending (Task 14, Step 4). The differences are in "What changed while building it", near the end.
+> **Status:** the design, its boards and this plan are approved (2026-12-22). **Built and live since 2026-12-22.** Itzli tried it on his iPhone the same day (Task 14, Step 4). The differences are in "What changed while building it", near the end.
 
 **Goal:** close stage 1: a profile menu with the stored data, the theme and sign out; Informe as cards; a crossfade when the period changes; and the small visual fixes of Cuerpo.
 
@@ -315,7 +315,7 @@ If the PR passes 250 lines, split the charts from the layout.
 - [x] **Step 3 (Itzli):** merge the web's PR. The web's contract must match production.
   *Done 2026-12-22 (tonalli-web#92): the new version is live, with the theme script in its `<head>`, and the login loads. The screens with a session are Step 4.*
 - [ ] **Step 4 (with Itzli):** on the iPhone and on the computer, the six points of "Done means" (design 1). The counts are compared with a read-only SQL query outside the repo, and are not written down anywhere public.
-  *Pending. On the iPhone, also: quick taps on the period selector during the fade, "Antes" visible in Informe, one card with VoiceOver, and the hidden "Cerrar" of the menu.*
+  *Itzli tried it on his iPhone on 2026-12-22 and found nothing to fix. The comparison of the menu's counts with a SQL query is pending.*
 - [ ] **Step 5:** close: roadmap, both READMEs, the learning note, the screenshots in `posts/`, and "What changed while building it" at the end of this plan.
   *The documents are done; the README of the web was already right after tonalli-web#91. Still to check: that `posts/` has the images of every phase.*
 
