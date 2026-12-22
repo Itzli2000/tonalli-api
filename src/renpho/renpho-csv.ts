@@ -1,0 +1,125 @@
+import { fromMexicoCityLocal } from '../common/local-day';
+
+// Design 5.2: columns are found by header name, never by position.
+export const RENPHO_METRICS = [
+  'visceral_fat', 'body_water_pct', 'muscle_mass_kg', 'bone_mass_kg', 'protein_pct', 'bmr_kcal', 'metabolic_age',
+] as const;
+export type RenphoMetric = (typeof RENPHO_METRICS)[number];
+
+export const RENPHO_HEADERS: Record<RenphoMetric, string> = {
+  visceral_fat: 'Grasa visceral',
+  body_water_pct: 'Porcentaje de agua corporal(%)',
+  muscle_mass_kg: 'Masa muscular(kg)',
+  bone_mass_kg: 'Masa ósea(kg)',
+  protein_pct: 'Porcentaje de proteína(%)',
+  bmr_kcal: 'Tasa Metabólica Basal(kcal)',
+  metabolic_age: 'Edad metabólica',
+};
+
+const DATE_HEADER = 'Fecha';
+const TIME_HEADER = 'Hora';
+
+/** Design 5.3 and the M8 plan (task 2); both ends are valid. A value outside is read as missing. */
+export const SANE_RANGES: Record<RenphoMetric, { min: number; max: number }> = {
+  visceral_fat: { min: 1, max: 59 },
+  body_water_pct: { min: 20, max: 80 },
+  muscle_mass_kg: { min: 10, max: 150 },
+  bone_mass_kg: { min: 0.5, max: 10 },
+  protein_pct: { min: 5, max: 40 },
+  bmr_kcal: { min: 500, max: 5000 },
+  metabolic_age: { min: 10, max: 100 },
+};
+
+export interface RenphoWeighIn {
+  measuredAt: Date;
+  values: Partial<Record<RenphoMetric, number>>;
+}
+
+export interface ParsedRenphoCsv {
+  rowsRead: number;
+  rowsSkipped: number;
+  repeatedRows: number;
+  weighIns: RenphoWeighIn[];
+}
+
+export class InvalidRenphoCsvError extends Error {
+  constructor(message: string, readonly missingHeaders: string[]) {
+    super(message);
+    this.name = 'InvalidRenphoCsvError';
+  }
+}
+
+/** Splits text into records of fields. Handles quotes (commas, doubled quotes, line breaks inside), LF and CRLF (the CR and the LF each end a record; the empty one between them is dropped as blank). */
+function readRecords(text: string): string[][] {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (quoted) {
+      if (char !== '"') field += char;
+      else if (text[i + 1] === '"') { field += '"'; i++; }
+      else quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === ',') { record.push(field); field = ''; }
+    else if (char === '\n' || char === '\r') {
+      record.push(field); records.push(record);
+      record = []; field = '';
+    } else field += char;
+  }
+  record.push(field);
+  records.push(record);
+  return records.filter((r) => r.some((f) => f.trim() !== ''));
+}
+
+function readNumber(raw: string | undefined): number | null {
+  const text = (raw ?? '').trim();
+  return /^-?\d+(\.\d+)?$/.test(text) ? Number(text) : null;
+}
+
+function readInstant(rawDay: string | undefined, rawTime: string | undefined): Date | null {
+  const day = /^(\d{4})\.(\d{2})\.(\d{2})$/.exec((rawDay ?? '').trim());
+  const time = /^(\d{2}):(\d{2}):(\d{2})$/.exec((rawTime ?? '').trim());
+  if (!day || !time) return null;
+  // A day or month that does not exist rolls over into another month, so the month no longer matches.
+  const month = Number(day[2]);
+  if (new Date(Date.UTC(Number(day[1]), month - 1, Number(day[3]))).getUTCMonth() !== month - 1) return null;
+  if (Number(time[1]) > 23 || Number(time[2]) > 59 || Number(time[3]) > 59) return null;
+  return fromMexicoCityLocal(`${day[1]}-${day[2]}-${day[3]}`, time[0]);
+}
+
+export function parseRenphoCsv(text: string): ParsedRenphoCsv {
+  const [header = [], ...rows] = readRecords(text);
+  // `trim` also removes a leading BOM (U+FEFF) from the first header.
+  const names = header.map((name) => name.trim());
+  const indexOf = (name: string) => names.indexOf(name);
+
+  const required = [DATE_HEADER, TIME_HEADER, ...RENPHO_METRICS.map((m) => RENPHO_HEADERS[m])];
+  const missing = required.filter((name) => indexOf(name) === -1);
+  if (missing.length > 0) {
+    throw new InvalidRenphoCsvError(`Missing headers: ${missing.join(', ')}`, missing);
+  }
+  const dateIndex = indexOf(DATE_HEADER);
+  const timeIndex = indexOf(TIME_HEADER);
+
+  const byInstant = new Map<number, RenphoWeighIn>();
+  let rowsSkipped = 0;
+  let repeatedRows = 0;
+  for (const row of rows) {
+    const measuredAt = readInstant(row[dateIndex], row[timeIndex]);
+    const values: Partial<Record<RenphoMetric, number>> = {};
+    for (const metric of RENPHO_METRICS) {
+      const value = readNumber(row[indexOf(RENPHO_HEADERS[metric])]);
+      const { min, max } = SANE_RANGES[metric];
+      if (value !== null && value >= min && value <= max) values[metric] = value;
+    }
+    if (!measuredAt || Object.keys(values).length === 0) { rowsSkipped++; continue; }
+
+    const existing = byInstant.get(measuredAt.getTime());
+    if (!existing) { byInstant.set(measuredAt.getTime(), { measuredAt, values }); continue; }
+    repeatedRows++;
+    for (const metric of RENPHO_METRICS) existing.values[metric] ??= values[metric];
+  }
+  return { rowsRead: rows.length, rowsSkipped, repeatedRows, weighIns: [...byInstant.values()] };
+}
