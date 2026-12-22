@@ -7,7 +7,7 @@ import { type DayRange, type Period, type PeriodQuery, resolvePeriod } from '../
 import { average, type DayValue, round, usualRange, type Week } from '../rules/weekly';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
 import { StagesRepository } from '../stages/stages.repository';
-import type { BodyDto, BodyFatChangeDto, LatestWeekDto } from './body.dto';
+import type { BodyDto, BodyFatChangeDto, CompositionMetricDto, LatestWeekDto } from './body.dto';
 import { firstDay } from './first-day';
 import { DEFAULT_PERIOD } from './period-query';
 import { roundedWeeks, weeklySeries } from './weekly-series';
@@ -16,6 +16,8 @@ interface DailyRow {
   day: string;
   weight: number | null;
   bodyFat: number | null;
+  fatMass: number | null;
+  muscleMass: number | null;
 }
 
 /** In 7d, the weeks before it that are drawn in grey. */
@@ -53,6 +55,13 @@ export class BodyService {
       comparison: scope && comparisons && comparisonOf(scope, [comparisons.weight, comparisons.bodyFat]),
       weight: { ...weight.shown, limitKg: weightLimitKg, usualRange: usualRange(weight.weeks), comparison: comparisons?.weight ?? null },
       bodyFat: { ...bodyFat.shown, change: change(bodyFat.weeks), comparison: comparisons?.bodyFat ?? null },
+      // Not part of `comparison` above: its ranges are those of weight and body fat only.
+      composition: {
+        fatMass: compositionMetric(days.map(({ day, fatMass }) => ({ day, value: fatMass })), 'fatMass', 'Sin pesajes', period, scope),
+        muscleMass: compositionMetric(
+          days.map(({ day, muscleMass }) => ({ day, value: muscleMass })), 'muscleMass', 'Sin datos de la báscula', period, scope,
+        ),
+      },
       stages: stages.map(({ id, name, kind, startsOn, endsOn }) => ({ id, name, kind, startsOn, endsOn })),
     };
   }
@@ -60,7 +69,8 @@ export class BodyService {
   /** One row per day, with data or not. */
   private days(userId: string, { from, to }: DayRange): Promise<DailyRow[]> {
     return this.db.query<DailyRow[]>(
-      `SELECT d.day::text, s.weight_kg::float8 AS weight, s.body_fat_pct::float8 AS "bodyFat"
+      `SELECT d.day::text, s.weight_kg::float8 AS weight, s.body_fat_pct::float8 AS "bodyFat",
+              s.fat_mass_kg::float8 AS "fatMass", s.muscle_mass_kg::float8 AS "muscleMass"
          FROM (SELECT generate_series($2::date, $3::date, interval '1 day')::date AS day) d
          LEFT JOIN daily_summary s ON s.user_id = $1 AND s.day = d.day
         ORDER BY d.day`,
@@ -97,6 +107,18 @@ function metric(days: DayValue[], { key, weeks: range }: Period, missing: string
       context: key === '7d' ? weeklySeries(all.filter((w) => w.weekStart < range.from), missing) : null,
     },
   };
+}
+
+/** One of the two masses, with everything body fat has. Both come from the same days, so their series have the same weeks. */
+function compositionMetric(
+  days: DayValue[],
+  key: 'fatMass' | 'muscleMass',
+  missing: string,
+  period: Period,
+  scope: Scope | null,
+): CompositionMetricDto {
+  const { weeks, shown } = metric(days, period, missing);
+  return { ...shown, change: change(weeks), comparison: scope && compareDays(days, key, scope) };
 }
 
 function latest(weeks: Week[]): LatestWeekDto | null {

@@ -226,6 +226,98 @@ describe('GET /body', () => {
       }
     });
 
+    describe('composition', () => {
+      // Fat mass for the 16 weeks from August 31 on; muscle mass only from November 2 on, as if the CSV started there.
+      const FIRST_DATA = '2026-08-31';
+      const CSV_START = '2026-11-02';
+      const history = async () => {
+        for (let week = 0; week < 16; week++) {
+          const date = addDays(FIRST_DATA, 7 * week);
+          await day(date, 80, 25);
+          await db.query('UPDATE daily_summary SET fat_mass_kg = $3, muscle_mass_kg = $4 WHERE user_id = $1 AND day = $2', [
+            userId, date, week < 3 ? 22 : 20, date < CSV_START ? null : date === LAST_WEEK ? 55.5 : 55,
+          ]);
+        }
+      };
+      const values = (series: { points: { value: number | null }[] } | null) => series?.points.map((p) => p.value);
+
+      it('in all, has muscle mass as null before it starts, over the same weeks as fat mass', async () => {
+        await history();
+        const { composition } = await body({ key: 'all', compare: false });
+        const { fatMass, muscleMass } = composition;
+        expect(values(fatMass.series)).toEqual([22, 22, 22, ...Array(13).fill(20)]);
+        expect(values(muscleMass.series)).toEqual([...Array(9).fill(null), ...Array(6).fill(55), 55.5]);
+        expect(muscleMass.series?.points.map((p) => p.date)).toEqual(fatMass.series?.points.map((p) => p.date));
+        expect(fatMass.series?.gaps).toEqual([]);
+        expect(muscleMass.series?.gaps).toEqual([
+          { from: FIRST_DATA, to: '2026-11-01', kind: 'no_weigh_ins', label: 'Sin datos de la báscula, 9 semanas' },
+        ]);
+        expect(fatMass).toMatchObject({
+          latest: { value: 20, weekStart: LAST_WEEK, lowConfidence: true },
+          average: 20.4,
+          change: { delta: -2, weeks: 15 },
+          context: null,
+          comparison: null,
+        });
+        expect(muscleMass).toMatchObject({
+          latest: { value: 55.5, weekStart: LAST_WEEK, lowConfidence: true },
+          average: 55.1,
+          change: { delta: 0.5, weeks: 6 },
+          context: null,
+          comparison: null,
+        });
+      });
+
+      it('compares both, and leaves the comparison of the screen to weight and body fat', async () => {
+        await history();
+        // A weigh-in of the scale older than the rest: muscle mass compares from a week that weight does not.
+        await db.query(`INSERT INTO daily_summary (user_id, day, muscle_mass_kg) VALUES ($1, '2026-08-17', 54)`, [userId]);
+        const query = { key: 'all' as const, compare: true };
+        const { comparison, composition } = await body(query);
+        const lastWeek = { from: LAST_WEEK, to: '2026-12-20' };
+        expect(composition.fatMass.comparison).toEqual({
+          status: 'ok', before: 22, now: 20, change: -2, beforeRange: { from: FIRST_DATA, to: '2026-09-06' }, nowRange: lastWeek,
+        });
+        expect(composition.muscleMass.comparison).toEqual({
+          status: 'ok', before: 54, now: 55.5, change: 1.5, beforeRange: { from: '2026-08-17', to: '2026-08-23' }, nowRange: lastWeek,
+        });
+        expect(comparison).toEqual({ kind: 'first_last', beforeRange: { from: FIRST_DATA, to: '2026-09-06' }, nowRange: lastWeek });
+      });
+
+      it('compares 90 days with the 13 weeks before them', async () => {
+        for (let week = 1; week <= 26; week++) {
+          await db.query('INSERT INTO daily_summary (user_id, day, muscle_mass_kg) VALUES ($1, $2, $3)', [
+            userId, addDays(LAST_WEEK, -7 * (week - 1)), week <= 13 ? 56 : 55,
+          ]);
+        }
+        const { composition } = await body({ key: '90d', compare: true });
+        expect(composition.muscleMass.comparison).toMatchObject({ status: 'ok', before: 55, now: 56, change: 1 });
+      });
+
+      it('in 7d, has the four weeks before as context', async () => {
+        await history();
+        const { composition } = await body({ key: '7d', compare: false });
+        expect(values(composition.muscleMass.series)).toEqual([55.5]);
+        expect(values(composition.muscleMass.context)).toEqual([55, 55, 55, 55]);
+        expect(values(composition.fatMass.context)).toEqual([20, 20, 20, 20]);
+      });
+
+      it('has every figure of muscle mass null without scale data, over HTTP', async () => {
+        await day(LAST_WEEK, 80, 25);
+        const res = await (await login()).get('/body').query({ compare: 'previous' });
+        const { muscleMass } = res.body.composition;
+        expect(muscleMass).toMatchObject({
+          latest: null,
+          average: null,
+          change: null,
+          context: null,
+          comparison: { status: 'no_data_to_compare', before: null, now: null, change: null },
+        });
+        expect(muscleMass.series.points.every((p: { value: number | null }) => p.value === null)).toBe(true);
+        expect(muscleMass.series.gaps).toEqual([{ ...muscleMass.series.range, kind: 'no_weigh_ins', label: 'Sin datos de la báscula, 13 semanas' }]);
+      });
+    });
+
     describe('stages', () => {
       const stage = (name: string, startsOn: string, endsOn: string | null, user = userId) =>
         db.query(`INSERT INTO stages (user_id, name, kind, starts_on, ends_on) VALUES ($1, $2, 'other', $3, $4)`, [user, name, startsOn, endsOn]);

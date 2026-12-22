@@ -60,6 +60,16 @@ export class BodyFatDto extends BodyMetricDto {
   change!: BodyFatChangeDto | null;
 }
 
+export class CompositionMetricDto extends BodyFatDto {}
+
+export class CompositionDto {
+  @ApiProperty({ type: CompositionMetricDto, description: 'Weight times body fat of the morning weigh-in, in kg.' })
+  fatMass!: CompositionMetricDto;
+
+  @ApiProperty({ type: CompositionMetricDto, description: 'From the scale, in kg. Same weeks as fatMass, null where there is no data.' })
+  muscleMass!: CompositionMetricDto;
+}
+
 export class BodyDto {
   @ApiProperty({ format: 'date', description: 'The last complete day in Mexico City; nothing after it counts.' })
   asOf!: string;
@@ -75,6 +85,9 @@ export class BodyDto {
 
   @ApiProperty()
   bodyFat!: BodyFatDto;
+
+  @ApiProperty()
+  composition!: CompositionDto;
 
   @ApiProperty({
     type: [StageSummaryDto],

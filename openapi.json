@@ -2996,6 +2996,99 @@
           "change"
         ]
       },
+      "CompositionMetricDto": {
+        "type": "object",
+        "properties": {
+          "latest": {
+            "nullable": true,
+            "description": "The last complete week with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LatestWeekDto"
+              }
+            ]
+          },
+          "average": {
+            "type": "number",
+            "nullable": true,
+            "description": "Average of the days with data in the weeks of the period."
+          },
+          "series": {
+            "nullable": true,
+            "description": "The complete weeks of the period; null without any.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "context": {
+            "nullable": true,
+            "description": "Only in 7d: the four weeks before, to draw in grey. They count for nothing else.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesDto"
+              }
+            ]
+          },
+          "comparison": {
+            "nullable": true,
+            "description": "null without compare=previous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetricComparisonDto"
+              }
+            ]
+          },
+          "change": {
+            "nullable": true,
+            "description": "null with fewer than 2 weeks with data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BodyFatChangeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "latest",
+          "average",
+          "series",
+          "context",
+          "comparison",
+          "change"
+        ]
+      },
+      "CompositionDto": {
+        "type": "object",
+        "properties": {
+          "fatMass": {
+            "description": "Weight times body fat of the morning weigh-in, in kg.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CompositionMetricDto"
+              }
+            ]
+          },
+          "muscleMass": {
+            "description": "From the scale, in kg. Same weeks as fatMass, null where there is no data.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CompositionMetricDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "fatMass",
+          "muscleMass"
+        ]
+      },
       "StageSummaryDto": {
         "type": "object",
         "properties": {
@@ -3064,6 +3157,9 @@
           "bodyFat": {
             "$ref": "#/components/schemas/BodyFatDto"
           },
+          "composition": {
+            "$ref": "#/components/schemas/CompositionDto"
+          },
           "stages": {
             "description": "The stages that touch the weeks of the period, oldest first, with their real dates. Empty in 7d and without a complete week.",
             "type": "array",
@@ -3078,6 +3174,7 @@
           "comparison",
           "weight",
           "bodyFat",
+          "composition",
           "stages"
         ]
       },

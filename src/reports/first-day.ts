@@ -2,7 +2,7 @@ import type { DataSource } from 'typeorm';
 
 /** What makes a day count as data on each screen (design 5.2). Entrenos counts any row of daily_summary. */
 const HAS_DATA = {
-  body: 'weight_kg IS NOT NULL OR body_fat_pct IS NOT NULL',
+  body: 'weight_kg IS NOT NULL OR body_fat_pct IS NOT NULL OR muscle_mass_kg IS NOT NULL OR fat_mass_kg IS NOT NULL OR visceral_fat IS NOT NULL',
   activity: 'active_kcal IS NOT NULL OR total_kcal IS NOT NULL OR steps IS NOT NULL OR sleep_min IS NOT NULL',
   training: 'TRUE',
 } as const;
