@@ -1083,7 +1083,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The 10 metrics, before and now. Without data, 200 with no_data_to_compare.",
+            "description": "The 13 metrics, before and now. Without data, 200 with no_data_to_compare.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4077,6 +4077,9 @@
             "enum": [
               "weight",
               "bodyFat",
+              "muscleMass",
+              "fatMass",
+              "visceralFat",
               "steps",
               "totalKcal",
               "sleepMin",
@@ -4131,7 +4134,7 @@
             ]
           },
           "metrics": {
-            "description": "Always the 10, in this order: weight, bodyFat, steps, totalKcal, sleepMin, vo2max, restingHr, hrvSdnn, strengthSessions, sets.",
+            "description": "Always the 13, in this order: weight, bodyFat, muscleMass, fatMass, visceralFat, steps, totalKcal, sleepMin, vo2max, restingHr, hrvSdnn, strengthSessions, sets.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ReportMetricDto"

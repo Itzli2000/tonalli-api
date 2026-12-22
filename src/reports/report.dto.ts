@@ -4,7 +4,7 @@ import { MetricComparisonDto } from './period.dto';
 import { RangeDto } from './series.dto';
 
 export const REPORT_METRICS = [
-  'weight', 'bodyFat', 'steps', 'totalKcal', 'sleepMin', 'vo2max', 'restingHr', 'hrvSdnn', 'strengthSessions', 'sets',
+  'weight', 'bodyFat', 'muscleMass', 'fatMass', 'visceralFat', 'steps', 'totalKcal', 'sleepMin', 'vo2max', 'restingHr', 'hrvSdnn', 'strengthSessions', 'sets',
 ] as const;
 export type ReportMetricKey = (typeof REPORT_METRICS)[number];
 
@@ -37,6 +37,6 @@ export class ReportDto {
   @ApiProperty({ description: 'Ahora.' })
   now!: ReportSideDto;
 
-  @ApiProperty({ type: [ReportMetricDto], description: 'Always the 10, in this order: ' + REPORT_METRICS.join(', ') + '.' })
+  @ApiProperty({ type: [ReportMetricDto], description: 'Always the 13, in this order: ' + REPORT_METRICS.join(', ') + '.' })
   metrics!: ReportMetricDto[];
 }

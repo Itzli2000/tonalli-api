@@ -561,7 +561,7 @@ Every route except `/health`, `/auth/login` and the ingestion routes requires a 
 | `GET /exercises/:templateId` | Progression, 1RM, tonnage and records | M6b |
 | `GET /settings` · `PUT /settings` | Goals, weight limit and theme | M6a |
 | `GET/POST /stages` · `PATCH/DELETE /stages/:id` | Stages | M7 |
-| `GET /report` | 10 metrics before, now and their change: by period, two stages, or a stage with its first week | M7 |
+| `GET /report` | 13 metrics before, now and their change: by period, two stages, or a stage with its first week | M7 |
 | `GET /sources` | Status of each source | M8 |
 | `DELETE /data` | Full deletion | M8 |
 
