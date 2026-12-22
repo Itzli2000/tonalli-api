@@ -3,12 +3,12 @@ import { DataSource } from 'typeorm';
 import type { UserSettings } from './user-settings';
 
 /** Same values as the table's DEFAULTs, for a user who has not saved anything yet. */
-const DEFAULTS: UserSettings = { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' };
+const DEFAULTS: UserSettings = { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, alertWeeks: 3, theme: 'system' };
 
 // float8 because pg returns numeric columns as strings.
 const SELECT_SETTINGS = `
   SELECT sleep_goal_min AS "sleepGoalMin", steps_goal AS "stepsGoal",
-         weight_limit_kg::float8 AS "weightLimitKg", theme
+         weight_limit_kg::float8 AS "weightLimitKg", alert_weeks AS "alertWeeks", theme
     FROM user_settings WHERE user_id = $1`;
 
 @Injectable()
@@ -32,6 +32,7 @@ export class UserSettingsRepository {
            sleep_goal_min  = CASE WHEN p.patch ? 'sleepGoalMin'  THEN (p.patch->>'sleepGoalMin')::int      ELSE sleep_goal_min  END,
            steps_goal      = CASE WHEN p.patch ? 'stepsGoal'     THEN (p.patch->>'stepsGoal')::int         ELSE steps_goal      END,
            weight_limit_kg = CASE WHEN p.patch ? 'weightLimitKg' THEN (p.patch->>'weightLimitKg')::numeric ELSE weight_limit_kg END,
+           alert_weeks     = CASE WHEN p.patch ? 'alertWeeks'    THEN (p.patch->>'alertWeeks')::int        ELSE alert_weeks     END,
            theme           = CASE WHEN p.patch ? 'theme'         THEN p.patch->>'theme'                    ELSE theme           END,
            updated_at      = now()
          FROM (SELECT $2::jsonb AS patch) p

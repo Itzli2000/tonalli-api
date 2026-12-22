@@ -30,6 +30,9 @@ export class UserSettingsDto implements UserSettings {
   @ApiProperty({ type: Number, nullable: true, minimum: 1, maximum: 999, description: 'null when no limit is set.' })
   weightLimitKg!: number | null;
 
+  @ApiProperty({ type: 'integer', minimum: 2, maximum: 8, description: 'Weeks above the limit before the alert.' })
+  alertWeeks!: number;
+
   @ApiProperty({ enum: THEMES })
   theme!: UserSettings['theme'];
 }

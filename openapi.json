@@ -1849,6 +1849,12 @@
             "maximum": 999,
             "description": "null when no limit is set."
           },
+          "alertWeeks": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 8,
+            "description": "Weeks above the limit before the alert."
+          },
           "theme": {
             "type": "string",
             "enum": [
@@ -1862,6 +1868,7 @@
           "sleepGoalMin",
           "stepsGoal",
           "weightLimitKg",
+          "alertWeeks",
           "theme"
         ]
       },
@@ -1886,6 +1893,12 @@
             "minimum": 1,
             "maximum": 999,
             "description": "null when no limit is set."
+          },
+          "alertWeeks": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 8,
+            "description": "Weeks above the limit before the alert."
           },
           "theme": {
             "type": "string",
@@ -2255,14 +2268,16 @@
         "type": "object",
         "properties": {
           "weeksAbove": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Complete weeks in a row above the limit, skipping those without weigh-ins."
           },
           "limitKg": {
             "type": "number"
           },
           "since": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Monday of the first of those weeks."
           }
         },
         "required": [
@@ -2326,7 +2341,7 @@
           },
           "weightAlert": {
             "nullable": true,
-            "description": "Always null until the alert exists (M8).",
+            "description": "null when the alert does not apply.",
             "type": "object",
             "allOf": [
               {
