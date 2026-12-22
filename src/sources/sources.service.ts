@@ -29,8 +29,21 @@ export class SourcesService {
     return row.at;
   }
 
+  /** The start of the user's latest Hevy workout that is not deleted; null without any. */
+  async lastWorkoutAt(userId: string): Promise<Date | null> {
+    const [row]: { at: Date | null }[] = await this.db.query(
+      `SELECT max(started_at) AS at FROM workouts WHERE user_id = $1 AND origin = 'hevy' AND deleted_at IS NULL`,
+      [userId],
+    );
+    return row.at;
+  }
+
   async sources(userId: string, now = new Date()): Promise<SourceDto[]> {
-    const [rows, lastMeasuredAt] = await Promise.all([this.rows(userId), this.lastMeasuredAt(userId)]);
+    const [rows, lastMeasuredAt, lastWorkoutAt] = await Promise.all([
+      this.rows(userId),
+      this.lastMeasuredAt(userId),
+      this.lastWorkoutAt(userId),
+    ]);
     return SOURCES.map((source) => {
       const row = rows.find((r) => r.source === source) ?? null;
       return {
@@ -39,6 +52,7 @@ export class SourcesService {
         lastRunAt: row?.lastRunAt ?? null,
         lastErrorAt: row?.lastErrorAt ?? null,
         state: sourceState(row, now),
+        ...(source === 'hevy' && { lastWorkoutAt }),
         ...(source === 'renpho' && { lastMeasuredAt }),
       };
     });
