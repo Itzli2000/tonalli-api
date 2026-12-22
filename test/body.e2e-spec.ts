@@ -406,6 +406,15 @@ describe('GET /body', () => {
         await uploadedDaysAgo(46);
         expect((await body()).scaleLatest?.behind).toBe(true);
       });
+
+      it('is behind by age alone: a failed upload does not hide it', async () => {
+        await upload([renphoRow({ date: '2026.12.10' })]);
+        await db.query(`UPDATE source_status SET last_error = 'INVALID_PAYLOAD', last_error_at = $2 WHERE user_id = $1 AND source = 'renpho'`, [userId, NOW]);
+        await uploadedDaysAgo(46);
+        expect((await body()).scaleLatest?.behind).toBe(true);
+        await uploadedDaysAgo(44);
+        expect((await body()).scaleLatest?.behind).toBe(false);
+      });
     });
 
     describe('stages', () => {

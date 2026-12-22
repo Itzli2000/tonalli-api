@@ -58,7 +58,8 @@ export async function scaleLatest(
   return {
     uploadedAt: source?.lastDataAt ?? null,
     lastMeasuredAt,
-    behind: sourceState(source, now) === 'behind',
+    // By age alone: a failed upload must not hide that the last good one is old (GET /sources answers error there).
+    behind: sourceState(source && { ...source, lastError: null }, now) === 'behind',
     metrics: RENPHO_METRICS.map((key) => ({
       key,
       ...latestWithChange(days.filter(({ metric }) => metric === key), WHOLE.includes(key) ? 0 : 1),

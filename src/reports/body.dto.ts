@@ -100,7 +100,7 @@ export class ScaleLatestDto {
   @ApiProperty({ type: String, format: 'date-time', description: 'The last weigh-in in the uploads, of any hour.' })
   lastMeasuredAt!: Date;
 
-  @ApiProperty({ description: 'More than 45 days without an upload, as `behind` in GET /sources.' })
+  @ApiProperty({ description: 'More than 45 days without an upload, even if a later one failed (GET /sources answers error then).' })
   behind!: boolean;
 
   @ApiProperty({ type: [ScaleMetricDto], description: 'The 7 metrics of the scale, always in the same order.' })

@@ -3150,7 +3150,7 @@
           },
           "behind": {
             "type": "boolean",
-            "description": "More than 45 days without an upload, as `behind` in GET /sources."
+            "description": "More than 45 days without an upload, even if a later one failed (GET /sources answers error then)."
           },
           "metrics": {
             "description": "The 7 metrics of the scale, always in the same order.",
