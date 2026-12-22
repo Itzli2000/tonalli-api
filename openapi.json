@@ -3219,6 +3219,12 @@
             "type": "boolean",
             "description": "More than 45 days without an upload, even if a later one failed (GET /sources answers error then)."
           },
+          "muscleMassSince": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The first day with muscle mass in the whole history, whatever the period; null without any."
+          },
           "metrics": {
             "description": "The 7 metrics of the scale, always in the same order.",
             "type": "array",
@@ -3231,6 +3237,7 @@
           "uploadedAt",
           "lastMeasuredAt",
           "behind",
+          "muscleMassSince",
           "metrics"
         ]
       },

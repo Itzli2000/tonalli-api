@@ -58,6 +58,8 @@ export async function scaleLatest(
     lastMeasuredAt,
     // By age alone: a failed upload must not hide that the last good one is old (GET /sources answers error there).
     behind: sourceState(source && { ...source, lastError: null }, now) === 'behind',
+    // The days above are the whole history up to asOf, not those of the period.
+    muscleMassSince: summary.flatMap((row) => (row.muscle_mass_kg === null ? [] : [row.day])).sort()[0] ?? null,
     metrics: RENPHO_METRICS.map((key) => ({
       key,
       ...latestWithChange(days.filter(({ metric }) => metric === key), WHOLE.includes(key) ? 0 : 1),
