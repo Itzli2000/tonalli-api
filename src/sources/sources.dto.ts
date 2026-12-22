@@ -27,4 +27,12 @@ export class SourceDto {
     description: 'Only in the scale: its latest weigh-in.',
   })
   lastMeasuredAt?: Date | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Only in Hevy: the start of its latest workout that is not deleted.',
+  })
+  lastWorkoutAt?: Date | null;
 }

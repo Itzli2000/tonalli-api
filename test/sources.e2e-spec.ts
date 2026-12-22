@@ -16,7 +16,7 @@ const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR);
 const never = { lastDataAt: null, lastRunAt: null, lastErrorAt: null, state: 'never' };
 const NOTHING = [
   { source: 'health', ...never },
-  { source: 'hevy', ...never },
+  { source: 'hevy', ...never, lastWorkoutAt: null },
   { source: 'renpho', ...never, lastMeasuredAt: null },
 ];
 
@@ -40,6 +40,12 @@ describe('GET /sources', () => {
       'export.csv',
     );
   const sources = async (who = agent) => (await who.get('/sources')).body;
+  const addWorkout = (externalId: string, startedAt: string, { origin = 'hevy', deleted = false, owner = userId } = {}) =>
+    db.query(
+      `INSERT INTO workouts (user_id, origin, external_id, activity_type, started_at, ended_at, local_day, deleted_at)
+       VALUES ($1, $2, $3, 'strength', $4, $4::timestamptz + interval '1 hour', $4::date, CASE WHEN $5 THEN now() END)`,
+      [owner, origin, externalId, startedAt, deleted],
+    );
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -56,7 +62,7 @@ describe('GET /sources', () => {
   });
 
   beforeEach(async () => {
-    for (const table of ['renpho_measurements', 'raw_payloads', 'source_status']) await db.query(`DELETE FROM ${table}`);
+    for (const table of ['renpho_measurements', 'workouts', 'raw_payloads', 'source_status']) await db.query(`DELETE FROM ${table}`);
   });
 
   afterAll(async () => {
@@ -83,7 +89,7 @@ describe('GET /sources', () => {
     );
     expect(await sources()).toEqual([
       { source: 'health', lastDataAt: data.toISOString(), lastRunAt: null, lastErrorAt: null, state: 'behind' },
-      { source: 'hevy', lastDataAt: null, lastRunAt: run.toISOString(), lastErrorAt: failed.toISOString(), state: 'error' },
+      { source: 'hevy', lastDataAt: null, lastRunAt: run.toISOString(), lastErrorAt: failed.toISOString(), state: 'error', lastWorkoutAt: null },
       NOTHING[2],
     ]);
   });
@@ -103,6 +109,34 @@ describe('GET /sources', () => {
       lastMeasuredAt: '2026-03-12T03:00:00.000Z',
     });
     expect(await sources(other)).toEqual(NOTHING);
+  });
+
+  it('tells the latest Hevy workout, not the last one stored, without changing the sync date or the state', async () => {
+    const run = hoursAgo(2);
+    await db.query(`INSERT INTO source_status (user_id, source, last_data_at, last_run_at) VALUES ($1, 'hevy', $2, $2)`, [
+      userId,
+      run,
+    ]);
+    await addWorkout('newest', '2026-03-10T18:00:00.000Z');
+    await addWorkout('backfilled', '2026-01-05T18:00:00.000Z');
+    expect((await sources())[1]).toEqual({
+      source: 'hevy',
+      lastDataAt: run.toISOString(),
+      lastRunAt: run.toISOString(),
+      lastErrorAt: null,
+      state: 'ok',
+      lastWorkoutAt: '2026-03-10T18:00:00.000Z',
+    });
+  });
+
+  it('leaves out of the latest workout the deleted ones, the Apple Health ones and those of another user', async () => {
+    const [{ id: otherId }] = await db.query(`SELECT id FROM users WHERE email = 'other@example.com'`);
+    await addWorkout('mine', '2026-03-01T18:00:00.000Z');
+    await addWorkout('deleted', '2026-03-02T18:00:00.000Z', { deleted: true });
+    await addWorkout('health', '2026-03-03T18:00:00.000Z', { origin: 'apple_health' });
+    await addWorkout('theirs', '2026-03-04T18:00:00.000Z', { owner: otherId });
+    expect((await sources())[1].lastWorkoutAt).toBe('2026-03-01T18:00:00.000Z');
+    expect((await sources(other))[1].lastWorkoutAt).toBe('2026-03-04T18:00:00.000Z');
   });
 
   // The rule /home had in SQL, against the function that replaced it.
