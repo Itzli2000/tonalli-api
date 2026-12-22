@@ -53,7 +53,7 @@ export class RenphoIngestService {
 
     let summary: RenphoUploadDto;
     try {
-      const csv = parseRenphoCsv(text);
+      const csv = parseRenphoCsv(text, new Date());
       // A file that brings nothing is not an upload: it must not count as data received.
       if (!csv.weighIns.length) throw new InvalidRenphoCsvError('No usable weigh-in', []);
       summary = await this.db.transaction((tx) => this.store(tx, userId, raw.id, csv));

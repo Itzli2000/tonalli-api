@@ -30,6 +30,10 @@ export const SANE_RANGES: Record<RenphoMetric, { min: number; max: number }> = {
   metabolic_age: { min: 10, max: 100 },
 };
 
+/** Design 5.3: a weigh-in outside is from a scale with the wrong clock, and one of 1970 would start the whole history there. */
+const FIRST_INSTANT = fromMexicoCityLocal('2015-01-01', '00:00:00').getTime();
+const MAX_AHEAD_MS = 24 * 60 * 60 * 1000;
+
 export interface RenphoWeighIn {
   measuredAt: Date;
   values: Partial<Record<RenphoMetric, number>>;
@@ -78,7 +82,8 @@ function readNumber(raw: string | undefined): number | null {
   return /^-?\d+(\.\d+)?$/.test(text) ? Number(text) : null;
 }
 
-function readInstant(rawDay: string | undefined, rawTime: string | undefined): Date | null {
+/** Null when the date or the time cannot be read, or is outside the bounds of design 5.3. */
+function readInstant(rawDay: string | undefined, rawTime: string | undefined, now: Date): Date | null {
   const day = /^(\d{4})\.(\d{2})\.(\d{2})$/.exec((rawDay ?? '').trim());
   const time = /^(\d{2}):(\d{2}):(\d{2})$/.exec((rawTime ?? '').trim());
   if (!day || !time) return null;
@@ -86,10 +91,12 @@ function readInstant(rawDay: string | undefined, rawTime: string | undefined): D
   const month = Number(day[2]);
   if (new Date(Date.UTC(Number(day[1]), month - 1, Number(day[3]))).getUTCMonth() !== month - 1) return null;
   if (Number(time[1]) > 23 || Number(time[2]) > 59 || Number(time[3]) > 59) return null;
-  return fromMexicoCityLocal(`${day[1]}-${day[2]}-${day[3]}`, time[0]);
+  const instant = fromMexicoCityLocal(`${day[1]}-${day[2]}-${day[3]}`, time[0]);
+  if (instant.getTime() < FIRST_INSTANT || instant.getTime() > now.getTime() + MAX_AHEAD_MS) return null;
+  return instant;
 }
 
-export function parseRenphoCsv(text: string): ParsedRenphoCsv {
+export function parseRenphoCsv(text: string, now: Date): ParsedRenphoCsv {
   const [header = [], ...rows] = readRecords(text);
   // `trim` also removes a leading BOM (U+FEFF) from the first header.
   const names = header.map((name) => name.trim());
@@ -107,7 +114,7 @@ export function parseRenphoCsv(text: string): ParsedRenphoCsv {
   let rowsSkipped = 0;
   let repeatedRows = 0;
   for (const row of rows) {
-    const measuredAt = readInstant(row[dateIndex], row[timeIndex]);
+    const measuredAt = readInstant(row[dateIndex], row[timeIndex], now);
     const values: Partial<Record<RenphoMetric, number>> = {};
     for (const metric of RENPHO_METRICS) {
       const value = readNumber(row[indexOf(RENPHO_HEADERS[metric])]);

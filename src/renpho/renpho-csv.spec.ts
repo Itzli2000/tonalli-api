@@ -1,10 +1,14 @@
 import { DEFAULT_COLUMNS, HEADER, renphoCsv, renphoRow, type Column } from '../../test/fixtures/renpho-csv';
-import { InvalidRenphoCsvError, parseRenphoCsv, RENPHO_HEADERS, RENPHO_METRICS, SANE_RANGES, type RenphoMetric } from './renpho-csv';
+import { InvalidRenphoCsvError, parseRenphoCsv as parseRenphoCsvAt, RENPHO_HEADERS, RENPHO_METRICS, SANE_RANGES, type RenphoMetric } from './renpho-csv';
 
 const ROW_VALUES = {
   visceral_fat: 8, body_water_pct: 55.5, muscle_mass_kg: 50.2, bone_mass_kg: 2.9,
   protein_pct: 17.3, bmr_kcal: 1600, metabolic_age: 30,
 };
+
+// 09:00 on 2026-12-22 in Mexico City.
+const NOW = new Date('2026-12-22T15:00:00Z');
+const parseRenphoCsv = (text: string) => parseRenphoCsvAt(text, NOW);
 
 describe('parseRenphoCsv', () => {
   it('maps every header of design 5.2 to its metric and ignores weight, body fat and invented columns', () => {
@@ -125,6 +129,26 @@ describe('parseRenphoCsv', () => {
     expect(result.rowsRead).toBe(6);
     expect(result.rowsSkipped).toBe(5);
     expect(result.weighIns).toHaveLength(1);
+  });
+
+  it.each([
+    ['the first second of 2015', { date: '2015.01.01', time: '00:00:00' }, '2015-01-01T06:00:00.000Z'],
+    ['exactly one day ahead of now', { date: '2026.12.23', time: '09:00:00' }, '2026-12-23T15:00:00.000Z'],
+  ])('keeps a row at %s', (_, row, instant) => {
+    const result = parseRenphoCsv(renphoCsv([renphoRow(row)]));
+    expect(result).toMatchObject({ rowsRead: 1, rowsSkipped: 0 });
+    expect(result.weighIns.map((w) => w.measuredAt.toISOString())).toEqual([instant]);
+  });
+
+  it.each([
+    // 2015-01-01 in UTC, but still 2014 in Mexico City.
+    ['the last second of 2014', { date: '2014.12.31', time: '23:59:59' }],
+    ['1970, from a scale that lost its clock', { date: '1970.01.01' }],
+    ['one day and one second ahead of now', { date: '2026.12.23', time: '09:00:01' }],
+  ])('skips and counts a row at %s, and keeps the others', (_, row) => {
+    const result = parseRenphoCsv(renphoCsv([renphoRow(row), renphoRow()]));
+    expect(result).toMatchObject({ rowsRead: 2, rowsSkipped: 1, repeatedRows: 0 });
+    expect(result.weighIns.map((w) => w.measuredAt.toISOString())).toEqual(['2026-03-10T13:30:00.000Z']);
   });
 
   it('skips a row where none of the 7 values is usable, and counts it', () => {
