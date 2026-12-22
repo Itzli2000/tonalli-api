@@ -33,16 +33,12 @@ Design: `docs/specs/2026-12-18-tonalli-design.md`. Sessions of 1 to 2 hours, one
 
 **M8 closed 2026-12-22, and version 1 with it:** the scale CSV upload, body composition and the latest analysis in Cuerpo, three new rows in Informe, the state of each source, the weight limit alert and the full deletion are live (`docs/specs/2026-12-22-m8-design.md`, `docs/plans/2026-12-22-m8-scale-sources-alert-deletion.md`). The final PRs (tonalli-api#118, tonalli-web#77) deployed with two migrations, and the daily table was rebuilt once. Itzli uploaded his own CSV from the iPhone, and a second upload stored nothing new. The muscle mass of the report, between stages, matched a read-only SQL query. The retrospective is a draft that he corrects (`docs/retrospective-v1.md`).
 
-**Next: a polish round**, without new data or new rules. Not planned in detail yet:
-
-- **A button for the profile** and to sign out.
-- **A new visual design for Informe.** It includes the stage picker, where two long names that start the same are cut at the same letter on a phone.
-- **A short crossfade** of about 200 to 250 ms when the period changes, instead of drawing the charts' entrance again (section 7 of `docs/specs/2026-12-21-horizonte-2-design.md` changes when it is built).
-- **A theme selector.** The API already stores the preference; the web only follows the system.
-- **Small things in Cuerpo,** seen in the last check of M8: "Ver informe" touches the period selector on desktop; the label "Sin báscula" can be wider than its hatched area; and on a phone, in "Todo", the weight line can cross the label "Donde sueles estar".
+**Polish round built and live 2026-12-22:** the profile menu with the stored data, the theme and "Cerrar sesión"; Informe as one card per group, with the start and end of each stage; the crossfade when the period changes; and the small fixes in Cuerpo (`docs/specs/2026-12-22-polish-design.md`, `docs/plans/2026-12-22-polish-round.md`). The final PRs (tonalli-api#124, tonalli-web#92) deployed without migrations. **The checks on a real iPhone are still pending:** the menu, the theme, quick taps on the period selector during the fade, and one card of Informe with VoiceOver.
 
 **Also pending:**
 
+- Compare the counts and dates of the profile menu with a read-only SQL query on production.
+- The icons of the installed app, and a command that cleans the raw data again. Both were left out of the polish round.
 - The move to Hobby is due before the trial ends in mid-January 2027.
 
 **Change 2026-12-20:** M4 went live while the workspace is still on Railway's 30-day trial, which does not sleep services, so the hourly sync runs. The move to Hobby with a 10 USD limit is still due before the trial ends (mid-January 2027). Backups are a weekly encrypted `pg_dump` from the Mac (`docs/runbooks/backups.md`), because Railway's backups are a Pro feature.

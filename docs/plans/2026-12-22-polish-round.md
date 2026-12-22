@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status:** the design, its boards and this plan are approved (2026-12-22). In progress.
+> **Status:** the design, its boards and this plan are approved (2026-12-22). **Built and live since 2026-12-22.** The checks on the iPhone are pending (Task 14, Step 4). The differences are in "What changed while building it", near the end.
 
 **Goal:** close stage 1: a profile menu with the stored data, the theme and sign out; Informe as cards; a crossfade when the period changes; and the small visual fixes of Cuerpo.
 
@@ -66,7 +66,7 @@ class DataSummaryService { summary(userId: string): Promise<DataSummaryDto> }
 
 Rules in design 10.1. `SourceName` comes from `src/sources/source-state.ts`.
 
-- [ ] **Step 1: failing tests**, with made-up rows:
+- [x] **Step 1: failing tests**, with made-up rows:
   - `a day in the three Health tables and with a Health workout counts once`: 1 day in all four → `count: 1`. Add a day only in `sleep_nights` → `2`.
   - `a day that only exists in daily_summary does not count`.
   - `a deleted Hevy workout does not count, nor does its day`: the deleted one is the latest → `lastDay` is that of the one before.
@@ -74,10 +74,10 @@ Rules in design 10.1. `SourceName` comes from `src/sources/source-state.ts`.
   - `days are those of Mexico City`: a weigh-in at `2026-03-11T05:30:00Z` → `lastDay: '2026-03-10'`.
   - `without data`: `{ firstDay: null, sources: [three with 0, null, null] }`; the same after `DELETE /data`, with the Hevy connection still there.
   - `only the user's rows`, and `401` without a session.
-- [ ] **Step 2:** `pnpm test test/data-summary` → FAIL with 404.
-- [ ] **Step 3:** implement with one query per source, in parallel. Health is a `UNION` (not `UNION ALL`) of `day`, `local_day`, `wake_day` and the `local_day` of workouts with `origin = 'apple_health'` that are not deleted.
-- [ ] **Step 4:** run again → PASS. Mutation: change `UNION` to `UNION ALL` → the first test fails.
-- [ ] **Step 5:** commit `feat: summarize the stored data of each source`.
+- [x] **Step 2:** `pnpm test test/data-summary` → FAIL with 404.
+- [x] **Step 3:** implement with one query per source, in parallel. Health is a `UNION` (not `UNION ALL`) of `day`, `local_day`, `wake_day` and the `local_day` of workouts with `origin = 'apple_health'` that are not deleted.
+- [x] **Step 4:** run again → PASS. Mutation: change `UNION` to `UNION ALL` → the first test fails.
+- [x] **Step 5:** commit `feat: summarize the stored data of each source`.
 
 ### Task 2 (API): the start and end of each stage in the report
 
@@ -91,14 +91,14 @@ export class StagesStartEndDto { before!: StartEndDto | null; now!: StartEndDto 
 startEnd!: StagesStartEndDto | null;
 ```
 
-- [ ] **Step 1: failing tests:**
+- [x] **Step 1: failing tests:**
   - `between two stages, startEnd of the five Cuerpo metrics equals the report of each stage alone`: for each metric, `startEnd.now` equals `before` and `now` of `?stage=<now>&against=first_week`, and `startEnd.before` those of the other stage.
   - `a stage with data in only one week has no start and end`: that side is `null`, the other is not.
   - `startEnd is null` for `steps` and the other seven metrics, for a metric with `no_data_to_compare`, by period, and against `first_week`.
-- [ ] **Step 2:** `pnpm test test/report` → FAIL: `startEnd` is undefined.
-- [ ] **Step 3:** implement with `compareDays(days, key, { kind: 'first_last', within })` for each side, over the days already read. `rangeRead` already covers both stages. No new query.
-- [ ] **Step 4:** run → PASS, and no other expectation of the file changed except the new field. Mutation: swap `before` and `now` → the first test fails.
-- [ ] **Step 5:** commit `feat: add the start and end of each stage to the report`.
+- [x] **Step 2:** `pnpm test test/report` → FAIL: `startEnd` is undefined.
+- [x] **Step 3:** implement with `compareDays(days, key, { kind: 'first_last', within })` for each side, over the days already read. `rangeRead` already covers both stages. No new query.
+- [x] **Step 4:** run → PASS, and no other expectation of the file changed except the new field. Mutation: swap `before` and `now` → the first test fails.
+- [x] **Step 5:** commit `feat: add the start and end of each stage to the report`.
 
 ---
 
@@ -110,8 +110,8 @@ startEnd!: StagesStartEndDto | null;
 
 **Interfaces, produces:** `type DataSummary = components['schemas']['DataSummaryDto']`; `getDataSummary(baseUrl = apiUrl): Promise<DataSummary>`; `makeDataSummary(over?: Partial<DataSummary>): DataSummary`.
 
-- [ ] **Step 1:** failing test: `getDataSummary` calls `/data` with `credentials: 'include'`, returns the body, and rejects with the API's code on an error.
-- [ ] **Step 2:** implement like `src/api/sources.ts`; checks green; commit `feat: read the summary of the stored data`.
+- [x] **Step 1:** failing test: `getDataSummary` calls `/data` with `credentials: 'include'`, returns the body, and rejects with the API's code on an error.
+- [x] **Step 2:** implement like `src/api/sources.ts`; checks green; commit `feat: read the summary of the stored data`.
 
 ### Task 4 (web): the theme, applied, copied and saved
 
@@ -130,7 +130,7 @@ export function syncTheme(): Promise<void>;                             // with 
 
 The copy is two keys of `localStorage`: `tonalli-theme` (the value) and `tonalli-theme-unsaved` (`1` while it is not saved).
 
-- [ ] **Step 1: failing tests:**
+- [x] **Step 1: failing tests:**
   - `choosing applies the class at once, before the API answers`, sends `PUT /settings` with only `{ theme }`, and resolves `saved` with no unsaved mark.
   - `a failed save keeps the theme and marks it`: resolves `device`, `tonalli-theme-unsaved` is `1`.
   - `on sync the API wins`: copy `light`, API `dark` → `dark`, and the copy too.
@@ -139,9 +139,9 @@ The copy is two keys of `localStorage`: `tonalli-theme` (the value) and `tonalli
   - `when two choices are quick, the last one is the one saved`: the `PUT` of the second is sent after the first settles.
   - `a failed read keeps the copy`; `an unknown value in the copy is system`; `in system it follows a change of the device, and in dark it does not`.
   - `without localStorage nothing throws` (getter that throws): the choice works on the page.
-- [ ] **Step 2:** run → FAIL. **Step 3:** implement. `AuthGate` calls `syncTheme()` once each time it gets to `signedIn`.
-- [ ] **Step 4: the first frame.** An inline script in the `<head>` of `index.html`, before any style, reads `tonalli-theme` inside a `try` and sets the class `dark` with the same rule. Test: the script of `index.html`, run in jsdom with each copy and each system preference, leaves the same class as `startTheme()`.
-- [ ] **Step 5:** `:root { color-scheme: light }` and `.dark { color-scheme: dark }`. Mutation: ignore the unsaved mark → its test fails. Commit `feat: apply, copy and save the theme`.
+- [x] **Step 2:** run → FAIL. **Step 3:** implement. `AuthGate` calls `syncTheme()` once each time it gets to `signedIn`.
+- [x] **Step 4: the first frame.** An inline script in the `<head>` of `index.html`, before any style, reads `tonalli-theme` inside a `try` and sets the class `dark` with the same rule. Test: the script of `index.html`, run in jsdom with each copy and each system preference, leaves the same class as `startTheme()`.
+- [x] **Step 5:** `:root { color-scheme: light }` and `.dark { color-scheme: dark }`. Mutation: ignore the unsaved mark → its test fails. Commit `feat: apply, copy and save the theme`.
 
 ---
 
@@ -153,15 +153,15 @@ The copy is two keys of `localStorage`: `tonalli-theme` (the value) and `tonalli
 
 **Interfaces, produces:** `useMe(): Me` from `AuthGate.tsx`, for anything inside it; `ProfileMenu(): ReactNode`, which chooses popover or sheet with `useWideScreen()`. The header is outside `AuthGate`, so the phone's button is rendered from inside it and placed in the header with CSS or a portal: **`AuthGate` stays the only owner of the session.**
 
-- [ ] **Step 1: failing tests:**
+- [x] **Step 1: failing tests:**
   - `the button is called "Tu perfil" plus the email and shows its first letter in upper case`; without a session there is no button.
   - `the menu closes with Escape, and the focus goes back to the button`; it closes on a change of screen.
   - `"Cerrar sesión" of the menu ends the session and opens the login`; `Ajustes no longer has it`.
   - `the header has the short weekday with a session, and also the short month below 360 px`: "Mié 30 de septiembre", "Mié 30 sep"; a screen reader gets the full date. Without a session the header does not change.
   - `when the session expires with the menu open, only the login is left` (Review Focus 1).
   - `crossing lg with the menu open closes it and the page can scroll` (Review Focus 5).
-- [ ] **Step 2:** run → FAIL. **Step 3:** implement. The sheet has no drag handle: shadcn's does not drag.
-- [ ] **Step 4:** checks, mutation (leave the menu open on a change of screen), screenshots at 320, 390 and 1280, with the date "Miércoles 30 de septiembre" and with a long email. Commit `feat: sign out from a profile menu`.
+- [x] **Step 2:** run → FAIL. **Step 3:** implement. The sheet has no drag handle: shadcn's does not drag.
+- [x] **Step 4:** checks, mutation (leave the menu open on a change of screen), screenshots at 320, 390 and 1280, with the date "Miércoles 30 de septiembre" and with a long email. Commit `feat: sign out from a profile menu`.
 
 ### Task 6 (web): the summary in the menu
 
@@ -169,14 +169,14 @@ The copy is two keys of `localStorage`: `tonalli-theme` (the value) and `tonalli
 
 **Interfaces, consumes:** `getDataSummary`, `makeDataSummary` (Task 3).
 
-- [ ] **Step 1: failing tests:**
+- [x] **Step 1: failing tests:**
   - `asks for the summary each time it opens, and not before`.
   - `shows the three sources` with the texts of design 5.2, "300 días", "90 entrenos", "120 pesajes", and "Datos desde el 6 de octubre de 2025". With a count of 1: "1 día", "1 entreno", "1 pesaje".
   - `a source without data says "Aún no hay datos"`; without any data there is no "Datos desde".
   - `if it fails, says it, "Reintentar" asks again, and "Cerrar sesión" works`.
   - `the link to Ajustes keeps the period and closes the menu`.
-- [ ] **Step 2:** run → FAIL. **Step 3:** implement; dates with `src/dates.ts`.
-- [ ] **Step 4:** checks, mutation (ask on mount of the button), screenshots, also at 1280x640 and at 1280x480, where it must scroll inside. Commit `feat: show the stored data in the profile menu`.
+- [x] **Step 2:** run → FAIL. **Step 3:** implement; dates with `src/dates.ts`.
+- [x] **Step 4:** checks, mutation (ask on mount of the button), screenshots, also at 1280x640 and at 1280x480, where it must scroll inside. Commit `feat: show the stored data in the profile menu`.
 
 ### Task 7 (web): the theme in the menu
 
@@ -184,9 +184,9 @@ The copy is two keys of `localStorage`: `tonalli-theme` (the value) and `tonalli
 
 **Interfaces, consumes:** `currentTheme`, `subscribeTheme`, `chooseTheme` (Task 4).
 
-- [ ] **Step 1: failing tests:** `marks the current theme` (a radio group called "Tema": Claro, Oscuro, Sistema); `choosing "Oscuro" adds the class dark and leaves the menu open`; `tapping the chosen one again leaves it`; `if saving fails says "No se pudo guardar. Se aplicó solo en este dispositivo."`, in a `role="status"`, and it goes away with a choice that is saved; `works while the summary loads and when it failed`.
-- [ ] **Step 2:** run → FAIL. **Step 3:** implement with `ToggleGroup`, as `PeriodBar` does.
-- [ ] **Step 4:** checks, mutation, screenshots; the message has no board, so it is shown to Itzli. Commit `feat: choose the theme in the profile menu`.
+- [x] **Step 1: failing tests:** `marks the current theme` (a radio group called "Tema": Claro, Oscuro, Sistema); `choosing "Oscuro" adds the class dark and leaves the menu open`; `tapping the chosen one again leaves it`; `if saving fails says "No se pudo guardar. Se aplicó solo en este dispositivo."`, in a `role="status"`, and it goes away with a choice that is saved; `works while the summary loads and when it failed`.
+- [x] **Step 2:** run → FAIL. **Step 3:** implement with `ToggleGroup`, as `PeriodBar` does.
+- [x] **Step 4:** checks, mutation, screenshots; the message has no board, so it is shown to Itzli. Commit `feat: choose the theme in the profile menu`.
 
 ---
 
@@ -198,14 +198,14 @@ The copy is two keys of `localStorage`: `tonalli-theme` (the value) and `tonalli
 
 **Interfaces, produces:** `ReportCards({ report }: { report: Report })`. It uses `REPORT_GROUPS`, `REPORT_METRICS`, `formatChange`, `withUnit` and `NOTHING_TO_COMPARE` as they are.
 
-- [ ] **Step 1: failing tests:**
+- [x] **Step 1: failing tests:**
   - `four tables, one per group`, with the captions "Cuerpo: antes, ahora y cambio de cada dato" and so on, the headers Dato, Antes, Ahora and Cambio, and 5, 3, 3 and 2 rows.
   - The existing test of the 13 rows keeps **the same expected figures**: `figures('Peso')` is still `['82.3 kg', '80.9 kg', '−1.4 kg']`. Only the way to find the groups changes.
   - `the badge is the same with a rise, a fall and no change`: equal `className` in the three.
   - The tests of "Sin datos para comparar", other weeks and quick changes stay green.
-- [ ] **Step 2:** run → FAIL. **Step 3:** implement with shadcn `Table`, `Card` and `Badge` (`secondary`). Each metric is written once: phone and desktop are the same elements with other CSS, with the roles written as today. The skeleton has the shape of the cards.
-- [ ] **Step 4:** the back link: `has-[>svg]:px-1`, so its arrow starts at the edge of the title.
-- [ ] **Step 5:** checks, mutation (swap before and now), screenshots at 320, 390 and 1280. Commit `feat: show the report as one card per group`.
+- [x] **Step 2:** run → FAIL. **Step 3:** implement with shadcn `Table`, `Card` and `Badge` (`secondary`). Each metric is written once: phone and desktop are the same elements with other CSS, with the roles written as today. The skeleton has the shape of the cards.
+- [x] **Step 4:** the back link: `has-[>svg]:px-1`, so its arrow starts at the edge of the title.
+- [x] **Step 5:** checks, mutation (swap before and now), screenshots at 320, 390 and 1280. Commit `feat: show the report as one card per group`.
 
 ### Task 9 (web): "Inicio → fin", and long stage names
 
@@ -213,14 +213,14 @@ The copy is two keys of `localStorage`: `tonalli-theme` (the value) and `tonalli
 
 **Interfaces, consumes:** `startEnd` of Task 2, through the contract of Task 3.
 
-- [ ] **Step 1: failing tests:**
+- [x] **Step 1: failing tests:**
   - `between two stages each Cuerpo metric adds its start and end`: "antes 76.9 → 75.1" and "ahora 75.2 → 76.4", read as "76.9 a 75.1" by a screen reader, in a column called "Inicio y fin de cada etapa".
   - `a side without start and end is left out`; with neither there is no line; by period and against the first week there is no line, column or explanation.
   - `the explanation is said once`, with the text of design 7.3.
   - The test `a name of 60 characters fits in its list` changes on purpose: up to two lines, then cut. Two names that start the same and differ in the second line are both readable at 390.
   - `on choosing another stage its dates change at once, and its weeks wait for the report`: the old number of weeks never shows under the new name, and the line keeps its height.
-- [ ] **Step 2:** run → FAIL. **Step 3:** implement.
-- [ ] **Step 4:** checks, mutation (keep the old weeks), screenshots at 320, 390 and 1280. Commit `feat: show the start and end of each stage`.
+- [x] **Step 2:** run → FAIL. **Step 3:** implement.
+- [x] **Step 4:** checks, mutation (keep the old weeks), screenshots at 320, 390 and 1280. Commit `feat: show the start and end of each stage`.
 
 ---
 
@@ -247,15 +247,15 @@ export type PeriodData<T> = { kind: 'loading' } | { kind: 'error' } | { kind: 'r
 - The charts keep `animate` true while they are mounted, so new points would replay their entrance. The content gets `key={state.key}`: a new period mounts it again, when `useFirstTime` is already false.
 - While waiting, the selector has the new period and the content the old one. **Everything that describes the content takes its period from the data, not from the address**: the dates of `PeriodBar`, texts such as the name of the period, and `comparison`.
 
-- [ ] **Step 1: failing tests of the hook:**
+- [x] **Step 1: failing tests of the hook:**
   - `a new key keeps the data and waits`: `{ kind: 'ready', data: old, key: 'a', waiting: true }`, then the new data with `waiting: false`. It replaces the test "a new key loads again from loading".
   - `from loading or error, a new key starts from loading`; `retry starts from loading`; `an error after a new key is error`.
   - `only the last answer counts` and `reload` stay, and `reload` and `show` do not fade.
-- [ ] **Step 2: failing tests of `crossfade`:** without `startViewTransition` it updates at once; with reduced motion it does not call it; with it, `data-fade` is there during the transition and gone after, also if it is skipped.
-- [ ] **Step 3: failing tests of each screen:** `the old figures stay, in an area with aria-busy, until the new ones arrive`; `the compared dates change with the figures`; `the entrance does not run again`; `an error replaces the content and "Reintentar" shows the skeleton`.
-- [ ] **Step 4:** implement. After 300 ms of waiting the content dims to 60 % with a CSS delay, without a timer.
-- [ ] **Step 5: in a real browser,** at 390 and 1280: quick taps on three options during the fade (Review Focus 3), and "Todo" scrolled to the bottom, then a period without data (Review Focus 4). If the empty state is out of sight, scroll to the start of the content.
-- [ ] **Step 6:** checks, mutation (remove the `key`), a short recording and the dimmed state for Itzli, since it has no board. Commit `feat: crossfade the screens when the period changes`.
+- [x] **Step 2: failing tests of `crossfade`:** without `startViewTransition` it updates at once; with reduced motion it does not call it; with it, `data-fade` is there during the transition and gone after, also if it is skipped.
+- [x] **Step 3: failing tests of each screen:** `the old figures stay, in an area with aria-busy, until the new ones arrive`; `the compared dates change with the figures`; `the entrance does not run again`; `an error replaces the content and "Reintentar" shows the skeleton`.
+- [x] **Step 4:** implement. After 300 ms of waiting the content dims to 60 % with a CSS delay, without a timer.
+- [x] **Step 5: in a real browser,** at 390 and 1280: quick taps on three options during the fade (Review Focus 3), and "Todo" scrolled to the bottom, then a period without data (Review Focus 4). If the empty state is out of sight, scroll to the start of the content.
+- [x] **Step 6:** checks, mutation (remove the `key`), a short recording and the dimmed state for Itzli, since it has no board. Commit `feat: crossfade the screens when the period changes`.
 
 If the PR passes 300 lines, split it: hook, `crossfade` and Informe first; the other three screens after.
 
@@ -265,8 +265,8 @@ If the PR passes 300 lines, split it: hook, `crossfade` and Informe first; the o
 
 Ejercicio has its own loader because its title and records stay while the charts load. Keep that; only the charts change.
 
-- [ ] **Step 1: failing tests:** `the charts of the old period stay, with aria-busy, until the new ones arrive`; `the text without sessions names the period of the data, not the one just chosen`; `going to another exercise starts from the skeleton`; `an unknown exercise still says so`.
-- [ ] **Step 2:** implement with `crossfade`, replacing the loader with `usePeriodData` only if the "not found" case and the title keep working with it. Checks, mutation, commit `feat: crossfade the charts of an exercise`.
+- [x] **Step 1: failing tests:** `the charts of the old period stay, with aria-busy, until the new ones arrive`; `the text without sessions names the period of the data, not the one just chosen`; `going to another exercise starts from the skeleton`; `an unknown exercise still says so`.
+- [x] **Step 2:** implement with `crossfade`, replacing the loader with `usePeriodData` only if the "not found" case and the title keep working with it. Checks, mutation, commit `feat: crossfade the charts of an exercise`.
 
 ---
 
@@ -284,14 +284,14 @@ export function placeLabel(...): Label;                                         
 export function namedWeeks(count: number, weekWidth: number, longestDate: number): number[];     // longestDate in characters
 ```
 
-- [ ] **Step 1: failing tests:**
+- [x] **Step 1: failing tests:**
   - `without a free place findPlace is null`; the tests of `placeLabel` do not change, because the limit's label is always written.
   - `"Donde sueles estar" is not written when the line crosses every place`, and is when one is free.
   - `the name of a gap is written only if it fits in its hatch`: a gap as wide as the text, and one a pixel narrower. The tooltip and the description still have it.
   - `two dates never touch`: for 5 to 265 weeks and plots of 230 to 330 px, with dates of 6 and 8 characters, the drawn boxes, with their real anchors, are at least 4 px apart; the first and the last week always have theirs; never more than 4, except when every week has room.
   - `the loading cards are not wider than the screen`: `grid-cols-1` in the grid; the two title blocks have `gap-4`.
-- [ ] **Step 2:** run → FAIL. **Step 3:** implement. As many dates as fit up to 4, with 1.5 widths of the longest date plus 6 px between weeks; `lg:gap-3` in the column of `PeriodBar`.
-- [ ] **Step 4:** check Actividad, Entrenos and Composición too: they share `PeriodBar` and `WeeklyLine`. Checks, one mutation per rule, before and after at 320, 390 and 1280. Commit `fix: keep the texts of Cuerpo from touching`.
+- [x] **Step 2:** run → FAIL. **Step 3:** implement. As many dates as fit up to 4, with 1.5 widths of the longest date plus 6 px between weeks; `lg:gap-3` in the column of `PeriodBar`.
+- [x] **Step 4:** check Actividad, Entrenos and Composición too: they share `PeriodBar` and `WeeklyLine`. Checks, one mutation per rule, before and after at 320, 390 and 1280. Commit `fix: keep the texts of Cuerpo from touching`.
 
 If the PR passes 250 lines, split the charts from the layout.
 
@@ -301,21 +301,59 @@ If the PR passes 250 lines, split the charts from the layout.
 
 **Files:** create `e2e/profile.spec.ts`; modify `e2e/period.spec.ts`. Local only, made-up seed.
 
-- [ ] `the chosen theme survives a reload`: choose "Oscuro", reload, and `<html>` has the class `dark` **before the app's script runs** (block it with `page.route`).
-- [ ] `the menu shows the stored data and signs out`: the counts equal those of `e2e/seed.sql`.
-- [ ] `changing the period keeps the content`: with a slow answer, the old figure is visible, and the skeleton never shows.
-- [ ] With `reducedMotion: 'reduce'`, `document.getAnimations()` is empty after changing the period.
-- [ ] Commit `test: cover the profile menu, the theme and the crossfade`.
+- [x] `the chosen theme survives a reload`: choose "Oscuro", reload, and `<html>` has the class `dark` **before the app's script runs** (block it with `page.route`).
+- [x] `the menu shows the stored data and signs out`: the counts equal those of `e2e/seed.sql`.
+- [x] `changing the period keeps the content`: with a slow answer, the old figure is visible, and the skeleton never shows.
+- [x] With `reducedMotion: 'reduce'`, `document.getAnimations()` is empty after changing the period.
+- [x] Commit `test: cover the profile menu, the theme and the crossfade`.
 
 ## Task 14: to production, and close stage 1
 
-- [ ] **Step 1:** a review of the whole branch in each repo, against the design, and the complete checks. Fix before the final PRs.
-- [ ] **Step 2 (Itzli):** merge the API's PR. Check `/health`, `/data` without a session (401) and that the live web works as before.
-- [ ] **Step 3 (Itzli):** merge the web's PR. The web's contract must match production.
+- [x] **Step 1:** a review of the whole branch in each repo, against the design, and the complete checks. Fix before the final PRs.
+- [x] **Step 2 (Itzli):** merge the API's PR. Check `/health`, `/data` without a session (401) and that the live web works as before.
+  *Done 2026-12-22 (tonalli-api#124): `/health` answers, and `/data` and `/report` answer 401 without a session.*
+- [x] **Step 3 (Itzli):** merge the web's PR. The web's contract must match production.
+  *Done 2026-12-22 (tonalli-web#92): the new version is live, with the theme script in its `<head>`, and the login loads. The screens with a session are Step 4.*
 - [ ] **Step 4 (with Itzli):** on the iPhone and on the computer, the six points of "Done means" (design 1). The counts are compared with a read-only SQL query outside the repo, and are not written down anywhere public.
+  *Pending. On the iPhone, also: quick taps on the period selector during the fade, "Antes" visible in Informe, one card with VoiceOver, and the hidden "Cerrar" of the menu.*
 - [ ] **Step 5:** close: roadmap, both READMEs, the learning note, the screenshots in `posts/`, and "What changed while building it" at the end of this plan.
+  *The documents are done; the README of the web was already right after tonalli-web#91. Still to check: that `posts/` has the images of every phase.*
 
 ---
+
+## What changed while building it
+
+**Added**
+
+- **A tap during the fade had to be rescued** (Task 10, tonalli-web#86). While the page fades, the browser gives every tap to `<html>`, so the second of two quick choices was lost, in Chromium and in WebKit. `src/tap-through-fade.ts` ends the fade and gives the click to its element.
+- **No fade with something open.** A press inside an open dialog fell outside it and closed it, and the typed dates were lost (Task 11, tonalli-web#87). The profile menu on desktop had the same problem, seen in the review of Task 11 and fixed at the end (tonalli-web#90).
+- **No fade during a section change** (Task 10). It would cut the transition of the router and leave an error that nobody handles.
+- **What stays outside the content dims too:** the compared dates and the lines of Actividad. They describe the old figures, so they must not look new.
+- **The error state of `usePeriodData` carries its cause** (Task 11), so Ejercicio can still say that an exercise does not exist.
+
+**Different from the text of the tasks**
+
+- **Entrenos does not scroll after a period without data** (Task 10, Step 5). Its sessions stay in view, so there is no blank area, and a scroll would move someone who is reading them.
+- **Only the skeleton of Cuerpo has `grid-cols-1`** (Task 12). In the loaded screen, the same class cut the figures of "Último análisis" at 320 px.
+- **Fewer dates in some charts** (Task 12). With the room that the task asks for, a 7 d chart can go from five dates to three on a phone. When every week fits, every week has its date, in any period.
+- **The first-week option takes up to four lines** (tonalli-web#90). With a 20 px font at 375 px it needs the four, measured.
+- **The tests of the four screens in Task 10 were written after the code,** so they never failed first. The mutation checks show that they can fail.
+
+**How it was done**
+
+- The tasks ran one at a time, in order, although the plan allowed some in parallel. It avoided conflicts in `openapi.json` and in the shared screens.
+- Task 10 was one PR, over the 300 lines, with its commits split where the plan split the PR: the new type of the hook touches the four screens.
+- The changes to the M7 and Horizonte 2 designs went in one PR of documents in this repo (#122), not in the PRs of the web.
+- The screenshots are not in the PRs. They are in the private folder.
+- Claude reviewed and merged the partial PRs. The two final ones were merged by Claude too, when Itzli asked for it.
+
+**Known limits, accepted**
+
+- A mouse press that opens a list during the fade is lost. A dialog opened with the keyboard while a fade is already running is not protected.
+- Two open tabs do not tell each other about a change of theme, and a save that never answers holds the next ones until the page is loaded again.
+- Crossing `lg` with the menu open closes it, and the focus is not given back to the button.
+
+In all, 4 PRs into `feat/polish` in the API, 13 in the web, and the 2 final ones.
 
 ## Where each part of the design is
 

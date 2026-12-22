@@ -129,7 +129,7 @@ One curve for everything: `cubic-bezier(.22, 1, .36, 1)`, with no bounce.
 
 The approved spec also gives times for a separate weight line (700 ms, from 150 ms) and its last point (150 ms, from 800 ms). Inicio no longer has that chart; Cuerpo uses them.
 
-**The period crossfade** (`2026-12-22-polish-design.md`, section 8) uses the same curve. The old content stays until the answer arrives, and dims if that takes more than 300 ms (with reduced motion, in one step). The new content comes in at once, with no fade, with `prefers-reduced-motion: reduce`, during a section change, while a dialog or a list is open, and in a browser without View Transitions. An error also replaces the content with no fade. A tap during the fade ends it and reaches its element; a press that acts before the tap ends, such as a mouse opening a list, is still lost.
+**The period crossfade** (`2026-12-22-polish-design.md`, section 8) uses the same curve. The old content stays until the answer arrives, and dims if that takes more than 300 ms (with reduced motion, in one step). The new content comes in at once, with no fade, with `prefers-reduced-motion: reduce`, during a section change, while a dialog, a list or the profile menu is open, and in a browser without View Transitions. An error also replaces the content with no fade. A tap during the fade ends it and reaches its element; a press that acts before the tap ends, such as a mouse opening a list, is still lost.
 
 **The sequence does not run:**
 
