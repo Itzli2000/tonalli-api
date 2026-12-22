@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
-| **Version** | v1.8 |
+| **Version** | v1.10 |
 | **Updated** | 2026-12-22 |
 | **Reviewer** | Itzli Molina (product, frontend and backend) |
 
@@ -107,7 +107,7 @@ There are five screens, in a bottom bar: **Home, Body, Activity, Workouts and Se
 - [ ] Periods: 7 days, 30 days, 90 days (the default), this year, all time and custom range. The charts of Exercise follow the period too, without comparison; its records and the list of workouts do not.
 - [ ] Comparison is off by default *(changed 2026-12-21, before: on)*. Turned on, each card shows before, now and change. 7, 30 and 90 days and a custom range compare their average with the one of the previous period; this year and all time compare their first week with data with the last one.
 - [ ] Comparisons use complete weeks, Monday to Sunday: 90 days are 13 weeks and 30 days are 4. Workouts and sets are weekly averages.
-- [ ] A report on its own screen, always one tap away from Body, Activity and Workouts, compares 10 metrics by period, or two stages, or a stage with its own first week *(changed 2026-12-21, before: a period could also be compared with another range or with a stage)*.
+- [ ] A report on its own screen, always one tap away from Body, Activity and Workouts, compares 13 metrics by period, or two stages, or a stage with its own first week *(changed 2026-12-21, before: a period could also be compared with another range or with a stage; changed 2026-12-22, before: 10 metrics)*. The three new ones are muscle mass, fat mass and visceral fat.
 - [ ] The change is the difference of the two figures as shown, without red or green. Body fat changes in points.
 - [ ] The chosen period is kept when switching screens.
 
@@ -240,6 +240,7 @@ By sessions, not by dates (detail in `docs/roadmap.md`): PRD approved; wireframe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.10 | 2026-12-22 | Itzli with Claude | M8 is live: the report compares 13 metrics, not 10. The version in the header now matches this table |
 | v1.9 | 2026-12-22 | Itzli with Claude | M8 design, D12: the scale's extra metrics also show their change since about 30 days before |
 | v1.8 | 2026-12-22 | Itzli with Claude | M8 design (`2026-12-22-m8-design.md`): the weight limit alert can be closed and comes back the next week if it is still active |
 | v1.7 | 2026-12-21 | Itzli with Claude | M7 design (`2026-12-21-m7-design.md`), approved by Itzli: comparison off by default, with complete weeks and a rule for enough data; the report by periods or stages replaces comparing a period with another range or a stage; stages in one color |

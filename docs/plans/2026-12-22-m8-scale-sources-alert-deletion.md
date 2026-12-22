@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status:** the design is approved (2026-12-22). This plan is not approved yet. The boards **B1 to B5** of Task 0 block only the screen tasks that name them.
+> **Status:** the design and the boards **B1 to B5** are approved (2026-12-22). **M8 closed on 2026-12-22:** it is live and checked with real data. Where a task says something else than the design, the design wins; the differences are in "What changed while building it", at the end.
 
 **Goal:** close version 1: upload the scale CSV from Ajustes, show body composition and the latest analysis in Cuerpo, add three rows to the Informe, show the state of each source, warn when the weekly weight stays above the limit, and delete all the health data on request.
 
@@ -102,15 +102,15 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - `INSERT_DAYS` adds a block `scale` with rule 1 over `renpho_measurements`, by the local day of `measured_at` (the table has no `local_day`): the first `muscle_mass_kg` and `visceral_fat` before 12:00. `fat_mass_kg = round(weight_kg × body_fat_pct / 100, 2)` from the `body` block (D1); `null` if either is missing.
 - `rebuildAll`'s first-day query adds `renpho_measurements` (design 5.4, step 4).
 
-- [ ] **Step 1: Failing e2e tests** in `test/daily-rebuild.e2e-spec.ts`, made-up values:
+- [x] **Step 1: Failing e2e tests** in `test/daily-rebuild.e2e-spec.ts`, made-up values:
   - Two scale weigh-ins on one day, at 06:00 and 19:00 local → the morning one in `muscle_mass_kg` and `visceral_fat`.
   - One at 11:59:59 and one at 12:00:00 only → the first; only one at 12:00:00 → `null` (Review Focus 3).
   - One at 23:30 local, stored as the next day in UTC → its local day (Review Focus 3).
   - Weight 90 and body fat 25 on the same morning → `fat_mass_kg` 22.5; weight without body fat → `null`.
   - A user whose only data is a scale weigh-in → the rebuild starts on that day.
   - The other columns of an existing day do not change.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (take the last weigh-in of the morning), the migration down and up, all checks.
-- [ ] **Step 5: PR** `feat: add the scale table and its daily columns`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (take the last weigh-in of the morning), the migration down and up, all checks.
+- [x] **Step 5: PR** `feat: add the scale table and its daily columns`.
 
 ### Task 2 (API): read the CSV, by header name
 
@@ -138,7 +138,7 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - `rowsRead` counts the data rows; a blank line is not a row. A row is skipped when its date or time is bad **or when none of the 7 values is usable**, so every row read is skipped, stored or a duplicate (the example of design 5.4 adds up). Rows with the same instant become one weigh-in: the first usable value of each metric wins, and each extra row counts in `repeatedRows`.
 - A missing `Fecha`, `Hora` or any of the 7 headers → `InvalidRenphoCsvError` with all the missing ones. A leading BOM and CRLF are accepted.
 
-- [ ] **Step 1: Failing tests**, with `test/fixtures/renpho-csv.ts` building made-up files (`renphoCsv(rows, { headers?, lineEnd?, bom? })`):
+- [x] **Step 1: Failing tests**, with `test/fixtures/renpho-csv.ts` building made-up files (`renphoCsv(rows, { headers?, lineEnd?, bom? })`):
   - Every header of design 5.2 maps to its metric; the invented columns and weight and body fat are ignored (rule 9).
   - The same rows with the columns in another order → the same result. With BOM, CRLF and a blank last line → the same result (Review Focus 1).
   - `--`, empty and `abc` in one metric → that metric is missing and the others stay. A value one step outside each range → missing; each end → kept.
@@ -146,8 +146,8 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
   - Two rows with the same date and time → one weigh-in and `repeatedRows: 1`.
   - Missing `Hora` and `Masa ósea(kg)` → the error names both.
   - `fromMexicoCityLocal('2026-03-10', '23:30:00')` → `2026-03-11T05:30:00Z`; a date of 2022 before the end of daylight saving time → offset −5.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement, with no CSV library: the format is plain (design 5.1); quoted fields are read if they come. **Step 4:** mutation check (find a column by its position), all checks, 100% branches in `renpho-csv.ts`.
-- [ ] **Step 5: PR** `feat: read the scale csv by header name`.
+- [x] **Step 2:** watch them fail. **Step 3:** implement, with no CSV library: the format is plain (design 5.1); quoted fields are read if they come. **Step 4:** mutation check (find a column by its position), all checks, 100% branches in `renpho-csv.ts`.
+- [x] **Step 5: PR** `feat: read the scale csv by header name`.
 
 ### Task 3 (API): `POST /renpho/csv`
 
@@ -168,7 +168,7 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - Status: success → `source_status` of `renpho` with `last_data_at = now()` and `last_error = NULL`; a failure → `last_error = 'INVALID_PAYLOAD'` (or `'INTERNAL'`) and `last_error_at = now()`.
 - The rows go in one transaction with `processed_at` and the status. The rebuild runs after the commit with `refresh(userId, { changed: true })`, as every ingestion does; it never throws, and a failed rebuild is recovered by the next one.
 
-- [ ] **Step 1: Failing e2e tests** with made-up files:
+- [x] **Step 1: Failing e2e tests** with made-up files:
   - Upload → 200 with the counts and dates of the fixture; `renpho_measurements` has its values; `daily_summary` has the new columns.
   - The same file again → `duplicateFile: true`, nothing new.
   - A newer file that overlaps → the known weigh-ins in `duplicate`, the new ones in `stored`.
@@ -176,8 +176,8 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
   - 2 MB + 1 byte → 413 `PAYLOAD_TOO_LARGE` in the API's shape; bytes that are not UTF-8 → 422 (Review Focus 2). No file, two files, another field name → 422.
   - A good upload after a failed one clears `last_error`.
   - No session → 401. Wrong `Origin` → 403. Another user never sees the rows.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count a weigh-in once per value, not once per instant), all checks.
-- [ ] **Step 5: PR** `feat: upload the scale csv`. If it passes the size limit, split it: the interceptor and the errors, then the route.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (count a weigh-in once per value, not once per instant), all checks.
+- [x] **Step 5: PR** `feat: upload the scale csv`. If it passes the size limit, split it: the interceptor and the errors, then the route.
 
 ---
 
@@ -205,9 +205,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - `isStaleOnHome` is exactly today's rule of `HomeService.staleSources`: Health with `lastDataAt` older than 36 h, Hevy with an error or no run in 24 h, never the scale (D7). `/home` keeps its answer; `HEVY_FAILING` stays for `/training`.
 - `GET /sources` → `SourceDto[]`, always the three, in the order health, hevy, renpho: `{ source, lastDataAt, lastRunAt, lastErrorAt, state, lastMeasuredAt? }`. `lastMeasuredAt` only in the scale: its latest `measured_at`, `null` without any.
 
-- [ ] **Step 1: Failing tests:** each source exactly at its limit and one minute past it; an error newer and older than the last data (both `error`: success clears it); every field `null` → `never`; `isStaleOnHome` never takes the scale. E2E: a user without rows → three `never`; the scale with an upload of 46 days ago → `behind` with `lastMeasuredAt`; another user's rows never; no session → 401. Every test of `/home` passes unchanged.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (judge Hevy by `lastDataAt`), all checks, 100% branches in `source-state.ts`.
-- [ ] **Step 5: PR** `feat: serve the state of each source`.
+- [x] **Step 1: Failing tests:** each source exactly at its limit and one minute past it; an error newer and older than the last data (both `error`: success clears it); every field `null` → `never`; `isStaleOnHome` never takes the scale. E2E: a user without rows → three `never`; the scale with an upload of 46 days ago → `behind` with `lastMeasuredAt`; another user's rows never; no session → 401. Every test of `/home` passes unchanged.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (judge Hevy by `lastDataAt`), all checks, 100% branches in `source-state.ts`.
+- [x] **Step 5: PR** `feat: serve the state of each source`.
 
 ### Task 5 (API): the weight limit alert, and its weeks in the settings
 
@@ -223,9 +223,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
   - From the latest week with weigh-ins backwards, weeks without weigh-ins are skipped and the first week at or under the limit ends the streak. With a streak of `alertWeeks` or more → `weeksAbove` is the streak and `since` the Monday of its first week. `null` without a limit.
 - `HomeService.home` reads the weight of every day up to `asOf` for the alert, in its own query: the streak may be longer than the 17 weeks it reads today.
 
-- [ ] **Step 1: Failing tests:** 3 weeks above → alert, `since` on the Monday of the first; 2 → `null`; above, empty, above, above → 3 (the empty week neither counts nor breaks); above, below, above, above → `null` with 3 weeks needed; a week of 80.04 with limit 80.0 → not above, 80.06 → above; the current week, incomplete, never counts; `alertWeeks` 2 and 8; no limit → `null`. Settings: `alertWeeks` 1, 9, 2.5 and `"3"` → 422; 2 and 8 → 200; missing → unchanged; `GET` without a saved row → 3. `/home`: `weightAlert` with the made-up streak; every other test passes unchanged.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (an empty week breaks the streak), all checks, 100% branches in `weight-alert.ts`.
-- [ ] **Step 5: PR** `feat: warn when the weekly weight stays above the limit`.
+- [x] **Step 1: Failing tests:** 3 weeks above → alert, `since` on the Monday of the first; 2 → `null`; above, empty, above, above → 3 (the empty week neither counts nor breaks); above, below, above, above → `null` with 3 weeks needed; a week of 80.04 with limit 80.0 → not above, 80.06 → above; the current week, incomplete, never counts; `alertWeeks` 2 and 8; no limit → `null`. Settings: `alertWeeks` 1, 9, 2.5 and `"3"` → 422; 2 and 8 → 200; missing → unchanged; `GET` without a saved row → 3. `/home`: `weightAlert` with the made-up streak; every other test passes unchanged.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (an empty week breaks the streak), all checks, 100% branches in `weight-alert.ts`.
+- [x] **Step 5: PR** `feat: warn when the weekly weight stays above the limit`.
 
 ### Task 6 (API): body composition in `/body`
 
@@ -239,9 +239,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - `BodyDto.comparison` keeps comparing only weight and body fat, so its ranges do not move.
 - `firstDay(…, 'body')` also counts a day with `muscle_mass_kg`.
 
-- [ ] **Step 1: Failing tests:** the new entries of `DAY_METRICS`. E2E: a made-up history where muscle mass starts in the middle of `all` → its series is `null` before and has values after, and fat mass covers the whole period; with `compare=previous`, both comparisons, and `comparison` the same as without composition; a user without scale data → `muscleMass` with every figure `null`; every existing test passes unchanged.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (`minDays: 4` for muscle mass), all checks.
-- [ ] **Step 5: PR** `feat: add body composition to body`.
+- [x] **Step 1: Failing tests:** the new entries of `DAY_METRICS`. E2E: a made-up history where muscle mass starts in the middle of `all` → its series is `null` before and has values after, and fat mass covers the whole period; with `compare=previous`, both comparisons, and `comparison` the same as without composition; a user without scale data → `muscleMass` with every figure `null`; every existing test passes unchanged.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (`minDays: 4` for muscle mass), all checks.
+- [x] **Step 5: PR** `feat: add body composition to body`.
 
 ### Task 7 (API): "Último análisis" in `/body`
 
@@ -255,9 +255,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - Produces, in `src/reports/scale-latest.ts`: `scaleLatest(db: DataSource, userId: string, asOf: string): Promise<ScaleLatestDto | null>`. It reads the morning value of each metric per local day from `renpho_measurements` (rule 1, the same condition as `rebuildDays`) up to `asOf`, and `source_status.last_data_at` of the scale.
 - `BodyDto.scaleLatest: ScaleLatestDto | null`, `null` without any scale row: `{ uploadedAt: Date | null; lastMeasuredAt: Date; metrics: ScaleMetricDto[] }`, the 7 in the order of `RENPHO_METRICS`, each `{ key, value, day, change, previousDay }`. Decimals: 0 for BMR and metabolic age, 1 for the rest. It does not depend on the period.
 
-- [ ] **Step 1: Failing tests:** 30 days before exists → it; 28 and 33 → 28; 29 and 31 → 29; only 10 days before → no change; equal figures → 0, never −0. E2E: an evening weigh-in after the morning one does not become the latest; a metric with `--` in the last file keeps its own latest day; the same in every period; `null` before any upload.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (the latest of any hour, not of the morning), all checks.
-- [ ] **Step 5: PR** `feat: add the latest scale analysis to body`.
+- [x] **Step 1: Failing tests:** 30 days before exists → it; 28 and 33 → 28; 29 and 31 → 29; only 10 days before → no change; equal figures → 0, never −0. E2E: an evening weigh-in after the morning one does not become the latest; a metric with `--` in the last file keeps its own latest day; the same in every period; `null` before any upload.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (the latest of any hour, not of the morning), all checks.
+- [x] **Step 5: PR** `feat: add the latest scale analysis to body`.
 
 ### Task 8 (API): three rows in the report
 
@@ -268,9 +268,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - Consumes: Tasks 1 and 6 (`DAY_METRICS`).
 - Produces: `REPORT_METRICS` gains `muscleMass`, `fatMass` and `visceralFat`, right after `bodyFat`: 13 metrics. The query reads the three columns. The old web ignores keys it does not know (`ReportTable` walks its own groups).
 
-- [ ] **Step 1: Failing e2e tests:** the 13 keys in order, also without data; **in every period and between two stages, a made-up history gives the three figures computed by hand in the test** (design 9), and the muscle row equals `/body` with `compare=previous`; without scale data in a range → `no_data_to_compare` for muscle mass and visceral fat while fat mass compares.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (fat mass from the evening weigh-in), all checks.
-- [ ] **Step 5: PR** `feat: add muscle, fat mass and visceral fat to the report`.
+- [x] **Step 1: Failing e2e tests:** the 13 keys in order, also without data; **in every period and between two stages, a made-up history gives the three figures computed by hand in the test** (design 9), and the muscle row equals `/body` with `compare=previous`; without scale data in a range → `no_data_to_compare` for muscle mass and visceral fat while fat mass compares.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (fat mass from the evening weigh-in), all checks.
+- [x] **Step 5: PR** `feat: add muscle, fat mass and visceral fat to the report`.
 
 ### Task 9 (API): `DELETE /data`
 
@@ -283,9 +283,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - Produces: `parseConfirmation(body: unknown): void`, which throws `ApiError('CONFIRMATION_REQUIRED', 400)` unless the body is exactly `{ "confirm": "BORRAR TODO" }` (D9). `DataDeletionService.deleteAll(userId: string): Promise<void>`. `DELETE /data` → 204.
 - One transaction that first takes the lock of the rebuild (`pg_advisory_xact_lock(hashtext('daily-rebuild:' || user_id))`), so a rebuild running at the same time cannot write old days back. Then it deletes the user's rows in the tables of design 7, clean ones before `raw_payloads`. It keeps `users`, `user_sessions`, `user_settings`, `stages`, `hevy_connections` and `exercise_templates`.
 
-- [ ] **Step 1: Failing tests:** `parseConfirmation` with `borrar todo`, `BORRAR TODO ` with a space, an extra field, no body and an array → 400. E2E: with rows in every table, for this user and another one → after the call, none of this user's rows in the eight tables of design 7 (workout exercises and sets go with their workouts), and every row of the other user and every kept table as before; the session still works; a rebuild right after writes no day; the call twice → 204 both times. Wrong confirmation → 400 and nothing deleted. No session → 401. Wrong `Origin` → 403.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (forget `raw_payloads`), all checks.
-- [ ] **Step 5: PR** `feat: delete all the health data of the user`.
+- [x] **Step 1: Failing tests:** `parseConfirmation` with `borrar todo`, `BORRAR TODO ` with a space, an extra field, no body and an array → 400. E2E: with rows in every table, for this user and another one → after the call, none of this user's rows in the eight tables of design 7 (workout exercises and sets go with their workouts), and every row of the other user and every kept table as before; the session still works; a rebuild right after writes no day; the call twice → 204 both times. Wrong confirmation → 400 and nothing deleted. No session → 401. Wrong `Origin` → 403.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** mutation check (forget `raw_payloads`), all checks.
+- [x] **Step 5: PR** `feat: delete all the health data of the user`.
 
 ---
 
@@ -302,9 +302,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - Produces: `getSources(baseUrl = apiUrl): Promise<Source[]>`; `uploadRenphoCsv(file: File, baseUrl = apiUrl): Promise<RenphoUpload>`, a `FormData` with the field `file` and no `Content-Type` of its own; `deleteHealthData(baseUrl = apiUrl): Promise<void>`, which sends `{ confirm: 'BORRAR TODO' }` with `Content-Type: application/json` and accepts a 204. `ApiCallError` gains `details?: string[]`, filled only when it comes.
 - The made-up fixtures of `src/test/` gain `composition`, `scaleLatest`, `weightAlert` and the three report rows, with invented values.
 
-- [ ] **Step 1: Failing tests:** the upload sends `POST /renpho/csv` with the file under `file`; a 413 and a 422 with `details` become `ApiCallError` with their code and details; the deletion sends the exact confirmation and resolves on 204; `getSources` keeps the order of the API.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, with `pnpm verify:contract`.
-- [ ] **Step 5: PR** `feat: read the sources, upload and delete routes`.
+- [x] **Step 1: Failing tests:** the upload sends `POST /renpho/csv` with the file under `file`; a 413 and a 422 with `details` become `ApiCallError` with their code and details; the deletion sends the exact confirmation and resolves on 204; `getSources` keeps the order of the API.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, with `pnpm verify:contract`.
+- [x] **Step 5: PR** `feat: read the sources, upload and delete routes`.
 
 ### Task 11 (web): "Fuentes" in Ajustes, with "Subir CSV"
 
@@ -320,9 +320,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - Errors in words: `PAYLOAD_TOO_LARGE` → "El archivo pesa más de 2 MB."; `INVALID_PAYLOAD` with `details` → "Al archivo le faltan columnas: …"; without them → "No reconocemos el archivo. Exporta el CSV de la báscula en español."; anything else → "No se pudo subir. Intenta de nuevo.".
 - The input accepts `.csv,text/csv`. After a good upload the card loads the sources again.
 
-- [ ] **Step 1: Failing tests:** the three rows with their date ("hace 2 h") and state; "Sin datos todavía" for `never`; loading and error with "Reintentar"; uploading shows a spinner on the button and the rest of Ajustes stays usable; **two quick taps send one upload** (Review Focus 4); the summary in its forms; each error under the scale row (Review Focus 2); choosing the same file again uploads it again; the card goes where B3 puts it, and `HealthStatus` stays.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots against B3.
-- [ ] **Step 5: PR** `feat: show the sources and upload the scale csv`.
+- [x] **Step 1: Failing tests:** the three rows with their date ("hace 2 h") and state; "Sin datos todavía" for `never`; loading and error with "Reintentar"; uploading shows a spinner on the button and the rest of Ajustes stays usable; **two quick taps send one upload** (Review Focus 4); the summary in its forms; each error under the scale row (Review Focus 2); choosing the same file again uploads it again; the card goes where B3 puts it, and `HealthStatus` stays.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots against B3.
+- [x] **Step 5: PR** `feat: show the sources and upload the scale csv`.
 
 ### Task 12 (web): "Semanas para la alerta"
 
@@ -335,9 +335,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - Consumes: `UserSettings.alertWeeks`.
 - Produces: a field `alertWeeks` in `FIELDS`, label "Semanas para la alerta", `inputMode: 'numeric'`, next to the weight limit.
 
-- [ ] **Step 1: Failing tests:** it shows the saved value; 1, 9 and 2.5 are refused before sending, with the message of a value out of range; 2 and 8 are saved with the other goals; only the fields that changed are sent.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots against B3, at 320 px too.
-- [ ] **Step 5: PR** `feat: choose the weeks of the weight alert`.
+- [x] **Step 1: Failing tests:** it shows the saved value; 1, 9 and 2.5 are refused before sending, with the message of a value out of range; 2 and 8 are saved with the other goals; only the fields that changed are sent.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots against B3, at 320 px too.
+- [x] **Step 5: PR** `feat: choose the weeks of the weight alert`.
 
 ### Task 13 (web): "Borrar datos de salud"
 
@@ -351,9 +351,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - Consumes: `deleteHealthData`; shadcn `alert-dialog`, `input`, `label`.
 - Produces: `DeleteDataSettings({ onDeleted }: { onDeleted?: () => void })`. The dialog lists what is deleted and what is kept (design 7), says that the history imports come back only by running them again by hand (decision 10), that Health Auto Export keeps sending and Hevy brings its history back unless it is disconnected first (design 10), and has the field "Escribe BORRAR TODO para confirmar".
 
-- [ ] **Step 1: Failing tests:** the button is disabled until the text is exactly `BORRAR TODO`, and with `borrar todo`; the focus starts on "Cancelar"; **two quick taps send one request** (Review Focus 4); while it runs, neither button works; done → the dialog closes, a line says that the data was deleted, and `onDeleted` reloads the sources; an error keeps the dialog open with the text written and says it in words.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, by keyboard, and screenshots against B4.
-- [ ] **Step 5: PR** `feat: delete all the health data from ajustes`.
+- [x] **Step 1: Failing tests:** the button is disabled until the text is exactly `BORRAR TODO`, and with `borrar todo`; the focus starts on "Cancelar"; **two quick taps send one request** (Review Focus 4); while it runs, neither button works; done → the dialog closes, a line says that the data was deleted, and `onDeleted` reloads the sources; an error keeps the dialog open with the text written and says it in words.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks, by keyboard, and screenshots against B4.
+- [x] **Step 5: PR** `feat: delete all the health data from ajustes`.
 
 ---
 
@@ -372,9 +372,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - Produces: `isAlertClosed(now: Date, storage?: Storage): boolean` and `closeAlert(now: Date, storage?: Storage): void`, under the key `tonalli:weight-alert-closed`, whose value is the Monday of the current week in Mexico City (D8). `WeightAlertBanner({ alert, now? })`, above everything, with the text of design 6.5: "Tu promedio semanal lleva {weeksAbove} semanas arriba de tu límite. Revisa tu plan con tu médico." and a close button "Cerrar aviso".
 - Storage that fails (private mode) → the alert shows and closing only hides it until the next load.
 
-- [ ] **Step 1: Failing tests:** `null` → nothing; an alert → the banner first, before the marks of the sources; closing it hides it and stores the week; the next load in the same week → hidden; **closed on Sunday at 23:00 Mexico City → still hidden on that Sunday at 23:59, shown on Monday at 00:01 Mexico City** (Review Focus 5); the stale source mark keeps working from `staleSources`; no figure other than the weeks.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots against B5, both themes, 320 px.
-- [ ] **Step 5: PR** `feat: show the weight alert in inicio`.
+- [x] **Step 1: Failing tests:** `null` → nothing; an alert → the banner first, before the marks of the sources; closing it hides it and stores the week; the next load in the same week → hidden; **closed on Sunday at 23:00 Mexico City → still hidden on that Sunday at 23:59, shown on Monday at 00:01 Mexico City** (Review Focus 5); the stale source mark keeps working from `staleSources`; no figure other than the weeks.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots against B5, both themes, 320 px.
+- [x] **Step 5: PR** `feat: show the weight alert in inicio`.
 
 ### Task 15 (web): "Composición" in Cuerpo
 
@@ -388,9 +388,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - Consumes: `Body['composition']`, `Body['stages']`, `Body['scaleLatest']` (only to know whether there was an upload), `ComparisonFigures`, `StageBands`, `placeStages`, `useKeepPeriod`.
 - Produces: `CompositionLines({ fatMass: Series; muscleMass: Series; stages; animate })`, two weekly lines on one scale in kg, in shadcn `Chart`, each drawn only where it has data, with how they are told apart as B1 decides. `CompositionCard({ composition, stages, comparisonKind, asOf, uploaded, animate })`, after the body fat card.
 
-- [ ] **Step 1: Failing tests:** the headline with the change of each; muscle only in the last weeks → its line starts there and fat mass is whole; before any upload → "Sube tu CSV de la báscula en Ajustes" with a link that keeps the period, and no chart of muscle; "Comparar" → the figures of both under the chart; the stage bands as in the weight card; `aria-label` names both lines; the card keeps the height of its row at 1280 px.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots against B1 in 30 d, 90 d and Todo.
-- [ ] **Step 5: PR** `feat: show body composition in cuerpo`.
+- [x] **Step 1: Failing tests:** the headline with the change of each; muscle only in the last weeks → its line starts there and fat mass is whole; before any upload → "Sube tu CSV de la báscula en Ajustes" with a link that keeps the period, and no chart of muscle; "Comparar" → the figures of both under the chart; the stage bands as in the weight card; `aria-label` names both lines; the card keeps the height of its row at 1280 px.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots against B1 in 30 d, 90 d and Todo.
+- [x] **Step 5: PR** `feat: show body composition in cuerpo`.
 
 ### Task 16 (web): "Último análisis" in Cuerpo
 
@@ -404,9 +404,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 - Consumes: `Body['scaleLatest']`, `formatChange`, `formatAgo`.
 - Produces: `SCALE_METRICS: Record<ScaleMetricKey, { name: string; format: (value: number) => string; unit?: string }>`: "Grasa visceral", "Agua corporal" (%), "Masa muscular" (kg), "Masa ósea" (kg), "Proteína" (%), "Metabolismo basal" (kcal), "Edad metabólica" (años). `ScaleLatestCard({ latest, now? })`, under "Composición", with the line "Último pesaje: 14 ene · Subido hace 3 días" and, after 45 days without an upload, "Sube un CSV nuevo".
 
-- [ ] **Step 1: Failing tests:** the 7 in order with value and change; a change of `null` → only the value; 0 → "Igual"; a metric without value → "Sin datos"; 44 and 46 days after the upload; `scaleLatest: null` → no card; the card does not change with the period.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots against B2.
-- [ ] **Step 5: PR** `feat: show the latest scale analysis in cuerpo`.
+- [x] **Step 1: Failing tests:** the 7 in order with value and change; a change of `null` → only the value; 0 → "Igual"; a metric without value → "Sin datos"; 44 and 46 days after the upload; `scaleLatest: null` → no card; the card does not change with the period.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots against B2.
+- [x] **Step 5: PR** `feat: show the latest scale analysis in cuerpo`.
 
 ### Task 17 (web): three rows in the Informe
 
@@ -416,9 +416,9 @@ What they fix is written in design 6 and 8. Where a later task says otherwise, t
 **Interfaces:**
 - Produces: `REPORT_METRICS` gains `muscleMass` ("Masa muscular", kg), `fatMass` ("Masa grasa", kg) and `visceralFat` ("Grasa visceral", one decimal, no unit). The group Cuerpo is `weight, bodyFat, muscleMass, fatMass, visceralFat` (design 6.3).
 
-- [ ] **Step 1: Failing tests:** 13 rows in their four groups; the three new ones in Cuerpo with their units; without scale data → "Sin datos para comparar" in muscle mass and visceral fat while fat mass compares; under 375 px the long names still head their figures.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots at 320 and 390 px.
-- [ ] **Step 5: PR** `feat: add the scale rows to the report`.
+- [x] **Step 1: Failing tests:** 13 rows in their four groups; the three new ones in Cuerpo with their units; without scale data → "Sin datos para comparar" in muscle mass and visceral fat while fat mass compares; under 375 px the long names still head their figures.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots at 320 and 390 px.
+- [x] **Step 5: PR** `feat: add the scale rows to the report`.
 
 ### Task 18 (web): what "Etapas" compares, in words
 
@@ -430,9 +430,9 @@ Itzli asked for this line on 2026-12-22. The redesign of the Informe is not part
 **Interfaces:**
 - Produces: under the stage picker, when two stages are compared (`kind: 'average'`), the line "Compara el promedio de cada etapa. Para ver tu inicio contra hoy, usa Periodos → Todo." "Periodos → Todo" is a link to the Informe with `periodo=todo` and without `vista`, `ahora` and `antes`; it keeps `de`. The note under the table drops "Promedios de cada etapa." so it is not said twice.
 
-- [ ] **Step 1: Failing tests:** the line with two stages; not with "su primera semana" (`first_last`), not in "Periodos", not without stages; the link opens Periodos in Todo and keeps where it came from.
-- [ ] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots at 320 and 390 px.
-- [ ] **Step 5: PR** `feat: say what the stages report compares`.
+- [x] **Step 1: Failing tests:** the line with two stages; not with "su primera semana" (`first_last`), not in "Periodos", not without stages; the link opens Periodos in Todo and keeps where it came from.
+- [x] **Step 2:** watch them fail. **Step 3:** implement. **Step 4:** checks and screenshots at 320 and 390 px.
+- [x] **Step 5: PR** `feat: say what the stages report compares`.
 
 ---
 
@@ -442,23 +442,28 @@ Itzli asked for this line on 2026-12-22. The redesign of the Informe is not part
 - Create: `e2e/renpho.spec.ts`, `e2e/fixtures/renpho.csv` (made up, the headers of design 5.2)
 - Modify: `e2e/seed.sql` (deletes the scale rows, the `renpho_csv` raw rows and the scale status of the e2e user, so each run uploads for the first time), `README.md`
 
-- [ ] **Step 1:** the test: sign in, open Ajustes, upload the file, read the summary, see the scale "Al día" in Fuentes, open Cuerpo in Todo and see "Composición" with both lines and "Último análisis"; upload it again and read "Este archivo ya estaba subido.".
-- [ ] **Step 2:** break it on purpose (send the file under another field name) and watch it fail.
-- [ ] **Step 3: PR** `test: upload the scale csv end to end`. Remove the container and the volume.
+- [x] **Step 1:** the test: sign in, open Ajustes, upload the file, read the summary, see the scale "Al día" in Fuentes, open Cuerpo in Todo and see "Composición" with both lines and "Último análisis"; upload it again and read "Este archivo ya estaba subido.".
+- [x] **Step 2:** break it on purpose (send the file under another field name) and watch it fail.
+- [x] **Step 3: PR** `test: upload the scale csv end to end`. Remove the container and the volume.
 
 ---
 
 ## Task 20: to production, and close M8
 
-- [ ] **Step 1:** bring `main` into `feat/m8` in both repos. Run all the checks and the whole app, web and API together, with a made-up user and a made-up CSV: **every state of design 8, in both themes**, ticked in a list in the final PR. With local made-up data: a source pushed behind on purpose shows as behind in Ajustes and in Inicio (done means 4); the alert on screen in both themes (done means 5); full deletion leaves the account, the settings and the stages (done means 6).
-- [ ] **Step 2: the live web with the new API.** Run the web of `main` against the API of `feat/m8`: Inicio, Cuerpo, Ajustes and the Informe look as today.
-- [ ] **Step 3:** the production backup (`pnpm backup:prod`, runbook `backups.md`) before the migration.
-- [ ] **Step 4:** open the PR `feat/m8` → `main` in tonalli-api. **Itzli merges.** Check the deploy with its migration, `/health` 200, and 401 without a session in `/sources`, `POST /renpho/csv` and `DELETE /data`.
-- [ ] **Step 5:** then the one of tonalli-web. **Itzli merges.** Open `/ajustes`, `/cuerpo?periodo=todo` and `/informe` directly by address, and reload.
-- [ ] **Step 6 (Itzli, not the agent):** on the iPhone, from Ajustes, upload his full CSV; read the summary; upload it again and see that nothing new is stored (done means 1). Cuerpo in Todo shows "Composición" with the stage bands (done means 2), and "Último análisis". Both themes. **Nobody runs `DELETE /data` in production.**
-- [ ] **Step 7: one Informe row checked with SQL.** Muscle mass between two of his stages: a read-only query against the app, as in M7, **outside the repo**. The note only says whether it matches (done means 3).
+- [x] **Step 1:** bring `main` into `feat/m8` in both repos. Run all the checks and the whole app, web and API together, with a made-up user and a made-up CSV: **every state of design 8, in both themes**, ticked in a list in the final PR. With local made-up data: a source pushed behind on purpose shows as behind in Ajustes and in Inicio (done means 4); the alert on screen in both themes (done means 5); full deletion leaves the account, the settings and the stages (done means 6).
+- [x] **Step 2: the live web with the new API.** Run the web of `main` against the API of `feat/m8`: Inicio, Cuerpo, Ajustes and the Informe look as today.
+- [x] **Step 3:** the production backup (`pnpm backup:prod`, runbook `backups.md`) before the migration.
+- [x] **Step 4:** open the PR `feat/m8` → `main` in tonalli-api. **Itzli merges.** Check the deploy with its migration, `/health` 200, and 401 without a session in `/sources`, `POST /renpho/csv` and `DELETE /data`.
+  *Done 2026-12-22 (tonalli-api#118). Then the daily table was rebuilt once with `daily:rebuild:prod -- --all`, because fat mass is a new column and was empty in the history.*
+- [x] **Step 5:** then the one of tonalli-web. **Itzli merges.** Open `/ajustes`, `/cuerpo?periodo=todo` and `/informe` directly by address, and reload.
+  *Done 2026-12-22 (tonalli-web#77): the three addresses answer 200 with the new version. The screens with a session are Step 6.*
+- [x] **Step 6 (Itzli, not the agent):** on the iPhone, from Ajustes, upload his full CSV; read the summary; upload it again and see that nothing new is stored (done means 1). Cuerpo in Todo shows "Composición" with the stage bands (done means 2), and "Último análisis". Both themes. **Nobody runs `DELETE /data` in production.**
+  *Done 2026-12-22: the second upload stored nothing new, and Itzli says that everything looks right on the iPhone.*
+- [x] **Step 7: one Informe row checked with SQL.** Muscle mass between two of his stages: a read-only query against the app, as in M7, **outside the repo**. The note only says whether it matches (done means 3).
+  *Done 2026-12-22: it matches.*
 - [ ] **Step 8:** check that the images of every phase are in the private `posts/` folder: boards, built screens at 390 and 1280 px in both themes, made-up data only.
-- [ ] **Step 9: PR** `docs: close m8`:
+  *The built screens are there. The boards are in another private folder.*
+- [x] **Step 9: PR** `docs: close m8`:
   - `docs/retrospective-v1.md`: the series retrospective, a draft for Itzli to correct, with the architecture and the four data flows (Health, Hevy, the scale, a query) explained without help (PRD metric), without real counts (done means 7).
   - `docs/roadmap.md`: M8 and version 1 closed, and the polish round next (profile button, Informe redesign, period crossfade, theme selector).
   - `README.md` of both repos: the new routes, cards and the upload.
@@ -466,6 +471,32 @@ Itzli asked for this line on 2026-12-22. The redesign of the Informe is not part
   - The boxes of this plan, and what changed while building it.
 
 **PRs:** 9 partial in the API and 10 in the web, 2 final and 1 of documents. The split allowed in Task 3 would add one.
+
+## What changed while building it
+
+**Split or added**
+
+- **Task 3 was split** into #104 (reading one file, with the API's errors) and #105 (the route), as the task allowed.
+- **A second migration** (#112) indexes the references to `raw_payloads`. With a large made-up history, deleting everything went from seconds to under one second.
+- **The API says two dates that the web cannot know.** `lastWorkoutAt` in `GET /sources` (#113): the last sync is not the last workout. `muscleMassSince` in `GET /body` (#115): deducing the start of the CSV from the empty weeks would be wrong after a pause in the weigh-ins.
+- **The deletion dialog also talks about Hevy** (#114, tonalli-web#70): its history comes back with the next sync, unless it is disconnected first. Itzli asked for it.
+
+**Decided while building**
+
+- **A deletion never runs beside a Hevy sync** (#111). It answers `409 SYNC_IN_PROGRESS` and deletes nothing. The sync would save its cursor afterwards, and the history would not come back.
+- **A file with the right headers and no weigh-in that can be read is an error,** not an empty success (#105). Otherwise the scale would say "Al día" with nothing new.
+- **A repeated good file clears an old error, and does not move the date of the last upload** (#117). The first version did not touch the state, so "Con error" stayed after going back to the good file. The local check of Task 20 found it.
+- **Rows with an impossible date are skipped** (#116): before 2015, or more than one day ahead. One row from 1970 would stretch "Todo" to that year, and only the full deletion would undo it.
+- **"Último análisis" compares only with a weigh-in from 15 to 45 days before** (#109, D12). Without one, the note is "Aún no hay un pesaje de hace unos 30 días para comparar.", in place of a first-upload note that was not always true.
+- **A period with one week of data shows its value** in "Composición", with "Una sola semana con datos en este periodo" (tonalli-web#76).
+
+**Different from the text of the tasks,** because the approved boards decided it: "Composición" is two stacked charts and not two lines on one scale (Task 15), "Último análisis" is a table (Task 16), and "Semanas para la alerta" is the fourth row of "Metas" (Task 12).
+
+**How it was merged.** With Itzli's approval, Claude reviewed and merged the partial PRs into `feat/m8`. The two final PRs to `main` were merged by Claude too, when Itzli asked for it. The built screenshots are not in the PRs: they are in the private folder.
+
+In all, 15 PRs of code and 2 of documents into `feat/m8` in the API, 12 in the web, and the 2 final ones.
+
+**Left for the polish round** (roadmap): four small visual details of the last check. At least two are older than M8.
 
 ## Where each part of the design is
 

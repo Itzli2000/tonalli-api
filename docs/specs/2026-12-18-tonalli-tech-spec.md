@@ -4,13 +4,13 @@
 |---|---|
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
-| **Version** | v1.7 |
-| **Updated** | 2026-12-21 |
+| **Version** | v1.9 |
+| **Updated** | 2026-12-22 |
 | **Reviewer** | Itzli Molina (backend, frontend and infra) |
-| **PRD** | `docs/specs/2026-12-18-tonalli-prd-v1.md` (v1.7) |
+| **PRD** | `docs/specs/2026-12-18-tonalli-prd-v1.md` (v1.10) |
 | **Design** | `docs/specs/2026-12-18-tonalli-design.md` (data rules in section 7) |
 | **Visual design** | `docs/specs/2026-12-18-tonalli-visual-research.md` and the mockups canvas |
-| **ADRs** | `docs/adr/0001` to `0005` (section 20) |
+| **ADRs** | `docs/adr/0001` to `0005` (section 20), and `0006` (9.3) |
 
 How to read it: decisions Itzli made say **(decided by Itzli)**. Decisions Claude made with a reasonable value say **(default)**; any of them can be changed in review.
 
@@ -96,7 +96,10 @@ In one sentence: a NestJS API on Railway receives and syncs the data, always kee
 | Rules (`src/rules/`) | Weekly averages, usual range, 7-day average, bars, goal counts, muscle groups, sets, 1RM and summary sentence, as pure functions | TypeScript with no dependencies; imported directly, so there is no Nest module *(M6a)* |
 | `DailyModule` | Rebuild `daily_summary` | Hand-written SQL inside a transaction |
 | `ReportsModule` | Home, Body, Activity, Workouts, exercise; periods and comparison | Hand-written SQL over `daily_summary` and the workout tables |
-| `SettingsModule` | Goals, stages, source status, full deletion | TypeORM (CRUD) |
+| `SettingsModule` | Goals, weight limit, weeks of the alert | Hand-written SQL |
+| `StagesModule` | Stages *(M7)* | Hand-written SQL |
+| `SourcesModule` | The state of each source *(M8)* | Hand-written SQL, and a pure function for the state |
+| `DataModule` | Full deletion *(M8)* | Hand-written SQL inside a transaction |
 | `HealthModule` | `GET /health` (already in the M2 plan) | Nest |
 | Web | Screens, period, charts, PWA | React 19, Vite, Tailwind 4, Código Obsidiana tokens, shadcn `Chart` (Recharts) |
 | History script | Stream the XML and send daily summaries | Node, `sax`, in `tonalli-api/scripts/` |
@@ -385,7 +388,7 @@ CREATE TABLE source_status (
 );
 ```
 
-"Behind" is computed on read, not stored: Health with `last_data_at` older than 36 h; Hevy with `last_run_at` older than 24 h or an error newer than the last good run; Renpho with a soft notice at 45 days (PRD).
+The state is computed on read, not stored. `GET /sources` *(M8)* gives one of four for each source: `never` (nothing received yet), `error` (the last attempt failed; the next success clears it), `behind`, or `ok`. Behind is Health with `last_data_at` older than 36 h, Hevy with `last_run_at` older than 24 h, and Renpho with `last_data_at`, its last upload, older than 45 days (PRD). The mark in Home is only for Health and Hevy: the scale is uploaded by hand, so it shows only in Settings and Body.
 
 ### 8.6 Derived: the daily table
 
@@ -502,7 +505,8 @@ It can run twice without duplicating (rule 10): an identical month answers `dupl
 
 - `POST /renpho/csv`, `multipart/form-data`, one file in the field `file`, of up to 2 MB, with a session and the `Origin` check. It is not under `/ingest/`: that prefix is public, takes the Health token and skips the `Origin` check.
 - A file that is not UTF-8 text, or has a NUL character, is rejected and leaves no raw row. Any other file is stored as raw data in `body_text`, and only the columns of the `renpho_measurements` table are read, by header name (rule 9).
-- The same file again is not read: it answers `duplicateFile: true` and leaves the source status as it was. A file that failed before is read again.
+- The same file again is not read: it answers `duplicateFile: true`, clears the error of the source if it had one, and does not move `last_data_at`. A file that failed before is read again.
+- A row is skipped and counted in `rowsSkipped` when its date or time is bad, when it is before 2015 or more than one day ahead of now, or when none of its 7 values can be used.
 - Response: `200 { rowsRead, rowsSkipped, stored, duplicate, from, to, duplicateFile }`. `stored` and `duplicate` count weigh-ins; `from` and `to` are local days. The Settings screen shows it in words.
 - Errors: `413 PAYLOAD_TOO_LARGE`, and `422 INVALID_PAYLOAD`: a file that is not text, one with missing headers (named in `details`), or one without any weigh-in that can be read (no `details`). A failure records `last_error` for the source `renpho`.
 
@@ -519,7 +523,7 @@ Each rule is a pure function in `src/rules/`, tested on its own with made-up dat
 | 3. Current day excluded | `rebuildDays` and periods | The range ends yesterday (Mexico City) |
 | 4. Time zone | `toLocalDay()` | `America/Mexico_City`; the original UTC is stored |
 | 5. Fixed goals | `user_settings` | Read on every report |
-| 6. Weight limit alert | `ReportsModule.weightAlert()` | Complete Mon-Sun weeks with ≥1 weigh-in; a streak of `alert_weeks` weeks with average > limit; weeks without weigh-ins neither count nor break it |
+| 6. Weight limit alert | `weightAlert()` | Complete Mon-Sun weeks with ≥1 weigh-in; a streak of `alert_weeks` weeks with average > limit; weeks without weigh-ins neither count nor break it |
 | 7. Workout merging | Ingestion (Health and Hevy) | Time overlap, `merged_into_id` |
 | 8. Always raw | `raw_payloads` | Every body is stored before it is cleaned |
 | 9. Renpho without duplicates | Renpho ingestion | Extra columns only |
@@ -540,7 +544,7 @@ Each rule is a pure function in `src/rules/`, tested on its own with made-up dat
 | 1RM | `epley()` | `weight × (1 + reps / 30)`, only sets with 1 to 15 reps *(changed 2026-12-21, before: 10)* |
 | Exercise records | `ExerciseService` | Heaviest weight, 1RM and best set of the whole history, without warm-ups; each keeps the first day it was reached. In the chart, a session is a record when its 1RM is above every earlier one; the first is not. Exact weights decide within a session, weights rounded to one decimal between sessions |
 | Comparison (M7) | One function for the screens and the report | Average of the days with data; workouts and sets, per week. The change is the difference of the two rounded figures |
-| Enough data (M7) | Same place | `min(4, ceil(N / 2))` of the `N` weeks of each side. A week has data with 1 day of weight, body fat or VO2max, and with 4 of the other metrics of the watch; for workouts and sets, from the start of their history on, 0 included |
+| Enough data (M7) | Same place | `min(4, ceil(N / 2))` of the `N` weeks of each side. A week has data with 1 day of weight, body fat, VO2max or any of the three scale figures of the report *(M8)*, and with 4 of the other metrics of the watch; for workouts and sets, from the start of their history on, 0 included |
 | Total sets (M7) | Same place | `normal` and `failure` sets, each one once |
 | Summary sentence | `summarySentence()` | Fixed Spanish templates (user-facing text), no AI |
 
@@ -572,13 +576,13 @@ Every route except `/health`, `/auth/login` and the ingestion routes requires a 
 | `POST /ingest/health-history` | History batches (token) | M5 |
 | `POST /renpho/csv` | Upload the Renpho CSV | M8 |
 | `POST /sync/hevy` | Trigger the sync by hand | M4 |
-| `GET /home` | Home: 6 indicators, 12 weeks of weight, sentence and stale sources (the alert, in M8) | M6a |
-| `GET /body` | Weekly weight and body fat (stages in M7, Renpho metrics in M8) | M6b |
+| `GET /home` | Home: 6 indicators, 12 weeks of weight, sentence, stale sources and the weight limit alert *(the alert since M8)* | M6a |
+| `GET /body` | Weekly weight and body fat; the stages *(since M7)*; body composition and the latest scale analysis *(since M8)* | M6b |
 | `GET /activity` | Energy, steps, sleep, fitness, 14-day table (11.3) | M6a |
 | `GET /training` | Workouts per month, sets per muscle group and the state of Hevy *(replaces `/workouts/monthly` and `/training/muscle-volume`: one screen, one request)* | M6b |
 | `GET /workouts?after=<id>` · `GET /workouts/:id` | List, 20 at a time, and detail | M6b |
 | `GET /exercises/:templateId` | Progression, 1RM, tonnage and records | M6b |
-| `GET /settings` · `PUT /settings` | Goals, weight limit and theme | M6a |
+| `GET /settings` · `PUT /settings` | Goals, weight limit, theme, and the weeks of the alert *(since M8)* | M6a |
 | `GET/POST /stages` · `PATCH/DELETE /stages/:id` | Stages | M7 |
 | `GET /report` | 13 metrics before, now and their change: by period, two stages, or a stage with its first week | M7 |
 | `GET /sources` | Status of each source | M8 |
@@ -630,7 +634,7 @@ Every series uses the same shape, so the web app draws gaps the same way everywh
 
 The response also has `weightLimitKg` and `weightSeries` (the last 12 complete weeks, shape of 11.2) *(M6a)*. `usualRange` moved to `GET /body` in M6b.
 
-The numbers are made up. `summary` is user-facing text, so it is in Spanish. `weightAlert` is always `null` until M8; then, when it applies: `{ "weeksAbove": 3, "limitKg": 80.0, "since": "2026-11-24" }`; the web app writes the text.
+The numbers are made up. `summary` is user-facing text, so it is in Spanish. `weightAlert` is `null` when it does not apply, or without a weight limit. When it applies: `{ "weeksAbove": 3, "limitKg": 80.0, "since": "2026-11-23" }`, where `since` is the Monday of the first week of the streak; the web app writes the text *(M8; before, it was always `null`)*.
 
 `GET /activity` *(M6a)* covers the 90 days that end on `asOf`:
 
@@ -657,6 +661,8 @@ The routes of M6b *(examples in the [M6b design](2026-12-21-m6b-design.md), sect
 | `GET /exercises/:templateId` | 90 days, today included; the records, the whole history | `records`, `lastDay` and `sessions`, oldest first. Not a series of 11.2: a day without a session is not a gap |
 
 **In M7** *(examples in the [M7 design](2026-12-21-m7-design.md), section 8)* these windows are the ones without parameters, and `PeriodQuery` changes them, except the 14-day table, the 12 months of fitness, the list of workouts and the records. `/body`, `/activity`, `/training` and `/exercises` add `period`. The first three add the comparison: `status`, `before`, `now`, `change`, `beforeRange` and `nowRange` for each metric. `/body` adds the `stages` that touch the period, and its `series` are `null` when the period has no complete week. `muscles` is `null` only before the first Hevy workout or without a complete week: a window without training is 0.
+
+**In M8** *(the [M8 design](2026-12-22-m8-design.md), section 7)* `/body` adds `composition` (fat mass and muscle mass, each with what body fat has) and `scaleLatest` (the 7 metrics of the scale, which do not depend on the period), and `/report` goes from 10 metrics to 13.
 
 ### 11.4 Errors
 
@@ -783,7 +789,7 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 - **Contract:** CI generates `openapi.json` and fails if it differs from the one in the repo.
 - **Comparison with the manual dashboard (M6):** a script loads data and compares the indicators with the dashboard of Dec 14, 2026, which had data up to Dec 13; difference ≤ 1% or explained in writing (PRD metric). **Met 2026-12-21:** 6 of 6 within 1% ([runbook](../runbooks/compare-dashboard.md)). Runs locally, never in CI, because it uses real data.
 - **Web (Vitest + Testing Library, with a fake `fetch`):** loading, empty and error states; gaps in the charts; the period is kept when navigating.
-- **E2E (Playwright, local, few):** login → Home with made-up data; change the period. Added in M7 **(default)**. Uploading a made-up Renpho CSV joins in M8.
+- **E2E (Playwright, local, few):** login → Home with made-up data; change the period. Added in M7 **(default)**. Uploading a made-up Renpho CSV, added in M8.
 - **Coverage:** `src/rules/` with 100% branch coverage; no numeric target for the rest.
 
 ---
@@ -847,6 +853,7 @@ Decisions worth keeping separately, because someone will ask "why this way?" whe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.9 | 2026-12-22 | Itzli with Claude | M8 is live: `weightAlert` described as it is, the four states of a source, what a repeated file and a row with an impossible date do, and the modules of settings, stages, sources and deletion. The version in the header now matches this table |
 | v1.8 | 2026-12-22 | Itzli with Claude | M8 scale CSV upload: `POST /renpho/csv` (was `/ingest/renpho`), its response and errors; the reader is written in the API, without `csv-parse` |
 | v1.7 | 2026-12-21 | Itzli with Claude | M7 design, approved by Itzli: comparison off by default and only with the previous period, with complete weeks; `GET /report`; `STAGE_OVERLAP` names the other stage; no `stage_id` in `daily_summary`; one color for the stages; the period in the address, in Spanish |
 | v1.6 | 2026-12-21 | Itzli with Claude | The 1RM takes sets of 1 to 15 reps |
