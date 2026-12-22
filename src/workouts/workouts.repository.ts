@@ -5,8 +5,8 @@ import { toLocalDay } from '../common/local-day';
 import type { HealthWorkoutRow } from '../health-data/health-rows';
 import type { TemplateRow, WorkoutRows } from '../hevy/hevy-mapper';
 
-export type RawSource = 'hevy' | 'health_auto_export' | 'health_history';
-export type RawKind = 'workout' | 'event' | 'template' | 'aggregated' | 'samples' | 'day_batch';
+export type RawSource = 'hevy' | 'health_auto_export' | 'health_history' | 'renpho_csv';
+export type RawKind = 'workout' | 'event' | 'template' | 'aggregated' | 'samples' | 'day_batch' | 'csv';
 
 // Health's copy of a Hevy workout points to the non-deleted Hevy workout whose time overlaps (rule 7).
 const OVERLAPPING_HEVY_WORKOUT = `(
@@ -40,6 +40,33 @@ export class WorkoutsRepository {
       [userId, source, sha256],
     );
     return { id: existing.id, duplicate: true };
+  }
+
+  /**
+   * `storeRaw` for a body that is not JSON: the text goes to `body_text` as it came. `processed`
+   * says whether the earlier copy was cleaned fine, so a failed file can be read again (M8, D13).
+   */
+  async storeRawText(
+    userId: string,
+    source: Extract<RawSource, 'renpho_csv'>,
+    kind: Extract<RawKind, 'csv'>,
+    text: string,
+  ): Promise<{ id: string; duplicate: boolean; processed: boolean }> {
+    const sha256 = createHash('sha256').update(text).digest('hex');
+    const inserted: { id: string }[] = await this.db.query(
+      `INSERT INTO raw_payloads (user_id, source, kind, content_sha256, body_text)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (user_id, source, content_sha256) DO NOTHING
+       RETURNING id`,
+      [userId, source, kind, sha256, text],
+    );
+    if (inserted.length) return { id: inserted[0].id, duplicate: false, processed: false };
+    const [existing]: { id: string; processed: boolean }[] = await this.db.query(
+      `SELECT id, processed_at IS NOT NULL AS processed FROM raw_payloads
+        WHERE user_id = $1 AND source = $2 AND content_sha256 = $3`,
+      [userId, source, sha256],
+    );
+    return { id: existing.id, duplicate: true, processed: existing.processed };
   }
 
   async upsertTemplates(rows: TemplateRow[]): Promise<void> {
