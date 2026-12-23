@@ -132,3 +132,11 @@ export function parseRenphoCsv(text: string, now: Date): ParsedRenphoCsv {
   }
   return { rowsRead: rows.length, rowsSkipped, repeatedRows, weighIns: [...byInstant.values()] };
 }
+
+/** Raw to clean for the scale: the upload and `raw:replay` both read a file with this. */
+export function readRenphoFile(text: string, now: Date): ParsedRenphoCsv {
+  const csv = parseRenphoCsv(text, now);
+  // A file that brings nothing is not an upload: it must not count as data received.
+  if (!csv.weighIns.length) throw new InvalidRenphoCsvError('No usable weigh-in', []);
+  return csv;
+}

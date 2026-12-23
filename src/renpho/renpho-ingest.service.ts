@@ -4,7 +4,7 @@ import { ApiError } from '../common/api-error';
 import { toLocalDay } from '../common/local-day';
 import { DailyRefreshService } from '../daily/daily-refresh.service';
 import { WorkoutsRepository } from '../workouts/workouts.repository';
-import { InvalidRenphoCsvError, parseRenphoCsv, type ParsedRenphoCsv } from './renpho-csv';
+import { InvalidRenphoCsvError, type ParsedRenphoCsv, readRenphoFile } from './renpho-csv';
 import type { RenphoUploadDto } from './renpho.dto';
 import { RenphoRepository } from './renpho.repository';
 
@@ -54,9 +54,7 @@ export class RenphoIngestService {
 
     let summary: RenphoUploadDto;
     try {
-      const csv = parseRenphoCsv(text, new Date());
-      // A file that brings nothing is not an upload: it must not count as data received.
-      if (!csv.weighIns.length) throw new InvalidRenphoCsvError('No usable weigh-in', []);
+      const csv = readRenphoFile(text, new Date());
       summary = await this.db.transaction((tx) => this.store(tx, userId, raw.id, csv));
     } catch (error) {
       const invalid = error instanceof InvalidRenphoCsvError;

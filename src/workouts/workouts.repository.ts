@@ -1,12 +1,19 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { toLocalDay } from '../common/local-day';
+import type { Db } from '../database/db';
 import type { HealthWorkoutRow } from '../health-data/health-rows';
 import type { TemplateRow, WorkoutRows } from '../hevy/hevy-mapper';
 
 export type RawSource = 'hevy' | 'health_auto_export' | 'health_history' | 'renpho_csv';
 export type RawKind = 'workout' | 'event' | 'template' | 'aggregated' | 'samples' | 'day_batch' | 'csv';
+
+/** A row of raw_payloads: its id, and when that body arrived for the first time. */
+export interface StoredRaw {
+  id: string;
+  receivedAt: Date;
+}
 
 // Health's copy of a Hevy workout points to the non-deleted Hevy workout whose time overlaps (rule 7).
 const OVERLAPPING_HEVY_WORKOUT = `(
@@ -18,28 +25,28 @@ const OVERLAPPING_HEVY_WORKOUT = `(
 /** Writes workouts and raw payloads with plain SQL: every write here is an upsert by a natural key. */
 @Injectable()
 export class WorkoutsRepository {
-  constructor(private readonly db: DataSource) {}
+  constructor(@Inject(DataSource) private readonly db: Db) {}
 
   /**
    * Stores a body (a Hevy page, a Health Auto Export submission, a history batch) as received. The same body twice is stored once (tech spec, rule 10):
    * `duplicate` tells the caller it already had it.
    */
-  async storeRaw(userId: string, source: RawSource, kind: RawKind, body: unknown): Promise<{ id: string; duplicate: boolean }> {
+  async storeRaw(userId: string, source: RawSource, kind: RawKind, body: unknown): Promise<StoredRaw & { duplicate: boolean }> {
     const text = JSON.stringify(body);
     const sha256 = createHash('sha256').update(text).digest('hex');
-    const inserted: { id: string }[] = await this.db.query(
+    const inserted: StoredRaw[] = await this.db.query(
       `INSERT INTO raw_payloads (user_id, source, kind, content_sha256, body)
        VALUES ($1, $2, $3, $4, $5::jsonb)
        ON CONFLICT (user_id, source, content_sha256) DO NOTHING
-       RETURNING id`,
+       RETURNING id, received_at AS "receivedAt"`,
       [userId, source, kind, sha256, text],
     );
-    if (inserted.length) return { id: inserted[0].id, duplicate: false };
-    const [existing]: { id: string }[] = await this.db.query(
-      `SELECT id FROM raw_payloads WHERE user_id = $1 AND source = $2 AND content_sha256 = $3`,
+    if (inserted.length) return { ...inserted[0], duplicate: false };
+    const [existing]: StoredRaw[] = await this.db.query(
+      `SELECT id, received_at AS "receivedAt" FROM raw_payloads WHERE user_id = $1 AND source = $2 AND content_sha256 = $3`,
       [userId, source, sha256],
     );
-    return { id: existing.id, duplicate: true };
+    return { ...existing, duplicate: true };
   }
 
   /**

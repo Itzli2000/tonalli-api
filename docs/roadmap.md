@@ -37,9 +37,10 @@ Design: `docs/specs/2026-12-18-tonalli-design.md`. Sessions of 1 to 2 hours, one
 
 **Also pending:**
 
-- Compare the counts and dates of the profile menu with a read-only SQL query on production.
-- The icons of the installed app, and a command that cleans the raw data again. Both were left out of the polish round.
+- The icons of the installed app, left out of the polish round.
 - The move to Hobby is due before the trial ends in mid-January 2027.
+
+**After the polish round:** `raw:replay` cleans the stored raw data again when a rule was wrong (`docs/runbooks/raw-replay.md`).
 
 **Change 2026-12-20:** M4 went live while the workspace is still on Railway's 30-day trial, which does not sleep services, so the hourly sync runs. The move to Hobby with a 10 USD limit is still due before the trial ends (mid-January 2027). Backups are a weekly encrypted `pg_dump` from the Mac (`docs/runbooks/backups.md`), because Railway's backups are a Pro feature.
 

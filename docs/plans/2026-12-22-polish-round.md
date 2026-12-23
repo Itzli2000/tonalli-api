@@ -315,7 +315,7 @@ If the PR passes 250 lines, split the charts from the layout.
 - [x] **Step 3 (Itzli):** merge the web's PR. The web's contract must match production.
   *Done 2026-12-22 (tonalli-web#92): the new version is live, with the theme script in its `<head>`, and the login loads. The screens with a session are Step 4.*
 - [ ] **Step 4 (with Itzli):** on the iPhone and on the computer, the six points of "Done means" (design 1). The counts are compared with a read-only SQL query outside the repo, and are not written down anywhere public.
-  *Itzli tried it on his iPhone on 2026-12-22 and found nothing to fix. The comparison of the menu's counts with a SQL query is pending.*
+  *Itzli tried it on his iPhone on 2026-12-22 and found nothing to fix. The menu's counts were compared with production the same day, and they match.*
 - [ ] **Step 5:** close: roadmap, both READMEs, the learning note, the screenshots in `posts/`, and "What changed while building it" at the end of this plan.
   *The documents are done; the README of the web was already right after tonalli-web#91. Still to check: that `posts/` has the images of every phase.*
 

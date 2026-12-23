@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { toLocalDay } from '../common/local-day';
+import type { Db } from '../database/db';
 import { HEALTH_CUTOVER } from './cutover';
 import type { BodyMeasurementRow, DailyValueRow, HealthOrigin, SleepNightRow } from './health-rows';
 
@@ -17,7 +18,7 @@ const OWNER_WINS = (table: string, day: string) =>
 
 @Injectable()
 export class HealthRepository {
-  constructor(private readonly db: DataSource) {}
+  constructor(@Inject(DataSource) private readonly db: Db) {}
 
   async upsertDailyValues(userId: string, origin: HealthOrigin, rows: DailyValueRow[], rawPayloadId: string | null): Promise<void> {
     if (!rows.length) return;

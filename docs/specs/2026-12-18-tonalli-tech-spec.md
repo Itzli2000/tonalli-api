@@ -434,7 +434,7 @@ There is no `stage_id` *(decided in the M7 design; before: M7 added it)*: stages
 Fill rules:
 - **Null means "no data", 0 is a value.** `steps` stays null if the watch sent nothing that day; `workouts` is 0 if you did not train. That meets the PRD ("no data and zero are different things").
 - **The current day is never written** (rule 3): the rebuild goes up to yesterday in Mexico City time.
-- **`rebuildDays(userId, from, to)`** deletes and recomputes those days in a single transaction, with one `INSERT … SELECT` that joins a subquery per block of metrics. A lock per user makes two rebuilds take turns. An ingestion or sync that brings changes rebuilds from the first day with data (`rebuildAll`), and the hourly sync completes yesterday if it is missing *(changed 2026-12-21: rebuilding only the touched days missed workouts moved to another date and days that ended after their last sync)*; the `pnpm daily:rebuild --all` command does the same by hand. It reads the clean tables; no command cleans `raw_payloads` again yet (rule 8).
+- **`rebuildDays(userId, from, to)`** deletes and recomputes those days in a single transaction, with one `INSERT … SELECT` that joins a subquery per block of metrics. A lock per user makes two rebuilds take turns. An ingestion or sync that brings changes rebuilds from the first day with data (`rebuildAll`), and the hourly sync completes yesterday if it is missing *(changed 2026-12-21: rebuilding only the touched days missed workouts moved to another date and days that ended after their last sync)*; the `pnpm daily:rebuild --all` command does the same by hand. It reads the clean tables. `pnpm raw:replay --all` cleans `raw_payloads` again first (rule 8, `docs/runbooks/raw-replay.md`).
 - Weekly averages, 7-day moving averages and the alert streak are **not** stored: they come from this table on every query (section 10).
 
 Expected size: about 365 rows per year. With 3 years, ~1,100 rows: any period query is instant, with no extra indexes beyond the key.
@@ -808,7 +808,7 @@ A global filter turns every exception into `{ "error": "CODE", "message": "Engli
 | M7 | `PeriodQuery` with comparison; `stages`; `/report` and its screen |
 | M8 | Renpho CSV; `/sources`; weight limit alert; full deletion |
 
-No feature flags: there is a single user and each milestone ships complete. Rolling back means redeploying the previous version; if a rule comes out wrong, it is fixed and `daily:rebuild --all` is run.
+No feature flags: there is a single user and each milestone ships complete. Rolling back means redeploying the previous version; if a rule comes out wrong, it is fixed and the history is computed again: with `raw:replay --all` if the rule cleans the raw data, or with `daily:rebuild --all` if it only builds the daily table.
 
 ---
 

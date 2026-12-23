@@ -2,12 +2,11 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { DailyRefreshService } from '../daily/daily-refresh.service';
 import { ApiError } from '../common/api-error';
-import type { RawKind, RawSource } from '../workouts/workouts.repository';
+import type { RawKind } from '../workouts/workouts.repository';
 import { WorkoutsRepository } from '../workouts/workouts.repository';
-import { toLocalDay } from '../common/local-day';
-import { HEALTH_CUTOVER } from './cutover';
 import { InvalidHealthPayloadError } from './hae-date';
-import type { HealthOrigin, HealthRows } from './health-rows';
+import { type HealthSource, mapHealthBody, writeHealthRows } from './health-cleaner';
+import type { HealthRows } from './health-rows';
 import { HealthRepository } from './health.repository';
 
 export interface IngestResult {
@@ -31,14 +30,14 @@ export class HealthIngestService {
     private readonly daily: DailyRefreshService,
   ) {}
 
-  async ingest(source: RawSource, kind: RawKind, body: unknown, map: (body: unknown) => HealthRows): Promise<IngestResult> {
+  async ingest(source: HealthSource, kind: RawKind, body: unknown): Promise<IngestResult> {
     const userId = await this.resolveIngestUser();
     const raw = await this.workouts.storeRaw(userId, source, kind, body);
     if (raw.duplicate && (await this.wasProcessed(raw.id))) return { stored: false, duplicate: true };
 
     let rows: HealthRows;
     try {
-      rows = map(body);
+      rows = mapHealthBody(source, body);
     } catch (error) {
       if (!(error instanceof InvalidHealthPayloadError)) throw error;
       await this.db.query('UPDATE raw_payloads SET error = $2 WHERE id = $1', [raw.id, error.message]);
@@ -49,13 +48,7 @@ export class HealthIngestService {
 
     // Each upsert is idempotent, so a crash halfway is fixed by sending the same body again:
     // processed_at stays null until the end, and an unprocessed duplicate is cleaned again.
-    const origin: HealthOrigin = source === 'health_history' ? 'xml_watch' : 'hae_aggregate';
-    await this.health.upsertDailyValues(userId, origin, rows.dailyValues, raw.id);
-    await this.health.upsertSleepNights(userId, origin, rows.sleepNights, raw.id);
-    await this.health.upsertBodyMeasurements(userId, rows.bodyMeasurements, raw.id);
-    // The two sources give the same workout different ids, so an upsert cannot match them.
-    const workouts = origin === 'xml_watch' ? rows.workouts : rows.workouts.filter((w) => toLocalDay(w.startedAt) >= HEALTH_CUTOVER);
-    await this.workouts.upsertHealthWorkouts(userId, workouts, raw.id);
+    const workouts = await writeHealthRows({ health: this.health, workouts: this.workouts }, userId, source, rows, raw.id);
     await this.workouts.mergeHealthCopies(userId);
     await this.db.query('UPDATE raw_payloads SET processed_at = now(), error = NULL WHERE id = $1', [raw.id]);
     await this.recordStatus(userId, null);
@@ -64,7 +57,7 @@ export class HealthIngestService {
     // Counts and metric names only: health values never go to the logs.
     this.logger.log(
       `${source} ${kind}: ${rows.dailyValues.length} daily, ${rows.sleepNights.length} nights, ` +
-        `${rows.bodyMeasurements.length} body, ${workouts.length} workouts` +
+        `${rows.bodyMeasurements.length} body, ${workouts} workouts` +
         (rows.ignored.length ? `; ignored ${rows.ignored.join(', ')}` : ''),
     );
     return { stored: true, duplicate: false };

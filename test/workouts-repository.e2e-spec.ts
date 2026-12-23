@@ -79,7 +79,7 @@ describe('WorkoutsRepository', () => {
     const second = await repo.storeRaw(userId, 'hevy', 'workout', body);
 
     expect(first.duplicate).toBe(false);
-    expect(second).toEqual({ id: first.id, duplicate: true });
+    expect(second).toEqual({ ...first, duplicate: true });
     const [row] = await db.query('SELECT source, kind, length(content_sha256) AS len FROM raw_payloads');
     expect(row).toEqual({ source: 'hevy', kind: 'workout', len: 64 });
   });
