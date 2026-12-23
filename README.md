@@ -266,7 +266,14 @@ The repository uses [semantic versioning](https://semver.org), on its own number
 | Something new that does not break what exists | minor: 1.**1**.0 |
 | A change to the API that breaks the web app or an automation that sends data | major: **2**.0.0 |
 
-The pull request that reaches `main` raises `version` in `package.json` and `setVersion` in `src/openapi.ts`, and exports the contract again; a test checks that both match. After the merge, a tag and a GitHub release (`v1.0.0`) mark that commit. Changes to documentation alone do not need a version.
+The pull request that reaches `main` raises the version in `package.json`; `openapi.json` takes it from there. As the last step of the branch, with everything committed:
+
+```bash
+release-cli release --type minor     # preview
+release-cli release --type minor -x  # version, changelog, commit, push and pull request
+```
+
+After the merge, [`release.yml`](.github/workflows/release.yml) creates the tag and the GitHub release (`v1.0.0`) on that commit, with the notes from `CHANGELOG.md`. Changes to documentation alone do not need a version.
 
 ## Language
 
