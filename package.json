@@ -1,6 +1,6 @@
 {
   "name": "tonalli-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Tonalli API: a personal health app that brings together Apple Health, Hevy and Renpho data",
   "license": "MIT",
@@ -30,6 +30,15 @@
     "backup:prod": "bash scripts/backup-prod.sh",
     "history:import": "ts-node scripts/import-health-history.ts",
     "dashboard:compare": "ts-node scripts/compare-dashboard.ts"
+  },
+  "release-cli": {
+    "currentBranch": true,
+    "extraFiles": [
+      "openapi.json"
+    ],
+    "hooks": {
+      "postVersion": "pnpm openapi:export"
+    }
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
