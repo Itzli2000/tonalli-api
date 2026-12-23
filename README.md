@@ -256,6 +256,18 @@ Railway's file-based config (`railway.json`) is deprecated and new services do n
 
 Railway's volume backups are a Pro feature, so Tonalli's backup is a weekly `pg_dump` made from the Mac and encrypted with age (`scripts/backup-db.sh`). Setup, the backup itself, the restore drill and how to restore production are in [`docs/runbooks/backups.md`](docs/runbooks/backups.md).
 
+## Versions
+
+The repository uses [semantic versioning](https://semver.org), on its own numbers: `tonalli-api` and `tonalli-web` do not have to match.
+
+| Change | Number |
+|---|---|
+| A fix that adds nothing new | patch: 1.0.**1** |
+| Something new that does not break what exists | minor: 1.**1**.0 |
+| A change to the API that breaks the web app or an automation that sends data | major: **2**.0.0 |
+
+The pull request that reaches `main` raises `version` in `package.json` and `setVersion` in `src/openapi.ts`, and exports the contract again; a test checks that both match. After the merge, a tag and a GitHub release (`v1.0.0`) mark that commit. Changes to documentation alone do not need a version.
+
 ## Language
 
 Everything in this repository is in English. Only the app's user-facing text is in Spanish (Mexico), and it lives in `tonalli-web`.
