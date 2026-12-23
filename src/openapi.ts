@@ -6,7 +6,7 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
     .setTitle('Tonalli API')
     .setDescription('Personal health API: Apple Health, Hevy and Renpho data.')
-    .setVersion('0.1.0')
+    .setVersion('1.0.0')
     .build();
   return SwaggerModule.createDocument(app, config);
 }
