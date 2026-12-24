@@ -1,6 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
 import { ApiError } from '../common/api-error';
-import { addDays } from '../common/local-day';
+import { addDays, isRealDay } from '../common/local-day';
 import { yesterdayInMexicoCity } from '../daily/yesterday';
 import { PERIOD_KEYS, type PeriodQuery } from '../rules/period';
 
@@ -28,16 +28,11 @@ export function parsePeriodQuery(query: Record<string, unknown>, options: { comp
 
 /** Two real days, in order, up to yesterday, and at most 1,830 days. */
 function customDates(from: unknown, to: unknown, asOf: string): { from: string; to: string } {
-  if (!isDay(from) || !isDay(to)) throw invalidPeriod('period=custom needs from and to, as YYYY-MM-DD');
+  if (!isRealDay(from) || !isRealDay(to)) throw invalidPeriod('period=custom needs from and to, as YYYY-MM-DD');
   if (from > to) throw invalidPeriod('from must not be after to');
   if (to > asOf) throw invalidPeriod('to must not be after yesterday');
   if (addDays(from, MAX_CUSTOM_DAYS - 1) < to) throw invalidPeriod(`a period has at most ${MAX_CUSTOM_DAYS} days`);
   return { from, to };
-}
-
-/** YYYY-MM-DD of a day that exists: February 30 would move to March. */
-function isDay(value: unknown): value is string {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && addDays(value, 0) === value;
 }
 
 function invalidPeriod(message: string): ApiError {

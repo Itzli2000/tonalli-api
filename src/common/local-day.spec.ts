@@ -1,4 +1,4 @@
-import { addDays, fromMexicoCityLocal, toLocalDay } from './local-day';
+import { addDays, fromMexicoCityLocal, isRealDay, toLocalDay } from './local-day';
 
 describe('toLocalDay', () => {
   it('puts 2026-12-20T05:30:00Z on 2026-12-19 (still the evening before in Mexico City)', () => {
@@ -19,6 +19,18 @@ describe('addDays', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
     expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+  });
+});
+
+describe('isRealDay', () => {
+  it('takes a day that exists, leap days too', () => {
+    expect(['2026-12-31', '2028-02-29', '1999-01-01'].filter(isRealDay)).toHaveLength(3);
+  });
+
+  it.each([
+    '2026-02-30', '2027-02-29', '2026-13-45', '2026-01-32', '2026-00-10', '2026-4-01', '2026-04-01T00:00:00Z', '', null, 20260401, ['2026-04-01'],
+  ])('refuses %j', (value) => {
+    expect(isRealDay(value)).toBe(false);
   });
 });
 

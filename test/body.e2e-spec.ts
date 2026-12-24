@@ -528,7 +528,7 @@ describe('GET /body', () => {
       const ok = await agent.get('/body').query({ period: 'custom', from: '2026-11-04', to: '2026-12-16', compare: 'previous' });
       expect([ok.status, ok.body.period.key]).toEqual([200, 'custom']);
       // Today is 2026-12-23 in Mexico City; the tests run on their own date, so only bad shapes are asked here.
-      for (const query of ['period=custom', 'period=custom&from=2026-11-04', 'period=custom&from=2026-02-30&to=2026-03-04', 'period=custom&from=2026-12-16&to=2026-11-04']) {
+      for (const query of ['period=custom', 'period=custom&from=2026-11-04', 'period=custom&from=2026-02-30&to=2026-03-04', 'period=custom&from=2026-13-45&to=2026-12-16', 'period=custom&from=2026-12-16&to=2026-11-04']) {
         const res = await agent.get(`/body?${query}`);
         expect([query, res.status, res.body.error]).toEqual([query, 400, 'INVALID_PERIOD']);
       }
