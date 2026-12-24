@@ -8,6 +8,7 @@ import { HealthRepository } from '../src/health-data/health.repository';
 import { mapWorkout } from '../src/hevy/hevy-mapper';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
+import { deleteUsers } from './support/app';
 
 // Made-up values. "Now" is 2026-12-21 23:30 in Mexico City, already the 22nd in UTC: yesterday is the 20th.
 const NOW = new Date('2026-12-22T05:30:00Z');
@@ -36,8 +37,7 @@ describe('rebuildDays', () => {
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     userId = (await app.get(UsersService).create('user@example.com', 'correct horse battery')).id;
   });
 

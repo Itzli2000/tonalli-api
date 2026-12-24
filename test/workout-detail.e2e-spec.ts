@@ -1,17 +1,14 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { WorkoutsService } from '../src/reports/workouts.service';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
 import { healthWorkout, hevyWorkout, template } from './fixtures/workouts';
+import { createTestApp, deleteUsers, loginAs } from './support/app';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
-const WEB = { Origin: 'http://localhost:5173' };
 const AT = '2026-12-10T14:00:00Z';
 
 type Exercises = Parameters<typeof hevyWorkout>[2];
@@ -23,17 +20,13 @@ describe('GET /workouts/:id', () => {
   let userId: string;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
     db = app.get(DataSource);
     workouts = app.get(WorkoutsRepository);
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     await db.query('DELETE FROM exercise_templates');
     userId = (await app.get(UsersService).create(EMAIL, PASSWORD)).id;
     await workouts.upsertTemplates([
@@ -114,8 +107,7 @@ describe('GET /workouts/:id', () => {
     const path = async (id: string) => `/workouts/${await idOf(id)}`;
     await hevy('mine');
     expect((await request(app.getHttpServer()).get(await path('mine'))).status).toBe(401);
-    const agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.206' }).send({ email: EMAIL, password: PASSWORD });
+    const agent = await loginAs(app, { email: EMAIL, password: PASSWORD, ip: '198.51.100.206' });
     expect((await agent.get(await path('mine'))).status).toBe(200);
 
     const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;

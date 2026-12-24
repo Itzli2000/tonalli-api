@@ -1,18 +1,15 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import type { SetRow } from '../src/hevy/hevy-mapper';
 import { WorkoutsService } from '../src/reports/workouts.service';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
 import { healthWorkout, hevyWorkout, template } from './fixtures/workouts';
+import { createTestApp, deleteUsers, loginAs } from './support/app';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
-const WEB = { Origin: 'http://localhost:5173' };
 const NOT_FOUND = { status: 404, body: { error: 'NOT_FOUND', message: expect.any(String) } };
 
 describe('GET /workouts', () => {
@@ -22,17 +19,13 @@ describe('GET /workouts', () => {
   let userId: string;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
     db = app.get(DataSource);
     workouts = app.get(WorkoutsRepository);
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     await db.query('DELETE FROM exercise_templates');
     userId = (await app.get(UsersService).create(EMAIL, PASSWORD)).id;
   });
@@ -61,8 +54,7 @@ describe('GET /workouts', () => {
   });
 
   it('answers over HTTP: an empty list, the next page, and 404 for an `after` that is not of the user', async () => {
-    const agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.205' }).send({ email: EMAIL, password: PASSWORD });
+    const agent = await loginAs(app, { email: EMAIL, password: PASSWORD, ip: '198.51.100.205' });
     expect(await agent.get('/workouts')).toMatchObject({ status: 200, body: { items: [], nextAfter: null } });
 
     await many(21);

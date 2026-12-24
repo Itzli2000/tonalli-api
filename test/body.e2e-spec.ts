@@ -1,9 +1,6 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { addDays } from '../src/common/local-day';
 import { DailyRepository } from '../src/daily/daily.repository';
 import { RenphoIngestService } from '../src/renpho/renpho-ingest.service';
@@ -14,10 +11,10 @@ import type { PeriodQuery } from '../src/rules/period';
 import { UserSettingsRepository } from '../src/settings/user-settings.repository';
 import { UsersService } from '../src/users/users.service';
 import { renphoCsv, renphoRow } from './fixtures/renpho-csv';
+import { createTestApp, deleteUsers, loginAs } from './support/app';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
-const WEB = { Origin: 'http://localhost:5173' };
 
 // Made-up values. "Now" is Wednesday 2026-12-23 23:30 in Mexico City, so the last day is Tuesday the
 // 22nd: the current week has two days and the last complete one goes from the 14th to the 20th.
@@ -31,16 +28,12 @@ describe('GET /body', () => {
   let userId: string;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
     db = app.get(DataSource);
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     userId = (await app.get(UsersService).create(EMAIL, PASSWORD)).id;
   });
 
@@ -54,19 +47,14 @@ describe('GET /body', () => {
     ]);
   const body = (query: PeriodQuery = DEFAULT_PERIOD, now = NOW) => app.get(BodyService).body(userId, query, now);
   // Logins are limited by IP, so a test can bring its own.
-  const login = async (ip = '198.51.100.204') => {
-    const agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': ip }).send({ email: EMAIL, password: PASSWORD });
-    return agent;
-  };
+  const login = (ip = '198.51.100.204') => loginAs(app, { email: EMAIL, password: PASSWORD, ip });
 
   it('answers 401 without a session', async () => {
     expect((await request(app.getHttpServer()).get('/body')).status).toBe(401);
   });
 
   it('answers 200 with nulls and one gap of 13 weeks for a user without data', async () => {
-    const agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.203' }).send({ email: EMAIL, password: PASSWORD });
+    const agent = await loginAs(app, { email: EMAIL, password: PASSWORD, ip: '198.51.100.203' });
     const res = await agent.get('/body');
     expect(res.status).toBe(200);
     const { weight, bodyFat } = res.body;

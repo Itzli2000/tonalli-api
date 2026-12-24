@@ -6,6 +6,7 @@ import { mapTemplate, mapWorkout } from '../src/hevy/hevy-mapper';
 import type { HevyWorkout } from '../src/hevy/hevy.types';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
+import { deleteUsers } from './support/app';
 
 // Made-up data in the shape of Hevy's OpenAPI.
 const TEMPLATES = [
@@ -40,8 +41,7 @@ describe('WorkoutsRepository', () => {
 
   beforeEach(async () => {
     // Deleting users cascades to workouts, their exercises and sets, and raw_payloads.
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     await db.query('DELETE FROM exercise_templates');
     userId = (await app.get(UsersService).create('user@example.com', 'correct horse battery')).id;
     await repo.upsertTemplates(TEMPLATES.map(mapTemplate));

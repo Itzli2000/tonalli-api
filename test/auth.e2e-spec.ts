@@ -1,10 +1,8 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { UsersService } from '../src/users/users.service';
+import { createTestApp, deleteUsers } from './support/app';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
@@ -27,13 +25,9 @@ describe('Login, logout and sessions', () => {
     Number((await dataSource.query('SELECT count(*) AS n FROM user_sessions'))[0].n);
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
     dataSource = app.get(DataSource);
-    await dataSource.query('DELETE FROM user_sessions');
-    await dataSource.query('DELETE FROM users');
+    await deleteUsers(dataSource);
     await app.get(UsersService).create(EMAIL, PASSWORD);
   });
 

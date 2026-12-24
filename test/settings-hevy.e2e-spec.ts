@@ -7,6 +7,7 @@ import { configureApp } from '../src/app.setup';
 import { HevyClient } from '../src/hevy/hevy.client';
 import { HevyUnauthorizedError, HevyUnavailableError } from '../src/hevy/hevy.errors';
 import { UsersService } from '../src/users/users.service';
+import { deleteUsers, loginAs } from './support/app';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
@@ -40,11 +41,9 @@ describe('Hevy key in settings', () => {
     configureApp(app);
     await app.init();
     dataSource = app.get(DataSource);
-    await dataSource.query('DELETE FROM user_sessions');
-    await dataSource.query('DELETE FROM users');
+    await deleteUsers(dataSource);
     await app.get(UsersService).create(EMAIL, PASSWORD);
-    agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.200' }).send({ email: EMAIL, password: PASSWORD });
+    agent = await loginAs(app, { email: EMAIL, password: PASSWORD, ip: '198.51.100.200' });
   });
 
   beforeEach(async () => {

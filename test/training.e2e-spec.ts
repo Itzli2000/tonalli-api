@@ -1,9 +1,6 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { DailyRepository } from '../src/daily/daily.repository';
 import type { HealthWorkoutRow } from '../src/health-data/health-rows';
 import type { SetRow } from '../src/hevy/hevy-mapper';
@@ -15,10 +12,10 @@ import type { PeriodKey, PeriodQuery } from '../src/rules/period';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
 import { healthWorkout, hevyWorkout, template } from './fixtures/workouts';
+import { createTestApp, deleteUsers, loginAs } from './support/app';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
-const WEB = { Origin: 'http://localhost:5173' };
 
 // Made-up values. "Now" is Wednesday 2026-12-23 23:30 in Mexico City, so the last day is Tuesday the
 // 22nd and the last complete week goes from the 14th to the 20th.
@@ -34,17 +31,13 @@ describe('GET /training', () => {
   let userId: string;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
     db = app.get(DataSource);
     workouts = app.get(WorkoutsRepository);
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     await db.query('DELETE FROM exercise_templates');
     userId = (await app.get(UsersService).create(EMAIL, PASSWORD)).id;
   });
@@ -72,8 +65,7 @@ describe('GET /training', () => {
   });
 
   it('answers 200 with nulls for a user without data', async () => {
-    const agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.204' }).send({ email: EMAIL, password: PASSWORD });
+    const agent = await loginAs(app, { email: EMAIL, password: PASSWORD, ip: '198.51.100.204' });
     const res = await agent.get('/training');
     expect(res.status).toBe(200);
     expect(res.body.months).toHaveLength(6);
@@ -413,8 +405,7 @@ describe('GET /training', () => {
     });
 
     it('answers 400 INVALID_PERIOD for a bad period, and takes compare', async () => {
-      const agent = request.agent(app.getHttpServer());
-      await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.207' }).send({ email: EMAIL, password: PASSWORD });
+      const agent = await loginAs(app, { email: EMAIL, password: PASSWORD, ip: '198.51.100.207' });
       const bad = await agent.get('/training?period=x');
       expect(bad.status).toBe(400);
       expect(bad.body.error).toBe('INVALID_PERIOD');

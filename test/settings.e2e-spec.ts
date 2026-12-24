@@ -1,10 +1,8 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { UsersService } from '../src/users/users.service';
+import { createTestApp, deleteUsers, loginAs } from './support/app';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
@@ -19,16 +17,11 @@ describe('User settings', () => {
   const put = (body: object) => agent.put('/settings').set(WEB).send(body);
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
     dataSource = app.get(DataSource);
-    await dataSource.query('DELETE FROM user_sessions');
-    await dataSource.query('DELETE FROM users');
+    await deleteUsers(dataSource);
     await app.get(UsersService).create(EMAIL, PASSWORD);
-    agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.201' }).send({ email: EMAIL, password: PASSWORD });
+    agent = await loginAs(app, { email: EMAIL, password: PASSWORD, ip: '198.51.100.201' });
   });
 
   beforeEach(async () => {

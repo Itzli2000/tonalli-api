@@ -1,11 +1,9 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { UsersService } from '../src/users/users.service';
 import { TEST_INGEST_TOKEN } from './setup-env';
+import { createTestApp, deleteUsers } from './support/app';
 
 const URL = '/ingest/health-auto-export';
 const INVALID = { error: 'INVALID_INGEST_TOKEN', message: 'Missing or invalid ingestion token' };
@@ -14,15 +12,11 @@ describe('Health Auto Export ingestion token', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     // Same as main.ts: body parsing lives in AppModule, with a limit per route.
-    app = moduleRef.createNestApplication({ bodyParser: false });
-    configureApp(app);
-    await app.init();
+    app = await createTestApp({ bodyParser: false });
     // Ingestion writes for the only user (M5 plan).
     const db = app.get(DataSource);
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     await app.get(UsersService).create('user@example.com', 'correct horse battery');
   });
 

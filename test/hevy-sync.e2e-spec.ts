@@ -10,6 +10,7 @@ import { HevyUnauthorizedError, HevyUnavailableError } from '../src/hevy/hevy.er
 import type { HevyExerciseTemplate, HevyWorkout, HevyWorkoutEvent } from '../src/hevy/hevy.types';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
+import { deleteUsers, loginAs } from './support/app';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
@@ -85,13 +86,11 @@ describe('Hevy sync', () => {
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     await db.query('DELETE FROM exercise_templates');
     userId = (await app.get(UsersService).create(EMAIL, PASSWORD)).id;
-    agent = request.agent(app.getHttpServer());
     // A new client IP per test: login allows 5 attempts per minute per client.
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': `198.51.100.${++loginCount}` }).send({ email: EMAIL, password: PASSWORD });
+    agent = await loginAs(app, { email: EMAIL, password: PASSWORD, ip: `198.51.100.${++loginCount}` });
     await agent.put('/settings/hevy').set(WEB).send({ apiKey: KEY });
     script.workouts = [[workout('w1'), workout('w2')], [workout('w3')]];
     script.events = [];

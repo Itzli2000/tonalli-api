@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request, { type Response } from 'supertest';
 import { DataSource, type QueryRunner } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { StagesRepository } from '../src/stages/stages.repository';
 import { UsersService } from '../src/users/users.service';
+import { createTestApp, deleteUsers, loginAs } from './support/app';
 
 const PASSWORD = 'correct horse battery';
 const WEB = { Origin: 'http://localhost:5173' };
@@ -64,20 +62,12 @@ describe('Stages', () => {
   };
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
     dataSource = app.get(DataSource);
-    await dataSource.query('DELETE FROM user_sessions');
-    await dataSource.query('DELETE FROM users');
+    await deleteUsers(dataSource);
     userId = (await app.get(UsersService).create('user@example.com', PASSWORD)).id;
     otherUserId = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
-    agent = request.agent(app.getHttpServer());
-    await agent
-      .post('/auth/login')
-      .set({ ...WEB, 'X-Real-IP': '198.51.100.202' })
-      .send({ email: 'user@example.com', password: PASSWORD });
+    agent = await loginAs(app, { email: 'user@example.com', password: PASSWORD, ip: '198.51.100.202' });
   });
 
   beforeEach(async () => {
