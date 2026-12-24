@@ -1,9 +1,9 @@
-import { Controller, Get, HttpStatus, Query, Req } from '@nestjs/common';
+import { Controller, Get, Query, Req } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOkResponse, ApiQuery, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import type { Request } from 'express';
 import type { MeDto } from '../auth/dto/me.dto';
-import { ApiError, ApiErrorDto } from '../common/api-error';
-import { parsePeriodQuery } from './period-query';
+import { ApiErrorDto } from '../common/api-error';
+import { invalidPeriod, parsePeriodQuery } from './period-query';
 import { ApiPeriodQuery } from './period.dto';
 import { ReportDto } from './report.dto';
 import { FIRST_WEEK, ReportService } from './report.service';
@@ -36,8 +36,4 @@ function parseStagesQuery(query: Record<string, unknown>): { stage: string; agai
   if (Object.keys(rest).length > 0) throw invalidPeriod('stage and against do not go with other parameters');
   if (stage === against) throw invalidPeriod('stage and against must be two different stages');
   return { stage, against };
-}
-
-function invalidPeriod(message: string): ApiError {
-  return new ApiError('INVALID_PERIOD', HttpStatus.BAD_REQUEST, message);
 }

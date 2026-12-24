@@ -35,6 +35,6 @@ function customDates(from: unknown, to: unknown, asOf: string): { from: string; 
   return { from, to };
 }
 
-function invalidPeriod(message: string): ApiError {
+export function invalidPeriod(message: string): ApiError {
   return new ApiError('INVALID_PERIOD', HttpStatus.BAD_REQUEST, message);
 }
