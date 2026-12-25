@@ -73,6 +73,8 @@ describe('parsePeriodQuery', () => {
       ['without to', { from: '2026-04-01' }],
       ['without from', { to: '2026-05-20' }],
       ['February 30', { from: '2026-02-30', to: '2026-05-20' }],
+      ['month 13', { from: '2026-13-45', to: '2026-05-20' }],
+      ['January 32', { from: '2026-01-01', to: '2026-01-32' }],
       ['a date without its zeros', { from: '2026-4-01', to: '2026-05-20' }],
       ['a repeated date', { from: ['2026-04-01', '2026-04-02'], to: '2026-05-20' }],
       ['from after to', { from: '2026-05-21', to: '2026-05-20' }],

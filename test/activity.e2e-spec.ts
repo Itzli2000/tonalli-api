@@ -1,19 +1,16 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { addDays } from '../src/common/local-day';
 import { ActivityService } from '../src/reports/activity.service';
 import { DEFAULT_PERIOD } from '../src/reports/period-query';
 import type { PeriodQuery } from '../src/rules/period';
 import { UserSettingsRepository } from '../src/settings/user-settings.repository';
 import { UsersService } from '../src/users/users.service';
+import { createTestApp, deleteUsers, loginAs } from './support/app';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
-const WEB = { Origin: 'http://localhost:5173' };
 
 // Made-up values. "Now" is 2026-12-21 23:30 in Mexico City, already the 22nd in UTC.
 const NOW = new Date('2026-12-22T05:30:00Z');
@@ -30,16 +27,12 @@ describe('GET /activity', () => {
   let userId: string;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
     db = app.get(DataSource);
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     userId = (await app.get(UsersService).create(EMAIL, PASSWORD)).id;
   });
 
@@ -55,11 +48,7 @@ describe('GET /activity', () => {
     );
   };
   const activity = (query: PeriodQuery = DEFAULT_PERIOD, now = NOW) => app.get(ActivityService).activity(userId, query, now);
-  const login = async () => {
-    const agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.205' }).send({ email: EMAIL, password: PASSWORD });
-    return agent;
-  };
+  const login = () => loginAs(app, { email: EMAIL, password: PASSWORD, ip: '198.51.100.205' });
   const everyDay = async (from: string, to: string, values: (date: string) => Partial<Record<Column, number>>) => {
     for (let date = from; date <= to; date = addDays(date, 1)) await day(date, values(date));
   };
@@ -71,8 +60,7 @@ describe('GET /activity', () => {
   });
 
   it('answers 200 with nulls for a user without data', async () => {
-    const agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.203' }).send({ email: EMAIL, password: PASSWORD });
+    const agent = await loginAs(app, { email: EMAIL, password: PASSWORD, ip: '198.51.100.203' });
     const res = await agent.get('/activity');
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ stepsGoal: 10000, sleepGoalMin: 420 });

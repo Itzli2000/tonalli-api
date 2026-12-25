@@ -6,6 +6,7 @@ import type { HealthWorkoutRow } from '../src/health-data/health-rows';
 import { mapWorkout } from '../src/hevy/hevy-mapper';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
+import { deleteUsers } from './support/app';
 
 // Made-up workouts; only the shapes are real. The Hevy one runs 14:00-15:00 UTC.
 const hevyRows = () =>
@@ -49,8 +50,7 @@ describe('Workout merging', () => {
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     userId = (await app.get(UsersService).create('user@example.com', 'correct horse battery')).id;
   });
 

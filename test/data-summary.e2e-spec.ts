@@ -1,10 +1,8 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { UsersService } from '../src/users/users.service';
+import { createTestApp, deleteUsers, loginAs } from './support/app';
 
 const PASSWORD = 'correct horse battery';
 const WEB = { Origin: 'http://localhost:5173' };
@@ -56,20 +54,12 @@ describe('GET /data', () => {
       [owner, measuredAt, metrics],
     );
 
-  const login = async (email: string, ip: string) => {
-    const session = request.agent(app.getHttpServer());
-    await session.post('/auth/login').set({ ...WEB, 'X-Real-IP': ip }).send({ email, password: PASSWORD }).expect(200);
-    return session;
-  };
+  const login = (email: string, ip: string) => loginAs(app, { email, password: PASSWORD, ip });
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication({ bodyParser: false });
-    configureApp(app);
-    await app.init();
+    app = await createTestApp({ bodyParser: false });
     db = app.get(DataSource);
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     userId = (await app.get(UsersService).create('user@example.com', PASSWORD)).id;
     otherUserId = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;
     agent = await login('user@example.com', '198.51.100.230');

@@ -1,13 +1,11 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { HEVY_FAILING } from '../src/reports/hevy-failing';
 import { isStaleOnHome, type SourceName } from '../src/sources/source-state';
 import { UsersService } from '../src/users/users.service';
 import { renphoCsv, renphoRow } from './fixtures/renpho-csv';
+import { createTestApp, deleteUsers, loginAs } from './support/app';
 
 const PASSWORD = 'correct horse battery';
 const WEB = { Origin: 'http://localhost:5173' };
@@ -27,11 +25,7 @@ describe('GET /sources', () => {
   let agent: ReturnType<typeof request.agent>;
   let other: ReturnType<typeof request.agent>;
 
-  const login = async (email: string, ip: string) => {
-    const session = request.agent(app.getHttpServer());
-    await session.post('/auth/login').set({ ...WEB, 'X-Real-IP': ip }).send({ email, password: PASSWORD });
-    return session;
-  };
+  const login = (email: string, ip: string) => loginAs(app, { email, password: PASSWORD, ip });
   const upload = () =>
     agent.post('/renpho/csv').set(WEB).attach(
       'file',
@@ -48,13 +42,9 @@ describe('GET /sources', () => {
     );
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication({ bodyParser: false });
-    configureApp(app);
-    await app.init();
+    app = await createTestApp({ bodyParser: false });
     db = app.get(DataSource);
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     userId = (await app.get(UsersService).create('user@example.com', PASSWORD)).id;
     await app.get(UsersService).create('other@example.com', PASSWORD);
     agent = await login('user@example.com', '198.51.100.220');

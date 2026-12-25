@@ -5,6 +5,7 @@ import { AppModule } from '../src/app.module';
 import { HealthRepository } from '../src/health-data/health.repository';
 import type { SleepNightRow } from '../src/health-data/health-rows';
 import { UsersService } from '../src/users/users.service';
+import { deleteUsers } from './support/app';
 
 // Made-up values; only the shapes are real.
 const night = (wakeDay: string, asleepMin: number): SleepNightRow => ({
@@ -33,8 +34,7 @@ describe('HealthRepository', () => {
 
   beforeEach(async () => {
     // Deleting users cascades to every health table.
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     userId = (await app.get(UsersService).create('user@example.com', 'correct horse battery')).id;
   });
 

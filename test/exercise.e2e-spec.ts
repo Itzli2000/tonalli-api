@@ -1,9 +1,6 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { addDays } from '../src/common/local-day';
 import type { SetRow } from '../src/hevy/hevy-mapper';
 import { ExerciseService } from '../src/reports/exercise.service';
@@ -12,10 +9,10 @@ import type { PeriodQuery } from '../src/rules/period';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
 import { healthWorkout, hevyWorkout, template } from './fixtures/workouts';
+import { createTestApp, deleteUsers, loginAs } from './support/app';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
-const WEB = { Origin: 'http://localhost:5173' };
 
 // Made-up values. "Now" is 2026-12-23 23:30 in Mexico City, already the 24th in UTC, so the 90 days
 // start on 2026-09-25.
@@ -31,17 +28,13 @@ describe('GET /exercises/:templateId', () => {
   let userId: string;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
     db = app.get(DataSource);
     workouts = app.get(WorkoutsRepository);
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     await db.query('DELETE FROM exercise_templates');
     userId = (await app.get(UsersService).create(EMAIL, PASSWORD)).id;
     await workouts.upsertTemplates([
@@ -61,11 +54,7 @@ describe('GET /exercises/:templateId', () => {
       user, hevyWorkout(day, day.includes('T') ? day : `${day}T14:00:00Z`, [{ templateId: 'press', sets }]), null,
     );
   const progress = (query: PeriodQuery = DEFAULT_PERIOD) => app.get(ExerciseService).exercise(userId, 'press', query, NOW);
-  const login = async () => {
-    const agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.208' }).send({ email: EMAIL, password: PASSWORD });
-    return agent;
-  };
+  const login = () => loginAs(app, { email: EMAIL, password: PASSWORD, ip: '198.51.100.208' });
 
   it('gives the exercise, its records and its sessions, oldest first', async () => {
     await press('2026-12-10', [warmup(20, 10), lift(40, 9), lift(42.5, 5)]);
@@ -211,8 +200,7 @@ describe('GET /exercises/:templateId', () => {
   it('answers 200 over HTTP, and 404 for an exercise that does not open', async () => {
     await press('2026-12-01', [lift(40, 9)]);
     expect((await request(app.getHttpServer()).get('/exercises/press')).status).toBe(401);
-    const agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.207' }).send({ email: EMAIL, password: PASSWORD });
+    const agent = await loginAs(app, { email: EMAIL, password: PASSWORD, ip: '198.51.100.207' });
     expect(await agent.get('/exercises/press')).toMatchObject({ status: 200, body: { templateId: 'press' } });
 
     const other = (await app.get(UsersService).create('other@example.com', PASSWORD)).id;

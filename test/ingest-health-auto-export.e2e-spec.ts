@@ -1,15 +1,13 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { DailyRepository } from '../src/daily/daily.repository';
 import { mapWorkout } from '../src/hevy/hevy-mapper';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
 import { aggregatedBody, samplesBody, workoutsBody } from './fixtures/hae-bodies';
 import { TEST_INGEST_TOKEN } from './setup-env';
+import { createTestApp, deleteUsers } from './support/app';
 
 describe('POST /ingest/health-auto-export', () => {
   let app: INestApplication;
@@ -26,16 +24,12 @@ describe('POST /ingest/health-auto-export', () => {
     (await db.query(`SELECT last_data_at, last_error FROM source_status WHERE source = 'health'`))[0];
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication({ bodyParser: false });
-    configureApp(app);
-    await app.init();
+    app = await createTestApp({ bodyParser: false });
     db = app.get(DataSource);
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     userId = (await app.get(UsersService).create('user@example.com', 'correct horse battery')).id;
   });
 

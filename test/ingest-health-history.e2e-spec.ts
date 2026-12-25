@@ -1,13 +1,11 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { firstDay } from '../src/reports/first-day';
 import { UsersService } from '../src/users/users.service';
 import { historyBatch } from './fixtures/history-batch';
 import { TEST_INGEST_TOKEN } from './setup-env';
+import { createTestApp, deleteUsers } from './support/app';
 
 describe('POST /ingest/health-history', () => {
   let app: INestApplication;
@@ -17,16 +15,12 @@ describe('POST /ingest/health-history', () => {
     request(app.getHttpServer()).post('/ingest/health-history').set('Authorization', `Bearer ${token}`).send(body as object);
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication({ bodyParser: false });
-    configureApp(app);
-    await app.init();
+    app = await createTestApp({ bodyParser: false });
     db = app.get(DataSource);
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     await app.get(UsersService).create('user@example.com', 'correct horse battery');
   });
 

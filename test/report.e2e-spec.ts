@@ -1,9 +1,6 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
 import { addDays } from '../src/common/local-day';
 import { DailyRepository } from '../src/daily/daily.repository';
 import { ActivityService } from '../src/reports/activity.service';
@@ -15,10 +12,10 @@ import { PERIOD_KEYS, type PeriodQuery } from '../src/rules/period';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
 import { hevyWorkout, template } from './fixtures/workouts';
+import { createTestApp, deleteUsers, loginAs } from './support/app';
 
 const EMAIL = 'user@example.com';
 const PASSWORD = 'correct horse battery';
-const WEB = { Origin: 'http://localhost:5173' };
 
 // Made-up values. "Now" is Wednesday 2026-12-23 23:30 in Mexico City, so the last day is Tuesday the
 // 22nd and the last complete week goes from the 14th to the 20th.
@@ -32,16 +29,12 @@ describe('GET /report by period', () => {
   let userId: string;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
     db = app.get(DataSource);
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     await db.query('DELETE FROM exercise_templates');
     userId = (await app.get(UsersService).create(EMAIL, PASSWORD)).id;
   });
@@ -50,11 +43,7 @@ describe('GET /report by period', () => {
     await app.close();
   });
 
-  const login = async () => {
-    const agent = request.agent(app.getHttpServer());
-    await agent.post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.208' }).send({ email: EMAIL, password: PASSWORD });
-    return agent;
-  };
+  const login = () => loginAs(app, { email: EMAIL, password: PASSWORD, ip: '198.51.100.208' });
 
   /**
    * A made-up history from 2025-10-06 to 2026-12-22, with a row every day. Each metric starts on its own

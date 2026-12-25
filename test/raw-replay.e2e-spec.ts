@@ -17,6 +17,7 @@ import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
 import { renphoCsv, renphoRow } from './fixtures/renpho-csv';
 import { TEST_INGEST_TOKEN } from './setup-env';
+import { deleteUsers } from './support/app';
 
 const PASSWORD = 'correct horse battery';
 const WEB = { Origin: 'http://localhost:5173' };
@@ -183,8 +184,7 @@ describe('raw:replay', () => {
     await app.init();
     db = app.get(DataSource);
     replay = new RawReplayService(db);
-    await db.query('DELETE FROM user_sessions');
-    await db.query('DELETE FROM users');
+    await deleteUsers(db);
     userId = (await app.get(UsersService).create('user@example.com', PASSWORD)).id;
     const login = await request(app.getHttpServer()).post('/auth/login').set({ ...WEB, 'X-Real-IP': '198.51.100.230' })
       .send({ email: 'user@example.com', password: PASSWORD }).expect(200);

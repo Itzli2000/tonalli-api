@@ -1,5 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
 import { ApiError } from '../common/api-error';
+import { isRealDay } from '../common/local-day';
 
 export const STAGE_KINDS = ['deficit', 'transition', 'maintenance', 'other'] as const;
 
@@ -20,12 +21,8 @@ export interface Stage extends StageInput {
 const isTextUpTo = (value: unknown, max: number): value is string =>
   typeof value === 'string' && [...value].length <= max && !value.includes('\u0000');
 
-/** A real date as YYYY-MM-DD, from the year 2000 on. new Date() turns February 30 into March 2, so it is compared back. */
-function isDay(value: unknown): boolean {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '2000-01-01') return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
-}
+/** A real date as YYYY-MM-DD, from the year 2000 on. */
+const isStageDay = (value: unknown): boolean => isRealDay(value) && value >= '2000-01-01';
 
 /** One check per field, as strict as the table or more, so a bad value is a 422 and never a database error. */
 const RULES: Record<keyof StageInput, { valid: (value: unknown) => boolean; expected: string }> = {
@@ -34,8 +31,8 @@ const RULES: Record<keyof StageInput, { valid: (value: unknown) => boolean; expe
     expected: 'a text of 1 to 60 characters',
   },
   kind: { valid: (v) => STAGE_KINDS.some((kind) => kind === v), expected: `one of ${STAGE_KINDS.join(', ')}` },
-  startsOn: { valid: isDay, expected: 'a date from 2000-01-01 on' },
-  endsOn: { valid: (v) => v === null || isDay(v), expected: 'null or a date from 2000-01-01 on' },
+  startsOn: { valid: isStageDay, expected: 'a date from 2000-01-01 on' },
+  endsOn: { valid: (v) => v === null || isStageDay(v), expected: 'null or a date from 2000-01-01 on' },
   note: { valid: (v) => v === null || isTextUpTo(v, 500), expected: 'null or a text of up to 500 characters' },
 };
 
