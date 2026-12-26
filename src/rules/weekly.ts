@@ -20,6 +20,8 @@ export interface Week {
 
 const MIN_CONFIDENT_DAYS = 3;
 const MIN_RANGE_WEEKS = 4;
+/** Two for each quarter: a day moves more than the average of a week. */
+const MIN_RANGE_DAYS = 8;
 
 export function mondayOf(day: string): string {
   const weekday = new Date(`${day}T00:00:00Z`).getUTCDay(); // 0 is Sunday
@@ -60,8 +62,17 @@ export function weeklyAverages(days: DayValue[], lastDay: string): Week[] {
  * than 4 weeks with data, which have no quarters to leave out.
  */
 export function usualRange(weeks: Pick<Week, 'value' | 'complete'>[]): { low: number; high: number } | null {
-  const values = weeks.flatMap((w) => (w.complete && w.value !== null ? [w.value] : [])).sort((a, b) => a - b);
-  if (values.length < MIN_RANGE_WEEKS) return null;
+  return middleHalf(weeks.flatMap((w) => (w.complete && w.value !== null ? [w.value] : [])), MIN_RANGE_WEEKS);
+}
+
+/** The same for the days of a period by days. null with fewer than 8 with data, so 7 days never have one. */
+export function usualDayRange(days: DayValue[]): { low: number; high: number } | null {
+  return middleHalf(days.flatMap(({ value }) => value ?? []), MIN_RANGE_DAYS);
+}
+
+function middleHalf(unsorted: number[], min: number): { low: number; high: number } | null {
+  if (unsorted.length < min) return null;
+  const values = [...unsorted].sort((a, b) => a - b);
   return { low: round(percentile(values, 0.25), 1), high: round(percentile(values, 0.75), 1) };
 }
 
