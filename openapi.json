@@ -2766,7 +2766,7 @@
           "asOf": {
             "type": "string",
             "format": "date",
-            "description": "The last day that counts, in Mexico City: today in 7d and 30d, and yesterday, the last complete day, in the rest. The table and the months end on it."
+            "description": "The last day that counts, in Mexico City: today in 7d and 30d, and yesterday, the last complete day, in the rest. The table of 14 days ends on it; the months end yesterday in every period."
           },
           "period": {
             "description": "range is the days of the charts.",
@@ -2868,7 +2868,7 @@
             "$ref": "#/components/schemas/GoalCountDto"
           },
           "fitnessMonthly": {
-            "description": "The last 12 months, oldest first; the current one up to asOf.",
+            "description": "The last 12 months, oldest first; the current one up to yesterday, whatever the period.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FitnessMonthDto"
@@ -3582,7 +3582,7 @@
             "description": "The last day that counts, in Mexico City: today in 7d and 30d, and yesterday, the last complete day, in the rest."
           },
           "months": {
-            "description": "Oldest first, up to asOf: 6 months, the months of the year in ytd and 12 in all. null before the first day with data; 0 is a month without workouts.",
+            "description": "Oldest first, up to yesterday whatever the period: 6 months, the months of the year in ytd and 12 in all. null before the first day with data; 0 is a month without workouts.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TrainingMonthDto"

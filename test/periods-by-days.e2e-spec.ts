@@ -144,6 +144,24 @@ describe('periods by days', () => {
     expect((await activity(D7)).stepsGoalDays).toEqual({ reached: 2, withData: 3 });
   });
 
+  it('has the same monthly cards in 7d, 30d and 90d: they end yesterday', async () => {
+    await app.get(WorkoutsRepository).upsertTemplates([template('press', 'chest')]);
+    await eachDay('2026-11-20', '2027-01-01', (day) => measure(day, { resting_hr: 60, vo2max: 40 }));
+    await lift('2027-01-01', 3);
+    await measure(TODAY, { resting_hr: 90, vo2max: 20 });
+    await lift(TODAY, 3);
+    await rebuild();
+    const cards = async (key: '7d' | '30d' | '90d') => ({
+      fitness: (await activity({ key, compare: false })).fitnessMonthly,
+      months: (await training({ key, compare: false })).months,
+    });
+    const by90 = await cards('90d');
+    expect(by90.fitness.at(-1)).toMatchObject({ month: '2027-01', restingHr: 60, vo2max: 40 });
+    expect(by90.months.at(-1)).toMatchObject({ month: '2027-01', strength: 1 });
+    expect(await cards('7d')).toEqual(by90);
+    expect(await cards('30d')).toEqual(by90);
+  });
+
   it('turns the workouts and the sets of the days into a figure per week', async () => {
     await app.get(WorkoutsRepository).upsertTemplates([template('press', 'chest')]);
     await lift('2026-12-16', 5);

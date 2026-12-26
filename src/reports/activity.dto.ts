@@ -84,7 +84,7 @@ const BARS =
 const AVERAGE = 'Average of the 7 days that end on each day; null with fewer than 4 with data. The steps and energy of today do not count in it. Has no named gaps.';
 
 export class ActivityDto {
-  @ApiProperty({ format: 'date', description: LAST_DAY + ' The table and the months end on it.' })
+  @ApiProperty({ format: 'date', description: LAST_DAY + ' The table of 14 days ends on it; the months end yesterday in every period.' })
   asOf!: string;
 
   @ApiProperty({ description: 'range is the days of the charts.' })
@@ -135,7 +135,7 @@ export class ActivityDto {
   @ApiProperty()
   sleepGoalNights!: GoalCountDto;
 
-  @ApiProperty({ type: [FitnessMonthDto], description: 'The last 12 months, oldest first; the current one up to asOf.' })
+  @ApiProperty({ type: [FitnessMonthDto], description: 'The last 12 months, oldest first; the current one up to yesterday, whatever the period.' })
   fitnessMonthly!: FitnessMonthDto[];
 
   @ApiProperty({ type: [ActivityDayDto], description: 'Oldest first; a day without data is there with nulls.' })

@@ -30,13 +30,13 @@ export class TrainingService {
 
   async training(userId: string, query: PeriodQuery = DEFAULT_PERIOD, now = new Date()): Promise<TrainingDto> {
     const resolved = await screenPeriod(this.db, userId, 'training', query, now);
-    const { asOf, period } = resolved;
+    const { yesterday, asOf, period } = resolved;
     const range = coveredRange(period);
     const scope = query.compare ? scopeOf(period) : null;
     const read = rangeRead(range, scope);
     const counts = TRAINING_COUNTS[period.unit ?? 'week'];
     const [months, sets, workouts, hevy] = await Promise.all([
-      this.months(userId, asOf, monthsOf(query, asOf)),
+      this.months(userId, yesterday, monthsOf(query, yesterday)),
       read ? counts.sets(this.db, userId, read) : [],
       read && scope ? counts.workouts(this.db, userId, read) : [],
       this.hevy(userId, now),
@@ -60,7 +60,7 @@ export class TrainingService {
    * Strength comes from daily_summary, as in Inicio, so both screens agree. The table has every day
    * since the first one with data: a month without rows is from before it, and its counts are null.
    */
-  private async months(userId: string, asOf: string, { last, count }: Months): Promise<TrainingMonthDto[]> {
+  private async months(userId: string, yesterday: string, { last, count }: Months): Promise<TrainingMonthDto[]> {
     const [months, workouts] = await Promise.all([
       this.db.query<{ month: string; strength: number | null }[]>(
         `SELECT to_char(m.month, 'YYYY-MM') AS month, sum(s.strength_sessions)::int AS strength
@@ -70,7 +70,7 @@ export class TrainingService {
              ON s.user_id = $1 AND s.day >= m.month AND s.day < m.month + interval '1 month' AND s.day <= $2::date
           GROUP BY m.month
           ORDER BY m.month`,
-        [userId, asOf, count, last],
+        [userId, yesterday, count, last],
       ),
       this.db.query<{ month: string; activityType: string; count: number }[]>(
         `SELECT to_char(local_day, 'YYYY-MM') AS month, activity_type AS "activityType", count(*)::int AS count
@@ -78,7 +78,7 @@ export class TrainingService {
           WHERE user_id = $1 AND ${NOT_ORPHAN_COPY}
             AND local_day >= date_trunc('month', $4::date) - ($3::int - 1) * interval '1 month' AND local_day <= $2::date
           GROUP BY 1, 2`,
-        [userId, asOf, count, last],
+        [userId, yesterday, count, last],
       ),
     ]);
     return months.map(({ month, strength }) => {
@@ -104,19 +104,19 @@ export class TrainingService {
   }
 }
 
-/** The card shows `count` whole months, ending in the month of `last`; never a day after asOf. */
+/** The card shows `count` whole months, ending in the month of `last`; never a day after yesterday. */
 interface Months {
   last: string;
   count: number;
 }
 
-function monthsOf({ key, from, to }: PeriodQuery, asOf: string): Months {
+function monthsOf({ key, from, to }: PeriodQuery, yesterday: string): Months {
   if (key === 'custom' && from !== undefined && to !== undefined) {
     const touched = monthIndex(to) - monthIndex(from) + 1;
     return { last: to, count: Math.min(Math.max(touched, MONTHS), MONTHS_IN_ALL) };
   }
-  if (key === 'ytd') return { last: asOf, count: Number(asOf.slice(5, 7)) };
-  return { last: asOf, count: key === 'all' ? MONTHS_IN_ALL : MONTHS };
+  if (key === 'ytd') return { last: yesterday, count: Number(yesterday.slice(5, 7)) };
+  return { last: yesterday, count: key === 'all' ? MONTHS_IN_ALL : MONTHS };
 }
 
 /** Months since year 0, so two of them subtract. */

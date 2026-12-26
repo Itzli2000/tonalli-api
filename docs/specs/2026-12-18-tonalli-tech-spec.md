@@ -656,7 +656,7 @@ The routes of M6b *(examples in the [M6b design](2026-12-21-m6b-design.md), sect
 | Route | Window | What it sends |
 |---|---|---|
 | `GET /body` | The last 13 complete weeks | `weight` and `bodyFat`, each with `latest` (last week with data), `average` (of the days with data) and `series` (11.2). Weight adds `limitKg` and `usualRange`; body fat adds `change` |
-| `GET /training` | 6 months, and 13 complete weeks for the muscles, both up to `asOf` | `months` (`strength`, `cardio`, `other`, `total`), `muscles` (sets per week by group) and `hevy` (`connected`, `lastRunAt`, `failing`). `strength` is the count of `/home` |
+| `GET /training` | 6 months up to yesterday, and 13 complete weeks for the muscles up to `asOf` | `months` (`strength`, `cardio`, `other`, `total`), `muscles` (sets per week by group) and `hevy` (`connected`, `lastRunAt`, `failing`). `strength` is the count of `/home` |
 | `GET /workouts` | The whole history, today included | `items`, newest first, with `source` (`hevy`, `hevy_and_watch` or `watch`), and `nextAfter`, the cursor of the next page |
 | `GET /workouts/:id` | One session | Its exercises in order, each with `sets`, `best`, `volumeKg` and `hasDetail` (true only for exercises of weight and repetitions) |
 | `GET /exercises/:templateId` | 90 days, today included; the records, the whole history | `records`, `lastDay` and `sessions`, oldest first. Not a series of 11.2: a day without a session is not a gap |

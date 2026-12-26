@@ -60,7 +60,7 @@ export class TrainingDto {
   @ApiProperty({
     type: [TrainingMonthDto],
     description:
-      'Oldest first, up to asOf: 6 months, the months of the year in ytd and 12 in all. null before the first day with data; 0 is a month without workouts.',
+      'Oldest first, up to yesterday whatever the period: 6 months, the months of the year in ytd and 12 in all. null before the first day with data; 0 is a month without workouts.',
   })
   months!: TrainingMonthDto[];
 

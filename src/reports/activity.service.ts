@@ -45,9 +45,9 @@ export class ActivityService {
 
   async activity(userId: string, query: PeriodQuery = DEFAULT_PERIOD, now = new Date()): Promise<ActivityDto> {
     const resolved = await screenPeriod(this.db, userId, 'activity', query, now);
-    const { asOf, period } = resolved;
+    const { yesterday, asOf, period } = resolved;
     const [fitnessMonthly, { stepsGoal, sleepGoalMin }] = await Promise.all([
-      this.fitnessMonthly(userId, asOf),
+      this.fitnessMonthly(userId, yesterday),
       this.settings.get(userId),
     ]);
     const scope = query.compare ? scopeOf(period) : null;
@@ -100,7 +100,7 @@ export class ActivityService {
   }
 
   /** avg() skips nulls, so each average divides by the days that have that metric. */
-  private fitnessMonthly(userId: string, asOf: string): Promise<FitnessMonthDto[]> {
+  private fitnessMonthly(userId: string, yesterday: string): Promise<FitnessMonthDto[]> {
     return this.db.query<FitnessMonthDto[]>(
       `SELECT to_char(m.month, 'YYYY-MM') AS month,
               round(avg(s.vo2max), 1)::float8 AS vo2max, round(avg(s.resting_hr))::float8 AS "restingHr",
@@ -111,7 +111,7 @@ export class ActivityService {
            ON s.user_id = $1 AND s.day >= m.month AND s.day < m.month + interval '1 month' AND s.day <= $2::date
         GROUP BY m.month
         ORDER BY m.month`,
-      [userId, asOf, FITNESS_MONTHS],
+      [userId, yesterday, FITNESS_MONTHS],
     );
   }
 }
