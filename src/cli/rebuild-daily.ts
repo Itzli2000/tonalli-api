@@ -5,7 +5,7 @@ import { AppModule } from '../app.module';
 import { DailyRepository } from '../daily/daily.repository';
 
 // Usage: pnpm daily:rebuild --all   (production: npm run daily:rebuild:prod -- --all)
-// Rebuilds daily_summary for every user, from the first day with data to yesterday. Safe to repeat.
+// Rebuilds daily_summary for every user, from the first day with data to today. Safe to repeat.
 
 async function main(): Promise<void> {
   if (!process.argv.includes('--all')) throw new Error('Usage: daily:rebuild --all');

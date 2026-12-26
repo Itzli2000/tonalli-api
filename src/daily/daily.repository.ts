@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { toLocalDay } from '../common/local-day';
 import type { Db } from '../database/db';
-import { yesterdayInMexicoCity } from './yesterday';
 
 /** Rule 1, on a table with `measured_at`: only what was measured before 12:00 local counts. */
 export const BEFORE_NOON = `(measured_at AT TIME ZONE 'America/Mexico_City')::time < '12:00'`;
@@ -98,11 +98,11 @@ export class DailyRepository {
 
   /**
    * Deletes and recomputes the days from `from` to `to` (YYYY-MM-DD, both included), never past
-   * yesterday. Returns how many days it wrote.
+   * today. Returns how many days it wrote.
    */
   async rebuildDays(userId: string, from: string, to: string, now = new Date()): Promise<number> {
-    const yesterday = yesterdayInMexicoCity(now);
-    const until = to < yesterday ? to : yesterday;
+    const today = toLocalDay(now);
+    const until = to < today ? to : today;
     if (from > until) return 0;
     return this.db.transaction(async (tx) => {
       // One rebuild per user at a time: two at once would both delete and then both insert the same
@@ -114,7 +114,7 @@ export class DailyRepository {
     });
   }
 
-  /** From the first day with any data, or already in the table, to yesterday. Returns how many days it wrote. */
+  /** From the first day with any data, or already in the table, to today. Returns how many days it wrote. */
   async rebuildAll(userId: string, now = new Date()): Promise<number> {
     const [{ first }]: { first: string | null }[] = await this.db.query(
       `SELECT min(day)::text AS first FROM (
@@ -127,14 +127,14 @@ export class DailyRepository {
        ) firsts`,
       [userId],
     );
-    return first ? this.rebuildDays(userId, first, yesterdayInMexicoCity(now), now) : 0;
+    return first ? this.rebuildDays(userId, first, toLocalDay(now), now) : 0;
   }
 
-  /** Whether the table already has yesterday's row. */
-  async reachesYesterday(userId: string, now = new Date()): Promise<boolean> {
+  /** Whether the table already has today's row, and with it those of every day before. */
+  async reachesToday(userId: string, now = new Date()): Promise<boolean> {
     const rows: unknown[] = await this.db.query('SELECT 1 FROM daily_summary WHERE user_id = $1 AND day = $2', [
       userId,
-      yesterdayInMexicoCity(now),
+      toLocalDay(now),
     ]);
     return rows.length > 0;
   }
