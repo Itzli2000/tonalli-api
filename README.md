@@ -164,13 +164,15 @@ Every response over 1 KB goes out compressed, with Brotli or gzip, when the clie
 
 | Parameter | Values | Notes |
 |---|---|---|
-| `period` | `7d`, `30d`, `90d`, `ytd`, `all`, `custom` | `90d` by default. Days are counted in Mexico City, up to yesterday |
+| `period` | `7d`, `30d`, `90d`, `ytd`, `all`, `custom` | `90d` by default. Days are counted in Mexico City. `7d` and `30d` end today, and the rest end yesterday |
 | `from`, `to` | `YYYY-MM-DD` | Required with `custom` and refused without it. `to` is yesterday at the latest, and the range is at most 1,830 days |
-| `compare` | `previous`, `none` | Only `/body`, `/activity` and `/training`. Compares complete weeks, Monday to Sunday, with the period before, or the first week with the last one in `ytd` and `all` |
+| `compare` | `previous`, `none` | Only `/body`, `/activity` and `/training`. Compares with the period before, or the first week with the last one in `ytd` and `all` |
+
+`7d`, `30d` and `custom` of up to 31 days go **by days**: the figures come from exactly those days, against as many days just before, and the answer says `unit: "day"`. The rest go by complete weeks, Monday to Sunday. An average divides by the days with data, and the steps and energy of today are shown but not averaged. The whole rule is in section 13 of [the M7 design](docs/specs/2026-12-21-m7-design.md).
 
 Anything malformed or out of those limits answers `400 INVALID_PERIOD`.
 
-`GET /body` also has `composition`, with fat mass and muscle mass by week, and `scaleLatest`, the latest value of the 7 metrics of the scale with its change since about 30 days before. `scaleLatest` does not change with the period.
+`GET /body` also has `composition`, with fat mass and muscle mass by week or by day, and `scaleLatest`, the latest value of the 7 metrics of the scale with its change since about 30 days before. `scaleLatest` does not change with the period.
 
 `GET /report` compares 13 indicators of the three screens. It takes `period` (with `from` and `to`), or two stages: `stage` is "Ahora", and `against` is "Antes", another stage or `first_week` for the stage's own first week. It always compares, so it refuses `compare`. Between two stages, each metric of Cuerpo that can be compared also has `startEnd`: its first and its last week with data in each stage, or `null` for a stage with only one. In any other case `startEnd` is `null`.
 

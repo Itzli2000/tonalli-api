@@ -433,8 +433,8 @@ There is no `stage_id` *(decided in the M7 design; before: M7 added it)*: stages
 
 Fill rules:
 - **Null means "no data", 0 is a value.** `steps` stays null if the watch sent nothing that day; `workouts` is 0 if you did not train. That meets the PRD ("no data and zero are different things").
-- **The current day is never written** (rule 3): the rebuild goes up to yesterday in Mexico City time.
-- **`rebuildDays(userId, from, to)`** deletes and recomputes those days in a single transaction, with one `INSERT … SELECT` that joins a subquery per block of metrics. A lock per user makes two rebuilds take turns. An ingestion or sync that brings changes rebuilds from the first day with data (`rebuildAll`), and the hourly sync completes yesterday if it is missing *(changed 2026-12-21: rebuilding only the touched days missed workouts moved to another date and days that ended after their last sync)*; the `pnpm daily:rebuild --all` command does the same by hand. It reads the clean tables. `pnpm raw:replay --all` cleans `raw_payloads` again first (rule 8, `docs/runbooks/raw-replay.md`).
+- **The current day has its row too** *(changed 2026-12-26; before, it was never written)*: the rebuild goes up to today in Mexico City time, and each ingestion writes it again. Whoever reads whole days stops at yesterday (rule 3).
+- **`rebuildDays(userId, from, to)`** deletes and recomputes those days in a single transaction, with one `INSERT … SELECT` that joins a subquery per block of metrics. A lock per user makes two rebuilds take turns. An ingestion or sync that brings changes rebuilds from the first day with data (`rebuildAll`), and the hourly sync completes today if it is missing *(changed 2026-12-21: rebuilding only the touched days missed workouts moved to another date and days that ended after their last sync)*; the `pnpm daily:rebuild --all` command does the same by hand. It reads the clean tables. `pnpm raw:replay --all` cleans `raw_payloads` again first (rule 8, `docs/runbooks/raw-replay.md`).
 - Weekly averages, 7-day moving averages and the alert streak are **not** stored: they come from this table on every query (section 10).
 
 Expected size: about 365 rows per year. With 3 years, ~1,100 rows: any period query is instant, with no extra indexes beyond the key.
@@ -520,7 +520,7 @@ Each rule is a pure function in `src/rules/`, tested on its own with made-up dat
 |---|---|---|
 | 1. Morning weigh-in | `rebuildDays` SQL | `DISTINCT ON (local_day) … WHERE measured_at local < 12:00 ORDER BY measured_at` |
 | 2. Steps and energy | Ingestion | Day to day from the Health Auto Export aggregate; history from the watch only |
-| 3. Current day excluded | `rebuildDays` and periods | The range ends yesterday (Mexico City) |
+| 3. Current day excluded | Inicio, and the periods by weeks | The range ends yesterday (Mexico City). In a period by days it is shown, and `countedDays()` leaves its steps and energy out of the averages (M7 design, 13) |
 | 4. Time zone | `toLocalDay()` | `America/Mexico_City`; the original UTC is stored |
 | 5. Fixed goals | `user_settings` | Read on every report |
 | 6. Weight limit alert | `weightAlert()` | Complete Mon-Sun weeks with ≥1 weigh-in; a streak of `alert_weeks` weeks with average > limit; weeks without weigh-ins neither count nor break it |
