@@ -9,9 +9,9 @@ import { type DayRange, type PeriodQuery, resolvePeriod } from '../rules/period'
 import type { DayValue } from '../rules/weekly';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
 import type { ActivityBarDto, ActivityComparisonsDto, ActivityDayDto, ActivityDto, FitnessMonthDto } from './activity.dto';
+import { dailySeries, type MissingDays } from './daily-series';
 import { firstDay } from './first-day';
 import { DEFAULT_PERIOD } from './period-query';
-import type { GapDto, SeriesDto } from './series.dto';
 
 interface DailyRow {
   day: string;
@@ -33,8 +33,8 @@ const AVERAGE_DAYS_BEFORE = 6;
 const TABLE_DAYS = 14;
 const FITNESS_MONTHS = 12;
 
-const WATCH = { label: 'Sin datos del reloj', one: 'día', many: 'días' };
-const SLEEP = { label: 'Sin datos de sueño', one: 'noche', many: 'noches' };
+const WATCH: MissingDays = { kind: 'no_watch_data', label: 'Sin datos del reloj', one: 'día', many: 'días' };
+const SLEEP: MissingDays = { kind: 'no_watch_data', label: 'Sin datos de sueño', one: 'noche', many: 'noches' };
 
 @Injectable()
 export class ActivityService {
@@ -66,17 +66,17 @@ export class ActivityService {
       period: { key: period.key, range: shown, firstDay: first },
       comparison: scope && comparisons && comparisonOf(scope, Object.values(comparisons)),
       comparisons,
-      activeKcal: series(inPeriod(daily('activeKcal')), WATCH),
+      activeKcal: dailySeries(inPeriod(daily('activeKcal')), 0, WATCH),
       activeKcalBars: bars(daily('activeKcal')),
-      totalKcalAvg7: series(inPeriod(movingAverage7(daily('totalKcal')))),
-      steps: series(inPeriod(daily('steps')), WATCH),
+      totalKcalAvg7: dailySeries(inPeriod(movingAverage7(daily('totalKcal'))), 0),
+      steps: dailySeries(inPeriod(daily('steps')), 0, WATCH),
       stepsBars: bars(daily('steps')),
-      stepsAvg7: series(inPeriod(movingAverage7(daily('steps')))),
+      stepsAvg7: dailySeries(inPeriod(movingAverage7(daily('steps'))), 0),
       stepsGoal,
       stepsGoalDays: goalCount(inPeriod(daily('steps')), stepsGoal),
-      sleep: series(inPeriod(daily('sleepMin')), SLEEP),
+      sleep: dailySeries(inPeriod(daily('sleepMin')), 0, SLEEP),
       sleepBars: bars(daily('sleepMin')),
-      sleepAvg7: series(inPeriod(movingAverage7(daily('sleepMin')))),
+      sleepAvg7: dailySeries(inPeriod(movingAverage7(daily('sleepMin'))), 0),
       sleepGoalMin,
       sleepGoalNights: goalCount(inPeriod(daily('sleepMin')), sleepGoalMin),
       fitnessMonthly,
@@ -130,33 +130,6 @@ function compareAll(days: DailyRow[], scope: Scope): ActivityComparisonsDto {
     compareDays(days.map((row) => ({ day: row.day, value: row[metric] })), metric, scope),
   ]);
   return Object.fromEntries(entries) as ActivityComparisonsDto;
-}
-
-/** Days in the shape of every chart. With a `missing` text, each run of nulls gets a name. */
-function series(shown: DayValue[], missing?: typeof WATCH): SeriesDto {
-  return {
-    range: { from: shown[0].day, to: shown[shown.length - 1].day },
-    points: shown.map(({ day, value }) => ({ date: day, value: rounded(value) })),
-    gaps: missing ? gapsOf(shown, missing) : [],
-  };
-}
-
-function gapsOf(days: DayValue[], { label, one, many }: typeof WATCH): GapDto[] {
-  const runs: { from: string; to: string; count: number }[] = [];
-  for (const { day, value } of days) {
-    if (value !== null) continue;
-    const last = runs.at(-1);
-    if (last && addDays(last.to, 1) === day) {
-      last.to = day;
-      last.count++;
-    } else runs.push({ from: day, to: day, count: 1 });
-  }
-  return runs.map(({ from, to, count }) => ({
-    from,
-    to,
-    kind: 'no_watch_data',
-    label: `${label}, ${count} ${count === 1 ? one : many}`,
-  }));
 }
 
 /** The total is the sum of the two rounded figures, so the row always adds up on screen. */
