@@ -2293,7 +2293,7 @@
           "value": {
             "type": "number",
             "nullable": true,
-            "description": "null means no data: never draw a line through it."
+            "description": "null means no data, and is never drawn as a value. A line breaks there, except in a series by days, where it may join the two neighbours of a gap of fewer than 7 days."
           },
           "lowConfidence": {
             "type": "boolean",
@@ -2633,6 +2633,29 @@
           "hrvSdnn"
         ]
       },
+      "ActivityAveragesDto": {
+        "type": "object",
+        "properties": {
+          "totalKcal": {
+            "type": "number",
+            "nullable": true,
+            "description": "Of total_kcal, active plus basal. Today does not count here nor in steps: the day is not over."
+          },
+          "steps": {
+            "type": "number",
+            "nullable": true
+          },
+          "sleepMin": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "totalKcal",
+          "steps",
+          "sleepMin"
+        ]
+      },
       "ActivityBarDto": {
         "type": "object",
         "properties": {
@@ -2793,6 +2816,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ActivityComparisonsDto"
+              }
+            ]
+          },
+          "averages": {
+            "description": "Only in a period by days: the average of its days with data, the same figure as `now` in the comparison and in the report. null without data.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAveragesDto"
               }
             ]
           },

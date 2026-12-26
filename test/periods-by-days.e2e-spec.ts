@@ -132,6 +132,32 @@ describe('periods by days', () => {
     expect(metrics.find(({ key }) => key === 'restingHr')?.now).toBe(63);
   });
 
+  it('averages the energy, the steps and the sleep of the period as the comparison and the report do', async () => {
+    // The last 7 days walk more, so an average of 7 days is not the one of 30.
+    await eachDay('2026-11-04', '2027-01-01', async (day) => {
+      if (day === '2026-12-10' || day === '2026-12-24') return;
+      await measure(day, { steps: day >= WEEK.from ? 12000 : 8000, active_kcal: 500, basal_kcal: 1700 });
+    });
+    await measure(TODAY, { steps: 900, active_kcal: 40, basal_kcal: 600 });
+    await rebuild();
+    await db.query('UPDATE daily_summary SET sleep_min = CASE WHEN day = $1 THEN 336 ELSE 420 END', [TODAY]);
+    // Steps: (6 x 12000 + 21 x 8000) / 27, without today. Sleep: (27 x 420 + 336) / 28, with it.
+    const averages = { totalKcal: 2200, steps: 8889, sleepMin: 417 };
+    const month = await activity(D30);
+    expect(month.averages).toEqual(averages);
+    expect((await activity({ key: '30d', compare: false })).averages).toEqual(averages);
+    const { metrics } = await report(D30);
+    for (const key of ['totalKcal', 'steps', 'sleepMin'] as const) {
+      expect(month.comparisons?.[key].now).toBe(averages[key]);
+      expect(metrics.find((metric) => metric.key === key)?.now).toBe(averages[key]);
+    }
+    const week = await activity(D7);
+    expect(week.averages).toEqual({ totalKcal: 2200, steps: 12000, sleepMin: 408 });
+    expect(week.stepsAvg7.points.at(-1)?.value).toBe(12000);
+    expect(week.sleepAvg7.points.at(-1)?.value).toBe(408);
+    expect(await activity({ key: '90d', compare: true })).not.toHaveProperty('averages');
+  });
+
   it('counts today in the steps goal only once it is reached', async () => {
     await app.get(UserSettingsRepository).update(userId, { stepsGoal: 8000 });
     await measure('2026-12-31', { steps: 8500 });
@@ -183,6 +209,7 @@ describe('periods by days', () => {
   });
 
   it('answers without data, and says how many days', async () => {
+    expect((await activity(D7)).averages).toEqual({ totalKcal: null, steps: null, sleepMin: null });
     const { weight } = await body(D7);
     expect(weight).toMatchObject({ latest: null, average: null, daysWithData: 0, usualRange: null });
     expect(weight.series?.gaps).toEqual([{ ...WEEK, kind: 'no_weigh_ins', label: 'Sin pesajes, 7 días' }]);

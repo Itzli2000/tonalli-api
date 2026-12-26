@@ -78,6 +78,17 @@ export class ActivityComparisonsDto {
   hrvSdnn!: MetricComparisonDto;
 }
 
+export class ActivityAveragesDto {
+  @ApiProperty({ type: Number, nullable: true, description: 'Of total_kcal, active plus basal. Today does not count here nor in steps: the day is not over.' })
+  totalKcal!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  steps!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  sleepMin!: number | null;
+}
+
 const BARS =
   'Oldest first. In 90d, 9 bars of 7 days and then 27 of one day. Otherwise one per day up to 31 days, one per week up to 26 weeks, ' +
   'and one per calendar month after that. A bar with data in fewer than half of its days is null.';
@@ -95,6 +106,12 @@ export class ActivityDto {
 
   @ApiProperty({ type: ActivityComparisonsDto, nullable: true, description: 'null without compare=previous.' })
   comparisons!: ActivityComparisonsDto | null;
+
+  @ApiProperty({
+    required: false,
+    description: 'Only in a period by days: the average of its days with data, the same figure as `now` in the comparison and in the report. null without data.',
+  })
+  averages?: ActivityAveragesDto;
 
   @ApiProperty()
   activeKcal!: SeriesDto;

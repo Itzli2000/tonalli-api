@@ -6,9 +6,9 @@ import { compareDays, comparisonOf, DAY_METRICS, scopeOf, type Scope } from '../
 import { movingAverage7 } from '../rules/moving-average';
 import type { DayRange, PeriodQuery } from '../rules/period';
 import { countedDays, goalDays } from '../rules/unfinished-day';
-import type { DayValue } from '../rules/weekly';
+import { average, type DayValue, round } from '../rules/weekly';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
-import type { ActivityBarDto, ActivityComparisonsDto, ActivityDayDto, ActivityDto, FitnessMonthDto } from './activity.dto';
+import type { ActivityAveragesDto, ActivityBarDto, ActivityComparisonsDto, ActivityDayDto, ActivityDto, FitnessMonthDto } from './activity.dto';
 import { dailySeries, type MissingDays } from './daily-series';
 import { DEFAULT_PERIOD } from './period-query';
 import { periodDto, screenPeriod } from './screen-period';
@@ -56,8 +56,13 @@ export class ActivityService {
     const daily = (metric: Exclude<keyof DailyRow, 'day'>): DayValue[] =>
       days.map((row) => ({ day: row.day, value: row[metric] }));
     const today = toLocalDay(now);
-    const averages = (metric: 'totalKcal' | 'steps' | 'sleepMin') =>
-      dailySeries(inPeriod(movingAverage7(countedDays(daily(metric), metric, today))), 0);
+    const counted = (metric: keyof ActivityAveragesDto) => countedDays(daily(metric), metric, today);
+    const averages7 = (metric: keyof ActivityAveragesDto) => dailySeries(inPeriod(movingAverage7(counted(metric))), 0);
+    /** Of the days with data of the period, rounded as the comparison does. */
+    const averageOf = (metric: keyof ActivityAveragesDto) => {
+      const mean = average(inPeriod(counted(metric)).flatMap(({ value }) => value ?? []));
+      return mean === null ? null : round(mean, DAY_METRICS[metric].decimals);
+    };
     // The days are read up to asOf for the table of 14 days; a period of two dates can end before it.
     const inPeriod = (values: DayValue[]) => values.filter(({ day }) => day >= shown.from && day <= shown.to);
     const bars = (values: DayValue[]): ActivityBarDto[] =>
@@ -68,17 +73,20 @@ export class ActivityService {
       period: periodDto(resolved, shown),
       comparison: scope && comparisons && comparisonOf(scope, Object.values(comparisons)),
       comparisons,
+      ...(period.unit === 'day' && {
+        averages: { totalKcal: averageOf('totalKcal'), steps: averageOf('steps'), sleepMin: averageOf('sleepMin') },
+      }),
       activeKcal: dailySeries(inPeriod(daily('activeKcal')), 0, WATCH),
       activeKcalBars: bars(daily('activeKcal')),
-      totalKcalAvg7: averages('totalKcal'),
+      totalKcalAvg7: averages7('totalKcal'),
       steps: dailySeries(inPeriod(daily('steps')), 0, WATCH),
       stepsBars: bars(daily('steps')),
-      stepsAvg7: averages('steps'),
+      stepsAvg7: averages7('steps'),
       stepsGoal,
       stepsGoalDays: goalCount(goalDays(inPeriod(daily('steps')), 'steps', stepsGoal, today), stepsGoal),
       sleep: dailySeries(inPeriod(daily('sleepMin')), 0, SLEEP),
       sleepBars: bars(daily('sleepMin')),
-      sleepAvg7: averages('sleepMin'),
+      sleepAvg7: averages7('sleepMin'),
       sleepGoalMin,
       sleepGoalNights: goalCount(goalDays(inPeriod(daily('sleepMin')), 'sleepMin', sleepGoalMin, today), sleepGoalMin),
       fitnessMonthly,

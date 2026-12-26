@@ -13,7 +13,13 @@ export class PointDto {
   @ApiProperty({ format: 'date', description: 'The day, or the Monday of the week.' })
   date!: string;
 
-  @ApiProperty({ type: Number, nullable: true, description: 'null means no data: never draw a line through it.' })
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'null means no data, and is never drawn as a value. A line breaks there, except in a series by days, ' +
+      'where it may join the two neighbours of a gap of fewer than 7 days.',
+  })
   value!: number | null;
 
   @ApiProperty({ required: false, description: 'Few days with data behind this value.' })
