@@ -7,6 +7,7 @@ import {
   compareCounts,
   compareDays,
   DAY_METRICS,
+  type DayCounts,
   type RowsComparison,
   type Scope,
   scopeOf,
@@ -56,9 +57,14 @@ describe('DAY_METRICS', () => {
 describe('scopeOf', () => {
   const period = (key: PeriodKey, asOf = '2026-06-16') => resolvePeriod({ key, compare: true }, asOf, '2025-10-15');
 
-  it.each<PeriodKey>(['7d', '30d', '90d'])('%s compares the average of the weeks before with this one', (key) => {
+  it.each<PeriodKey>(['90d'])('%s compares the average of the weeks before with this one', (key) => {
     const { previous, weeks } = period(key);
     expect(scopeOf(period(key))).toEqual({ kind: 'average', before: previous, now: weeks });
+  });
+
+  it.each<PeriodKey>(['7d', '30d'])('%s compares the average of the days before with these', (key) => {
+    const { previous, days } = period(key);
+    expect(scopeOf(period(key))).toEqual({ kind: 'average', unit: 'day', before: previous, now: days });
   });
 
   it.each<PeriodKey>(['ytd', 'all'])('%s compares its first week with its last one', (key) => {
@@ -158,6 +164,69 @@ describe('compareDays, average against average', () => {
     ];
     const days = [...outside, ...fill(before.from, 1, 7, 0), ...fill(now.from, 1, 7, 100)];
     expect(compareDays(days, 'steps', average({ before, now }))).toMatchObject({ status: 'ok', before: 0, now: 100, change: 100 });
+  });
+});
+
+describe('by days', () => {
+  const NOW_TO = '2026-06-17'; // a Wednesday
+  /** Two ranges of `length` days, one after the other. */
+  const sides = (length: number) => {
+    const now = range(addDays(NOW_TO, 1 - length), NOW_TO);
+    return { before: range(addDays(now.from, -length), addDays(now.from, -1)), now };
+  };
+  const byDay = (length: number): Scope => ({ kind: 'average', unit: 'day', ...sides(length) });
+  /** The first `count` days of a range, with this value. */
+  const first = (count: number, { from }: DayRange, value: number): DayValue[] =>
+    Array.from({ length: count }, (_, i) => ({ day: addDays(from, i), value }));
+
+  it.each<[number, keyof typeof DAY_METRICS, number]>([
+    [7, 'weight', 1],
+    [7, 'steps', 4],
+    [30, 'weight', 2],
+    [30, 'steps', 8],
+    [31, 'steps', 8],
+    [21, 'steps', 8],
+    [20, 'steps', 4],
+    [14, 'weight', 1],
+    [5, 'steps', 4],
+    [3, 'steps', 3],
+    [1, 'steps', 1],
+    [1, 'weight', 1],
+  ])('%i days of %s need %i with a value, on both sides', (length, metric, needed) => {
+    const { before, now } = sides(length);
+    const status = (inBefore: number, inNow: number) =>
+      compareDays([...first(inBefore, before, 90), ...first(inNow, now, 90)], metric, byDay(length)).status;
+    expect(status(needed, needed)).toBe('ok');
+    expect(status(needed - 1, length)).toBe('no_data_to_compare');
+    expect(status(length, needed - 1)).toBe('no_data_to_compare');
+  });
+
+  it('divides by the days with a value: 30 days without 2 of them, by 28', () => {
+    const { before, now } = sides(30);
+    const days = [...first(30, before, 5000), ...first(30, now, 6000).map((day, i) => (i === 4 || i === 17 ? { ...day, value: null } : day))];
+    days[59] = { ...days[59], value: 8800 };
+    // (27 x 6000 + 8800) / 28
+    expect(compareDays(days, 'steps', byDay(30))).toEqual({ status: 'ok', before: 5000, now: 6100, change: 1100, beforeRange: before, nowRange: now });
+  });
+
+  describe('compareCounts', () => {
+    const counts = ({ from }: DayRange, length: number, all: number[]): DayCounts<'all'>[] =>
+      Array.from({ length }, (_, i) => ({ day: addDays(from, i), counts: { all: all[i] ?? 0 } }));
+
+    it('is the total by the days there are, by 7', () => {
+      const { before, now } = sides(30);
+      const data = [...counts(before, 30, [4, 4, 4]), ...counts(now, 30, [10, 0, 10])];
+      // 12 / 30 * 7 and 20 / 30 * 7
+      expect(compareCounts(data, ['all'], byDay(30))).toMatchObject({ status: 'ok', rows: [{ key: 'all', before: 2.8, now: 4.7, change: 1.9 }] });
+    });
+
+    it('needs half of the days, and divides by those there are', () => {
+      const { before, now } = sides(7);
+      const compared = (covered: number) =>
+        compareCounts([...counts({ from: addDays(now.from, -covered), to: before.to }, covered, [2]), ...counts(now, 7, [3])], ['all'], byDay(7));
+      expect(compared(4)).toMatchObject({ status: 'ok', rows: [{ key: 'all', before: 3.5, now: 3, change: -0.5 }] });
+      expect(compared(3)).toEqual({ status: 'no_data_to_compare', rows: [], beforeRange: before, nowRange: now });
+    });
   });
 });
 

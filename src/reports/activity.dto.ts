@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { MetricComparisonDto, PeriodComparisonDto, PeriodDto } from './period.dto';
+import { LAST_DAY, MetricComparisonDto, PeriodComparisonDto, PeriodDto } from './period.dto';
 import { RangeDto, SeriesDto } from './series.dto';
 
 export class FitnessMonthDto {
@@ -54,12 +54,12 @@ export class GoalCountDto {
   @ApiProperty()
   reached!: number;
 
-  @ApiProperty({ description: 'Days with data in the days of the period.' })
+  @ApiProperty({ description: 'Days with data in the days of the period, today included when it is one of them.' })
   withData!: number;
 }
 
 export class ActivityComparisonsDto {
-  @ApiProperty({ description: 'Of total_kcal, active plus basal.' })
+  @ApiProperty({ description: 'Of total_kcal, active plus basal. Today does not count here nor in steps: the day is not over.' })
   totalKcal!: MetricComparisonDto;
 
   @ApiProperty()
@@ -81,10 +81,10 @@ export class ActivityComparisonsDto {
 const BARS =
   'Oldest first. In 90d, 9 bars of 7 days and then 27 of one day. Otherwise one per day up to 31 days, one per week up to 26 weeks, ' +
   'and one per calendar month after that. A bar with data in fewer than half of its days is null.';
-const AVERAGE = 'Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps.';
+const AVERAGE = 'Average of the 7 days that end on each day; null with fewer than 4 with data. The steps and energy of today do not count in it. Has no named gaps.';
 
 export class ActivityDto {
-  @ApiProperty({ format: 'date', description: 'The last complete day in Mexico City. Every series covers the days of the period, which end on it.' })
+  @ApiProperty({ format: 'date', description: LAST_DAY + ' The table and the months end on it.' })
   asOf!: string;
 
   @ApiProperty({ description: 'range is the days of the charts.' })

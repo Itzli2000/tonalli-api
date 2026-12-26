@@ -196,7 +196,7 @@ describe('GET /activity', () => {
   });
 
   describe('by period', () => {
-    // A Wednesday: the last day is Tuesday 2026-12-15 and the last complete week ends on Sunday the 13th.
+    // A Wednesday, in the middle of the week.
     const WEDNESDAY = new Date('2026-12-16T18:00:00Z');
 
     it('without parameters is 90 days, with the period and without comparisons', async () => {
@@ -209,23 +209,24 @@ describe('GET /activity', () => {
       });
     });
 
-    it('7d on a Wednesday draws the days up to yesterday and compares the last complete week', async () => {
+    it('7d on a Wednesday draws the days up to today and compares them with the 7 before', async () => {
       await everyDay('2026-11-23', '2026-12-15', (date) => ({ steps: date < '2026-12-02' ? 3000 : date < '2026-12-07' ? 6000 : 8000 }));
       const result = await activity({ key: '7d', compare: true }, WEDNESDAY);
-      const days = { from: '2026-12-09', to: '2026-12-15' };
-      expect(result.period).toEqual({ key: '7d', range: days, firstDay: '2026-11-23' });
+      const days = { from: '2026-12-10', to: '2026-12-16' };
+      expect(result.asOf).toBe('2026-12-16');
+      expect(result.period).toEqual({ key: '7d', unit: 'day', range: days, firstDay: '2026-11-23' });
       for (const series of [result.steps, result.stepsAvg7, result.activeKcal, result.sleep]) expect(series.range).toEqual(days);
       expect(result.stepsBars).toHaveLength(7);
       expect(result.stepsBars.every(({ unit }) => unit === 'day')).toBe(true);
-      const before = { from: '2026-11-30', to: '2026-12-06' };
-      const now = { from: '2026-12-07', to: '2026-12-13' };
-      expect(result.comparison).toEqual({ kind: 'average', beforeRange: before, nowRange: now });
-      expect(result.comparisons?.steps).toEqual({ status: 'ok', before: 5143, now: 8000, change: 2857, beforeRange: before, nowRange: now });
+      const before = { from: '2026-12-03', to: '2026-12-09' };
+      expect(result.comparison).toEqual({ kind: 'average', beforeRange: before, nowRange: days });
+      // 4 days of 6000 and 3 of 8000.
+      expect(result.comparisons?.steps).toEqual({ status: 'ok', before: 6857, now: 8000, change: 1143, beforeRange: before, nowRange: days });
       expect(result.comparisons?.sleepMin).toMatchObject({ status: 'no_data_to_compare', before: null });
     });
 
     it('the 7-day average of the first day of the period uses the 6 days before it', async () => {
-      const first = addDays(LAST_DAY, -29);
+      const first = addDays(LAST_DAY, -28); // 30 days, today included
       for (let back = 0; back < 7; back++) await day(addDays(first, -back), { steps: 1000 * (back + 1) });
       const { stepsAvg7, steps } = await activity({ key: '30d', compare: false });
       expect(steps.range.from).toBe(first);
@@ -234,15 +235,15 @@ describe('GET /activity', () => {
 
     it('counts the goals only in the days of the period, and keeps the fixed months and days', async () => {
       await app.get(UserSettingsRepository).update(userId, { stepsGoal: 8000, sleepGoalMin: 450 });
-      await day(addDays(LAST_DAY, -7), { steps: 9000, sleep_min: 500 }); // the day before the 7 days
-      await day(addDays(LAST_DAY, -6), { steps: 9000, sleep_min: 400 });
+      await day(addDays(LAST_DAY, -6), { steps: 9000, sleep_min: 500 }); // the day before the 7 days
+      await day(addDays(LAST_DAY, -5), { steps: 9000, sleep_min: 400 });
       await day(LAST_DAY, { steps: 7000, sleep_min: 460 });
       const result = await activity({ key: '7d', compare: false });
       expect(result.stepsGoalDays).toEqual({ reached: 1, withData: 2 });
       expect(result.sleepGoalNights).toEqual({ reached: 1, withData: 2 });
       expect(result.fitnessMonthly).toHaveLength(12);
       expect(result.last14).toHaveLength(14);
-      expect(result.last14[6]).toMatchObject({ day: addDays(LAST_DAY, -7), steps: 9000 });
+      expect(result.last14[6]).toMatchObject({ day: addDays(LAST_DAY, -6), steps: 9000 });
     });
 
     it('in all, draws months and compares the first week of each metric with its last one', async () => {

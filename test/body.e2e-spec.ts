@@ -146,18 +146,34 @@ describe('GET /body', () => {
       });
     });
 
-    it('7d is the last complete week, with the four weeks before as context', async () => {
-      for (let week = 0; week < 13; week++) await day(addDays(FIRST_WEEK, 7 * week), 80 + week);
-      await day('2026-12-16', 93);
-      const { period, weight } = await body({ key: '7d', compare: false });
-      expect(period.range).toEqual({ from: LAST_WEEK, to: '2026-12-20' });
-      expect(weight.series?.points).toEqual([{ date: LAST_WEEK, value: 92.5, lowConfidence: true }]);
-      expect(weight).toMatchObject({ average: 92.5, usualRange: null });
-      expect(weight.context).toEqual({
-        range: { from: '2026-11-16', to: '2026-12-13' },
-        points: [88, 89, 90, 91].map((value, i) => ({ date: addDays('2026-11-16', 7 * i), value, lowConfidence: true })),
-        gaps: [],
+    it('7d is the 7 days that end today, one point per day', async () => {
+      await day('2026-12-16', 99, 40); // the day before them
+      await day('2026-12-18', 80.44, 25);
+      await day('2026-12-21', 81, 24.5);
+      await day('2026-12-23', 80, 24.2);
+      const { asOf, period, weight, bodyFat } = await body({ key: '7d', compare: false });
+      const range = { from: '2026-12-17', to: '2026-12-23' };
+      expect(asOf).toBe('2026-12-23');
+      expect(period).toEqual({ key: '7d', unit: 'day', range, firstDay: '2026-12-16' });
+      expect(weight).toEqual({
+        latest: { value: 80, weekStart: '2026-12-21', lowConfidence: false, day: '2026-12-23' },
+        average: 80.5,
+        daysWithData: 3,
+        series: {
+          range,
+          points: [null, 80.4, null, null, 81, null, 80].map((value, i) => ({ date: addDays(range.from, i), value })),
+          gaps: [
+            { from: '2026-12-17', to: '2026-12-17', kind: 'no_weigh_ins', label: 'Sin pesajes, 1 día' },
+            { from: '2026-12-19', to: '2026-12-20', kind: 'no_weigh_ins', label: 'Sin pesajes, 2 días' },
+            { from: '2026-12-22', to: '2026-12-22', kind: 'no_weigh_ins', label: 'Sin pesajes, 1 día' },
+          ],
+        },
+        context: null,
+        limitKg: null,
+        usualRange: null,
+        comparison: null,
       });
+      expect(bodyFat.change).toEqual({ delta: -0.8, weeks: 0, days: 5 });
     });
 
     it('compares 90 days with the 13 weeks before them, day by day', async () => {
@@ -286,12 +302,15 @@ describe('GET /body', () => {
         expect(composition.muscleMass.comparison).toMatchObject({ status: 'ok', before: 55, now: 56, change: 1 });
       });
 
-      it('in 7d, has the four weeks before as context', async () => {
+      it('in 30d, goes by days, and both series have the same ones', async () => {
         await history();
-        const { composition } = await body({ key: '7d', compare: false });
-        expect(values(composition.muscleMass.series)).toEqual([55.5]);
-        expect(values(composition.muscleMass.context)).toEqual([55, 55, 55, 55]);
-        expect(values(composition.fatMass.context)).toEqual([20, 20, 20, 20]);
+        const { composition } = await body({ key: '30d', compare: false });
+        const { fatMass, muscleMass } = composition;
+        expect(muscleMass.series?.points).toHaveLength(30);
+        expect(muscleMass.series?.points.map((p) => p.date)).toEqual(fatMass.series?.points.map((p) => p.date));
+        // The Mondays from November 30 to December 14.
+        expect(muscleMass).toMatchObject({ average: 55.2, daysWithData: 3, context: null, change: { delta: 0.5, weeks: 2, days: 14 } });
+        expect(muscleMass.series?.gaps.at(-1)?.label).toBe('Sin datos de la báscula, 9 días');
       });
 
       it('has no fat mass on a day with muscle mass and no fat mass, and says so', async () => {
@@ -377,10 +396,17 @@ describe('GET /body', () => {
         expect(scaleLatest?.lastMeasuredAt).toEqual(new Date('2026-12-14T18:00:00Z'));
       });
 
-      it('takes nothing after the last day, but dates the last weigh-in of the file', async () => {
+      it('has the weigh-in of today, in every period', async () => {
         await upload([renphoRow({ date: '2026.12.23' })]);
+        for (const key of ['7d', '90d'] as const) {
+          expect((await body({ key, compare: false })).scaleLatest?.metrics.map((m) => m.day)).toEqual(Array(7).fill('2026-12-23'));
+        }
+      });
+
+      it('takes nothing after today, but dates the last weigh-in of the file', async () => {
+        await upload([renphoRow({ date: '2026.12.24' })]);
         const { scaleLatest } = await body();
-        expect(scaleLatest?.lastMeasuredAt).toEqual(new Date('2026-12-23T13:30:00Z'));
+        expect(scaleLatest?.lastMeasuredAt).toEqual(new Date('2026-12-24T13:30:00Z'));
         expect(scaleLatest?.metrics).toHaveLength(7);
         expect(scaleLatest?.metrics.every((m) => m.value === null && m.day === null && m.change === null)).toBe(true);
       });
@@ -501,13 +527,17 @@ describe('GET /body', () => {
       expect(weight.comparison).toEqual({ status: 'ok', before: 84, now: 89, change: 5, beforeRange: before, nowRange: now });
     });
 
-    it('custom without a complete week answers 200 with nulls and no ranges to compare', async () => {
+    it('custom of one day is that day, against the day before', async () => {
+      await day('2026-12-15', 81);
       await day('2026-12-16', 80);
-      const result = await body({ key: 'custom', compare: true, from: '2026-12-16', to: '2026-12-16' });
-      expect(result).toMatchObject({
-        period: { key: 'custom', range: null },
-        comparison: { kind: 'average', beforeRange: null, nowRange: null },
-        weight: { series: null, average: null, comparison: { status: 'no_data_to_compare', beforeRange: null, nowRange: null } },
+      const only = { from: '2026-12-16', to: '2026-12-16' };
+      const before = { from: '2026-12-15', to: '2026-12-15' };
+      expect(await body({ key: 'custom', compare: true, ...only })).toMatchObject({
+        asOf: '2026-12-22',
+        period: { key: 'custom', unit: 'day', range: only },
+        comparison: { kind: 'average', beforeRange: before, nowRange: only },
+        weight: { average: 80, daysWithData: 1, comparison: { status: 'ok', before: 81, now: 80, change: -1 } },
+        bodyFat: { average: null, daysWithData: 0, latest: null, change: null },
       });
     });
 

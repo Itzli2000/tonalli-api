@@ -1,4 +1,4 @@
-import { completeWeeks, type DayRange, exerciseRange, lastSunday, type Period, type PeriodKey, resolvePeriod, stageWeeks, weekCount } from './period';
+import { byDays, completeWeeks, type DayRange, exerciseRange, lastDayOf, lastSunday, type Period, type PeriodKey, resolvePeriod, stageWeeks, weekCount } from './period';
 
 const resolve = (key: PeriodKey, asOf: string, firstDay: string | null = '2025-10-15'): Period =>
   resolvePeriod({ key, compare: false }, asOf, firstDay);
@@ -46,8 +46,6 @@ describe('weekCount', () => {
 describe('resolvePeriod', () => {
   // The table of design 5.2: today is Wednesday 2026-06-17.
   it.each<[PeriodKey, DayRange, DayRange, DayRange | null]>([
-    ['7d', range('2026-06-10', '2026-06-16'), range('2026-06-08', '2026-06-14'), range('2026-06-01', '2026-06-07')],
-    ['30d', range('2026-05-18', '2026-06-16'), range('2026-05-18', '2026-06-14'), range('2026-04-20', '2026-05-17')],
     ['90d', range('2026-03-19', '2026-06-16'), range('2026-03-16', '2026-06-14'), range('2025-12-15', '2026-03-15')],
     ['ytd', range('2026-01-01', '2026-06-16'), range('2026-01-05', '2026-06-14'), null],
   ])('%s on a Wednesday', (key, days, weeks, previous) => {
@@ -55,20 +53,27 @@ describe('resolvePeriod', () => {
   });
 
   it('on a Sunday, does not count the week in progress', () => {
-    expect(resolve('7d', '2026-06-13').weeks).toEqual(range('2026-06-01', '2026-06-07'));
+    expect(resolve('90d', '2026-06-13').weeks?.to).toBe('2026-06-07');
   });
 
   it('on a Monday, counts the week that ended yesterday', () => {
-    expect(resolve('7d', '2026-06-14').weeks).toEqual(range('2026-06-08', '2026-06-14'));
+    expect(resolve('90d', '2026-06-14').weeks?.to).toBe('2026-06-14');
   });
 
-  it('keeps 28 days of weeks and 30 of days across a leap day', () => {
-    // 2028-03-12 is a Sunday.
-    expect(resolve('30d', '2028-03-12')).toEqual({
-      key: '30d',
-      days: range('2028-02-12', '2028-03-12'),
-      weeks: range('2028-02-14', '2028-03-12'),
-      previous: range('2028-01-17', '2028-02-13'),
+  describe('by days', () => {
+    const byDay = (key: PeriodKey, days: DayRange, previous: DayRange) => ({ key, unit: 'day', days, weeks: null, previous });
+
+    it.each<[string, PeriodKey, string, DayRange, DayRange]>([
+      ['on a Wednesday', '7d', '2026-06-16', range('2026-06-11', '2026-06-17'), range('2026-06-04', '2026-06-10')],
+      ['on a Wednesday', '30d', '2026-06-16', range('2026-05-19', '2026-06-17'), range('2026-04-19', '2026-05-18')],
+      ['on January 2', '7d', '2026-01-01', range('2025-12-27', '2026-01-02'), range('2025-12-20', '2025-12-26')],
+      ['on March 1 after a leap day', '30d', '2028-02-29', range('2028-02-01', '2028-03-01'), range('2028-01-02', '2028-01-31')],
+    ])('%s, %s ends today and compares as many days before', (_, key, asOf, days, previous) => {
+      expect(resolve(key, asOf)).toEqual(byDay(key, days, previous));
+    });
+
+    it('does not depend on the first day with data', () => {
+      expect(resolve('7d', '2026-06-16', null)).toEqual(resolve('7d', '2026-06-16', '2026-06-15'));
     });
   });
 
@@ -125,18 +130,42 @@ describe('custom', () => {
   });
 
   it('with whole weeks, keeps them as they are', () => {
-    expect(custom('2026-05-04', '2026-05-31')).toMatchObject({ weeks: range('2026-05-04', '2026-05-31'), previous: range('2026-04-06', '2026-05-03') });
+    expect(custom('2026-04-20', '2026-05-31')).toMatchObject({ weeks: range('2026-04-20', '2026-05-31'), previous: range('2026-03-09', '2026-04-19') });
   });
 
   it.each([
-    ['one day', '2026-05-06', '2026-05-06'],
-    ['six days without a complete week', '2026-05-06', '2026-05-11'],
-  ])('with %s, has no weeks and nothing before', (_, from, to) => {
-    expect(custom(from, to)).toEqual({ key: 'custom', days: range(from, to), weeks: null, previous: null });
+    ['one day', '2026-05-06', '2026-05-06', '2026-05-05', '2026-05-05'],
+    ['six days', '2026-05-06', '2026-05-11', '2026-04-30', '2026-05-05'],
+    ['31 days', '2026-05-01', '2026-05-31', '2026-03-31', '2026-04-30'],
+  ])('with %s, goes by days: its two dates, against as many days before', (_, from, to, previousFrom, previousTo) => {
+    expect(custom(from, to)).toEqual({ key: 'custom', unit: 'day', days: range(from, to), weeks: null, previous: range(previousFrom, previousTo) });
+  });
+
+  it('with 32 days, goes by weeks', () => {
+    expect(custom('2026-05-01', '2026-06-01')).toEqual({
+      key: 'custom',
+      days: range('2026-05-01', '2026-06-01'),
+      weeks: range('2026-05-04', '2026-05-31'),
+      previous: range('2026-04-06', '2026-05-03'),
+    });
   });
 
   it('needs its two dates', () => {
     expect(() => resolvePeriod({ key: 'custom', compare: false }, '2026-06-16', null)).toThrow('custom needs from and to');
+  });
+});
+
+describe('byDays', () => {
+  it.each<[PeriodKey, boolean]>([['7d', true], ['30d', true], ['90d', false], ['ytd', false], ['all', false]])('%s: %s', (key, expected) => {
+    expect(byDays({ key, compare: false })).toBe(expected);
+  });
+});
+
+describe('lastDayOf', () => {
+  it('is today in 7d and 30d, and yesterday in the rest, dates of your choice included', () => {
+    const last = (key: PeriodKey) => lastDayOf({ key, compare: false, from: '2026-06-01', to: '2026-06-05' }, '2026-06-16');
+    expect([last('7d'), last('30d')]).toEqual(['2026-06-17', '2026-06-17']);
+    expect([last('90d'), last('ytd'), last('all'), last('custom')]).toEqual(Array(4).fill('2026-06-16'));
   });
 });
 

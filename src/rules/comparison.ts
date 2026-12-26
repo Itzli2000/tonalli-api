@@ -1,10 +1,13 @@
 import { addDays } from '../common/local-day';
-import { type DayRange, type Period, weekCount } from './period';
+import { coveredRange, dayCount, type DayRange, type Period, weekCount, wholeWeeks } from './period';
 import { average, type DayValue, mondayOf, round } from './weekly';
 
-/** What is compared: the average of two ranges of whole weeks, or the first and the last week with data of one. */
+/**
+ * What is compared: the average of two ranges, of whole weeks or, with `unit`, of days; or the first and
+ * the last week with data of one.
+ */
 export type Scope =
-  | { kind: 'average'; before: DayRange | null; now: DayRange | null }
+  | { kind: 'average'; unit?: 'day'; before: DayRange | null; now: DayRange | null }
   | { kind: 'first_last'; within: DayRange | null };
 
 export interface Compared {
@@ -32,6 +35,12 @@ export interface WeekCounts<K extends string> {
   counts: Record<K, number>;
 }
 
+/** The workouts or sets of a day, in a period by days. Only the days that can have data come, and 0 is data. */
+export interface DayCounts<K extends string> {
+  day: string;
+  counts: Record<K, number>;
+}
+
 /** How each daily metric is shown, and how many days with a value make a week have data. */
 export const DAY_METRICS = {
   weight: { decimals: 1, minDays: 1 },
@@ -51,14 +60,15 @@ const COUNT_DECIMALS = 1;
 /** Never more weeks with data than these are asked for, however long the range is. */
 const MAX_WEEKS_NEEDED = 4;
 
-export function scopeOf({ key, weeks, previous }: Period): Scope {
+export function scopeOf(period: Period): Scope {
+  const { key, unit, weeks, previous } = period;
   if (key === 'ytd' || key === 'all') return { kind: 'first_last', within: weeks };
-  return { kind: 'average', before: previous, now: weeks };
+  return { kind: 'average', ...(unit && { unit }), before: previous, now: coveredRange(period) };
 }
 
 /**
- * A daily metric before and now. Weeks only decide whether there is enough data: the average is by
- * days, and uses every day with data of the range.
+ * A daily metric before and now. Weeks, or the number of days in a period by days, only decide whether
+ * there is enough data: the average is by days, and uses every day with data of the range.
  */
 export function compareDays(days: DayValue[], metric: keyof typeof DAY_METRICS, scope: Scope): MetricComparison {
   const { decimals, minDays } = DAY_METRICS[metric];
@@ -69,23 +79,42 @@ export function compareDays(days: DayValue[], metric: keyof typeof DAY_METRICS, 
   const weeksWithData = [...daysByWeek].filter(([, count]) => count >= minDays).map(([weekStart]) => weekStart);
   const valuesIn = (range: DayRange) => days.flatMap(({ day, value }) => (value !== null && isIn(day, range) ? [value] : []));
   return compareSides<Omit<MetricComparison, keyof Compared>>(
-    weeksWithData,
-    scope,
-    (before, now) => figures(valuesIn(before), valuesIn(now), decimals),
+    sidesOf(scope, weeksWithData),
+    isByDays(scope)
+      ? (range) => valuesIn(range).length >= daysNeeded(dayCount(range), minDays)
+      : (range) => hasEnoughWeeks(weeksWithData, range),
+    // With enough data, neither side is empty.
+    (before, now) => figures(average(valuesIn(before))!, average(valuesIn(now))!, decimals),
     { before: null, now: null, change: null },
   );
 }
 
-/** Counts per week before and now, one row per key: the total divided by the weeks that have data. */
-export function compareCounts<K extends string>(weeks: WeekCounts<K>[], keys: K[], scope: Scope): RowsComparison<K> {
-  const valuesIn = (range: DayRange, key: K) =>
-    weeks.flatMap(({ weekStart, counts }) => (isIn(weekStart, range) ? [counts[key]] : []));
+/**
+ * Counts per week before and now, one row per key: the total divided by the weeks that have data, or by
+ * the days that can have it in a period by days, which must be at least half of the range.
+ */
+export function compareCounts<K extends string>(counted: (WeekCounts<K> | DayCounts<K>)[], keys: K[], scope: Scope): RowsComparison<K> {
+  const starts = counted.map(startOf);
+  const countsIn = (range: DayRange) => counted.filter((item) => isIn(startOf(item), range));
   return compareSides(
-    weeks.map(({ weekStart }) => weekStart),
-    scope,
-    (before, now) => ({ rows: keys.map((key) => ({ key, ...figures(valuesIn(before, key), valuesIn(now, key), COUNT_DECIMALS) })) }),
+    sidesOf(scope, starts),
+    isByDays(scope) ? (range) => countsIn(range).length >= dayCount(range) / 2 : (range) => hasEnoughWeeks(starts, range),
+    (before, now) => ({
+      rows: keys.map((key) => ({ key, ...figures(perWeek(countsIn(before), key), perWeek(countsIn(now), key), COUNT_DECIMALS) })),
+    }),
     { rows: [] },
   );
+}
+
+/** The figure per week of a count, not rounded. The list is not empty, and is all of weeks or all of days. */
+export function perWeek<K extends string>(counted: (WeekCounts<K> | DayCounts<K>)[], key: K): number {
+  const total = counted.reduce((sum, { counts }) => sum + counts[key], 0);
+  return ('day' in counted[0] ? total * 7 : total) / counted.length;
+}
+
+/** The day of a count, or the Monday of its week. */
+export function startOf(item: WeekCounts<string> | DayCounts<string>): string {
+  return 'day' in item ? item.day : item.weekStart;
 }
 
 /** Now minus before. Both come rounded, so the row adds up; the difference is rounded again to clean the floating point. */
@@ -110,31 +139,55 @@ export function comparisonOf(scope: Scope, all: Compared[]): { kind: Scope['kind
   return { kind: scope.kind, ...comparedRanges(all) };
 }
 
-/** The two averages, rounded, and the change between them. Neither list is empty: both sides have weeks with data. */
-function figures(beforeValues: number[], nowValues: number[], decimals: number): { before: number; now: number; change: number } {
-  const before = round(average(beforeValues)!, decimals);
-  const now = round(average(nowValues)!, decimals);
+/** The two averages, rounded, and the change between them. */
+function figures(beforeAverage: number, nowAverage: number, decimals: number): { before: number; now: number; change: number } {
+  const before = round(beforeAverage, decimals);
+  const now = round(nowAverage, decimals);
   return { before, now, change: changeOf(before, now, decimals) };
 }
 
 /** Adds the status and the ranges to `compare`, or to `empty` when a side does not have enough data. */
-function compareSides<T>(weeksWithData: string[], scope: Scope, compare: (before: DayRange, now: DayRange) => T, empty: T): T & Compared {
-  const { before, now } = scope.kind === 'average' ? scope : firstAndLast(weeksWithData, scope.within);
-  if (!hasEnough(weeksWithData, before) || !hasEnough(weeksWithData, now)) {
+function compareSides<T>(
+  { before, now }: Sides,
+  hasEnough: (range: DayRange) => boolean,
+  compare: (before: DayRange, now: DayRange) => T,
+  empty: T,
+): T & Compared {
+  if (before === null || now === null || !hasEnough(before) || !hasEnough(now)) {
     return { ...empty, status: 'no_data_to_compare', beforeRange: before, nowRange: now };
   }
   return { ...compare(before, now), status: 'ok', beforeRange: before, nowRange: now };
 }
 
 /** Half of the weeks of the range, rounded up, and never more than 4. */
-function hasEnough(weeksWithData: string[], range: DayRange | null): range is DayRange {
-  if (range === null) return false;
-  const needed = Math.min(MAX_WEEKS_NEEDED, Math.ceil(weekCount(range) / 2));
-  return weeksWithData.filter((weekStart) => isIn(weekStart, range)).length >= needed;
+function hasEnoughWeeks(weeksWithData: string[], range: DayRange): boolean {
+  return weeksWithData.filter((weekStart) => isIn(weekStart, range)).length >= weeksNeeded(weekCount(range));
+}
+
+function weeksNeeded(weeks: number): number {
+  return Math.min(MAX_WEEKS_NEEDED, Math.ceil(weeks / 2));
+}
+
+/** In a period by days: the days of the weeks it would need, one week at least, and never more than it has. */
+function daysNeeded(days: number, minDays: number): number {
+  return Math.min(days, minDays * Math.max(1, weeksNeeded(wholeWeeks(days))));
+}
+
+function isByDays(scope: Scope): boolean {
+  return scope.kind === 'average' && scope.unit === 'day';
+}
+
+interface Sides {
+  before: DayRange | null;
+  now: DayRange | null;
+}
+
+function sidesOf(scope: Scope, weeksWithData: string[]): Sides {
+  return scope.kind === 'average' ? scope : firstAndLast(weeksWithData, scope.within);
 }
 
 /** Both null unless there are two different weeks. */
-function firstAndLast(weeksWithData: string[], within: DayRange | null): { before: DayRange | null; now: DayRange | null } {
+function firstAndLast(weeksWithData: string[], within: DayRange | null): Sides {
   const inside = within === null ? [] : weeksWithData.filter((weekStart) => isIn(weekStart, within)).sort();
   if (inside.length < 2) return { before: null, now: null };
   return { before: weekFrom(inside[0]), now: weekFrom(inside[inside.length - 1]) };

@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { StageSummaryDto } from '../stages/stages.dto';
-import { MetricComparisonDto } from './period.dto';
+import { LAST_DAY, MetricComparisonDto } from './period.dto';
 import { RangeDto } from './series.dto';
 
 export const REPORT_METRICS = [
@@ -12,8 +12,11 @@ export class ReportSideDto {
   @ApiProperty({ type: RangeDto, nullable: true, description: 'null with 0 weeks. In first_last, as comparison in the screens.' })
   range!: RangeDto | null;
 
-  @ApiProperty({ type: 'integer', description: 'Complete weeks used. In first_last, 1 or 0.' })
+  @ApiProperty({ type: 'integer', description: 'Complete weeks used. In first_last, 1 or 0. In a period by days, the whole weeks that fit in days.' })
   weeks!: number;
+
+  @ApiProperty({ required: false, type: 'integer', description: 'Only in a period by days: the days of range.' })
+  days?: number;
 
   @ApiProperty({ type: StageSummaryDto, nullable: true, description: 'null by periods.' })
   stage!: StageSummaryDto | null;
@@ -48,8 +51,11 @@ export class ReportMetricDto extends MetricComparisonDto {
 }
 
 export class ReportDto {
-  @ApiProperty({ format: 'date', description: 'The last complete day in Mexico City.' })
+  @ApiProperty({ format: 'date', description: LAST_DAY + ' By stages, yesterday.' })
   asOf!: string;
+
+  @ApiProperty({ required: false, enum: ['day'], description: 'day when the period goes by days, as period.unit in the screens. Not sent in the rest.' })
+  unit?: 'day';
 
   @ApiProperty({ enum: ['average', 'first_last'] })
   kind!: 'average' | 'first_last';

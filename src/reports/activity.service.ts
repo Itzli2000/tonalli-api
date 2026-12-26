@@ -1,17 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { addDays } from '../common/local-day';
-import { yesterdayInMexicoCity } from '../daily/yesterday';
+import { addDays, toLocalDay } from '../common/local-day';
 import { activityBars, goalCount } from '../rules/activity-bars';
 import { compareDays, comparisonOf, DAY_METRICS, scopeOf, type Scope } from '../rules/comparison';
 import { movingAverage7 } from '../rules/moving-average';
-import { type DayRange, type PeriodQuery, resolvePeriod } from '../rules/period';
+import type { DayRange, PeriodQuery } from '../rules/period';
+import { countedDays } from '../rules/unfinished-day';
 import type { DayValue } from '../rules/weekly';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
 import type { ActivityBarDto, ActivityComparisonsDto, ActivityDayDto, ActivityDto, FitnessMonthDto } from './activity.dto';
 import { dailySeries, type MissingDays } from './daily-series';
-import { firstDay } from './first-day';
 import { DEFAULT_PERIOD } from './period-query';
+import { periodDto, screenPeriod } from './screen-period';
 
 interface DailyRow {
   day: string;
@@ -44,39 +44,41 @@ export class ActivityService {
   ) {}
 
   async activity(userId: string, query: PeriodQuery = DEFAULT_PERIOD, now = new Date()): Promise<ActivityDto> {
-    const asOf = yesterdayInMexicoCity(now);
-    const [first, fitnessMonthly, { stepsGoal, sleepGoalMin }] = await Promise.all([
-      firstDay(this.db, userId, 'activity', asOf),
+    const resolved = await screenPeriod(this.db, userId, 'activity', query, now);
+    const { asOf, period } = resolved;
+    const [fitnessMonthly, { stepsGoal, sleepGoalMin }] = await Promise.all([
       this.fitnessMonthly(userId, asOf),
       this.settings.get(userId),
     ]);
-    const period = resolvePeriod(query, asOf, first);
     const scope = query.compare ? scopeOf(period) : null;
     const days = await this.days(userId, { from: firstDayRead(period.days, scope, asOf), to: asOf });
     const shown = period.days;
     const daily = (metric: Exclude<keyof DailyRow, 'day'>): DayValue[] =>
       days.map((row) => ({ day: row.day, value: row[metric] }));
+    const today = toLocalDay(now);
+    const averages = (metric: 'totalKcal' | 'steps' | 'sleepMin') =>
+      dailySeries(inPeriod(movingAverage7(countedDays(daily(metric), metric, today))), 0);
     // The days are read up to asOf for the table of 14 days; a period of two dates can end before it.
     const inPeriod = (values: DayValue[]) => values.filter(({ day }) => day >= shown.from && day <= shown.to);
     const bars = (values: DayValue[]): ActivityBarDto[] =>
       activityBars(inPeriod(values), period.key === '90d').map((bar) => ({ ...bar, value: rounded(bar.value) }));
-    const comparisons = scope && compareAll(days, scope);
+    const comparisons = scope && compareAll(days, scope, today);
     return {
       asOf,
-      period: { key: period.key, range: shown, firstDay: first },
+      period: periodDto(resolved, shown),
       comparison: scope && comparisons && comparisonOf(scope, Object.values(comparisons)),
       comparisons,
       activeKcal: dailySeries(inPeriod(daily('activeKcal')), 0, WATCH),
       activeKcalBars: bars(daily('activeKcal')),
-      totalKcalAvg7: dailySeries(inPeriod(movingAverage7(daily('totalKcal'))), 0),
+      totalKcalAvg7: averages('totalKcal'),
       steps: dailySeries(inPeriod(daily('steps')), 0, WATCH),
       stepsBars: bars(daily('steps')),
-      stepsAvg7: dailySeries(inPeriod(movingAverage7(daily('steps'))), 0),
+      stepsAvg7: averages('steps'),
       stepsGoal,
       stepsGoalDays: goalCount(inPeriod(daily('steps')), stepsGoal),
       sleep: dailySeries(inPeriod(daily('sleepMin')), 0, SLEEP),
       sleepBars: bars(daily('sleepMin')),
-      sleepAvg7: dailySeries(inPeriod(movingAverage7(daily('sleepMin'))), 0),
+      sleepAvg7: averages('sleepMin'),
       sleepGoalMin,
       sleepGoalNights: goalCount(inPeriod(daily('sleepMin')), sleepGoalMin),
       fitnessMonthly,
@@ -124,10 +126,10 @@ function firstDayRead(days: DayRange, scope: Scope | null, asOf: string): string
   return starts.sort()[0];
 }
 
-function compareAll(days: DailyRow[], scope: Scope): ActivityComparisonsDto {
+function compareAll(days: DailyRow[], scope: Scope, today: string): ActivityComparisonsDto {
   const entries = COMPARED.map((metric) => [
     metric,
-    compareDays(days.map((row) => ({ day: row.day, value: row[metric] })), metric, scope),
+    compareDays(countedDays(days.map((row) => ({ day: row.day, value: row[metric] })), metric, today), metric, scope),
   ]);
   return Object.fromEntries(entries) as ActivityComparisonsDto;
 }

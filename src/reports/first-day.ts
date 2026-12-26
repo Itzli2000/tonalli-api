@@ -7,8 +7,10 @@ const HAS_DATA = {
   training: 'TRUE',
 } as const;
 
+export type Screen = keyof typeof HAS_DATA;
+
 /** The first day with data of a screen, up to `asOf`; null without any. */
-export async function firstDay(db: DataSource, userId: string, screen: keyof typeof HAS_DATA, asOf: string): Promise<string | null> {
+export async function firstDay(db: DataSource, userId: string, screen: Screen, asOf: string): Promise<string | null> {
   const [{ day }] = await db.query<{ day: string | null }[]>(
     `SELECT min(day)::text AS day FROM daily_summary WHERE user_id = $1 AND day <= $2 AND (${HAS_DATA[screen]})`,
     [userId, asOf],
