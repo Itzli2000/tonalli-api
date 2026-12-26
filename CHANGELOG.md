@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.1.0] - 2026-12-26
+
+### Features
+
+- **activity**: send the averages of the period in a period by days (cd110eb)
+- **activity**: count today in the steps goal only once it is reached (38295ca)
+- **reports**: show the real days in 7d, 30d and short dates (6897d3d)
+- **rules**: leave the unfinished totals of today out, and the usual range by days (546c319)
+- **daily**: keep the row of today in daily_summary (96c9659)
+
+### Bug Fixes
+
+- **reports**: end the monthly cards yesterday in every period (7b855fe)
+
+### Documentation
+
+- record the rule of the periods by days (f332f92)
+
+### Code Refactoring
+
+- **reports**: share the series by days (75386de)
+
+
 ## [1.0.2] - 2026-12-24
 
 ### Tests
