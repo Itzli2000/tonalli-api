@@ -13,14 +13,14 @@ export class DailyRefreshService {
   constructor(private readonly daily: DailyRepository) {}
 
   /**
-   * With `changed` false it only rebuilds when yesterday is missing: a day is left out while it is
-   * the current one, and nothing may arrive afterwards to add it.
+   * With `changed` false it only rebuilds when today is missing: every day needs its row, and nothing
+   * may arrive on it to add it. Today's row is rebuilt with each change until the day is over.
    *
    * Never throws: the data is already stored, and the next refresh or `daily:rebuild` recovers.
    */
   async refresh(userId: string, { changed }: { changed: boolean }): Promise<void> {
     try {
-      if (!changed && (await this.daily.reachesYesterday(userId))) return;
+      if (!changed && (await this.daily.reachesToday(userId))) return;
       const days = await this.daily.rebuildAll(userId);
       this.logger.log(`daily table: ${days} days rebuilt`);
     } catch (error) {

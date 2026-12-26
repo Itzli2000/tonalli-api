@@ -1,17 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { addDays } from '../common/local-day';
-import { yesterdayInMexicoCity } from '../daily/yesterday';
+import { addDays, toLocalDay } from '../common/local-day';
 import { activityBars, goalCount } from '../rules/activity-bars';
 import { compareDays, comparisonOf, DAY_METRICS, scopeOf, type Scope } from '../rules/comparison';
 import { movingAverage7 } from '../rules/moving-average';
-import { type DayRange, type PeriodQuery, resolvePeriod } from '../rules/period';
-import type { DayValue } from '../rules/weekly';
+import type { DayRange, PeriodQuery } from '../rules/period';
+import { countedDays, goalDays } from '../rules/unfinished-day';
+import { average, type DayValue, round } from '../rules/weekly';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
-import type { ActivityBarDto, ActivityComparisonsDto, ActivityDayDto, ActivityDto, FitnessMonthDto } from './activity.dto';
-import { firstDay } from './first-day';
+import type { ActivityAveragesDto, ActivityBarDto, ActivityComparisonsDto, ActivityDayDto, ActivityDto, FitnessMonthDto } from './activity.dto';
+import { dailySeries, type MissingDays } from './daily-series';
 import { DEFAULT_PERIOD } from './period-query';
-import type { GapDto, SeriesDto } from './series.dto';
+import { periodDto, screenPeriod } from './screen-period';
 
 interface DailyRow {
   day: string;
@@ -33,8 +33,8 @@ const AVERAGE_DAYS_BEFORE = 6;
 const TABLE_DAYS = 14;
 const FITNESS_MONTHS = 12;
 
-const WATCH = { label: 'Sin datos del reloj', one: 'día', many: 'días' };
-const SLEEP = { label: 'Sin datos de sueño', one: 'noche', many: 'noches' };
+const WATCH: MissingDays = { kind: 'no_watch_data', label: 'Sin datos del reloj', one: 'día', many: 'días' };
+const SLEEP: MissingDays = { kind: 'no_watch_data', label: 'Sin datos de sueño', one: 'noche', many: 'noches' };
 
 @Injectable()
 export class ActivityService {
@@ -44,41 +44,51 @@ export class ActivityService {
   ) {}
 
   async activity(userId: string, query: PeriodQuery = DEFAULT_PERIOD, now = new Date()): Promise<ActivityDto> {
-    const asOf = yesterdayInMexicoCity(now);
-    const [first, fitnessMonthly, { stepsGoal, sleepGoalMin }] = await Promise.all([
-      firstDay(this.db, userId, 'activity', asOf),
-      this.fitnessMonthly(userId, asOf),
+    const resolved = await screenPeriod(this.db, userId, 'activity', query, now);
+    const { yesterday, asOf, period } = resolved;
+    const [fitnessMonthly, { stepsGoal, sleepGoalMin }] = await Promise.all([
+      this.fitnessMonthly(userId, yesterday),
       this.settings.get(userId),
     ]);
-    const period = resolvePeriod(query, asOf, first);
     const scope = query.compare ? scopeOf(period) : null;
     const days = await this.days(userId, { from: firstDayRead(period.days, scope, asOf), to: asOf });
     const shown = period.days;
     const daily = (metric: Exclude<keyof DailyRow, 'day'>): DayValue[] =>
       days.map((row) => ({ day: row.day, value: row[metric] }));
+    const today = toLocalDay(now);
+    const counted = (metric: keyof ActivityAveragesDto) => countedDays(daily(metric), metric, today);
+    const averages7 = (metric: keyof ActivityAveragesDto) => dailySeries(inPeriod(movingAverage7(counted(metric))), 0);
+    /** Of the days with data of the period, rounded as the comparison does. */
+    const averageOf = (metric: keyof ActivityAveragesDto) => {
+      const mean = average(inPeriod(counted(metric)).flatMap(({ value }) => value ?? []));
+      return mean === null ? null : round(mean, DAY_METRICS[metric].decimals);
+    };
     // The days are read up to asOf for the table of 14 days; a period of two dates can end before it.
     const inPeriod = (values: DayValue[]) => values.filter(({ day }) => day >= shown.from && day <= shown.to);
     const bars = (values: DayValue[]): ActivityBarDto[] =>
       activityBars(inPeriod(values), period.key === '90d').map((bar) => ({ ...bar, value: rounded(bar.value) }));
-    const comparisons = scope && compareAll(days, scope);
+    const comparisons = scope && compareAll(days, scope, today);
     return {
       asOf,
-      period: { key: period.key, range: shown, firstDay: first },
+      period: periodDto(resolved, shown),
       comparison: scope && comparisons && comparisonOf(scope, Object.values(comparisons)),
       comparisons,
-      activeKcal: series(inPeriod(daily('activeKcal')), WATCH),
+      ...(period.unit === 'day' && {
+        averages: { totalKcal: averageOf('totalKcal'), steps: averageOf('steps'), sleepMin: averageOf('sleepMin') },
+      }),
+      activeKcal: dailySeries(inPeriod(daily('activeKcal')), 0, WATCH),
       activeKcalBars: bars(daily('activeKcal')),
-      totalKcalAvg7: series(inPeriod(movingAverage7(daily('totalKcal')))),
-      steps: series(inPeriod(daily('steps')), WATCH),
+      totalKcalAvg7: averages7('totalKcal'),
+      steps: dailySeries(inPeriod(daily('steps')), 0, WATCH),
       stepsBars: bars(daily('steps')),
-      stepsAvg7: series(inPeriod(movingAverage7(daily('steps')))),
+      stepsAvg7: averages7('steps'),
       stepsGoal,
-      stepsGoalDays: goalCount(inPeriod(daily('steps')), stepsGoal),
-      sleep: series(inPeriod(daily('sleepMin')), SLEEP),
+      stepsGoalDays: goalCount(goalDays(inPeriod(daily('steps')), 'steps', stepsGoal, today), stepsGoal),
+      sleep: dailySeries(inPeriod(daily('sleepMin')), 0, SLEEP),
       sleepBars: bars(daily('sleepMin')),
-      sleepAvg7: series(inPeriod(movingAverage7(daily('sleepMin')))),
+      sleepAvg7: averages7('sleepMin'),
       sleepGoalMin,
-      sleepGoalNights: goalCount(inPeriod(daily('sleepMin')), sleepGoalMin),
+      sleepGoalNights: goalCount(goalDays(inPeriod(daily('sleepMin')), 'sleepMin', sleepGoalMin, today), sleepGoalMin),
       fitnessMonthly,
       last14: days.slice(-TABLE_DAYS).map(tableDay),
     };
@@ -98,7 +108,7 @@ export class ActivityService {
   }
 
   /** avg() skips nulls, so each average divides by the days that have that metric. */
-  private fitnessMonthly(userId: string, asOf: string): Promise<FitnessMonthDto[]> {
+  private fitnessMonthly(userId: string, yesterday: string): Promise<FitnessMonthDto[]> {
     return this.db.query<FitnessMonthDto[]>(
       `SELECT to_char(m.month, 'YYYY-MM') AS month,
               round(avg(s.vo2max), 1)::float8 AS vo2max, round(avg(s.resting_hr))::float8 AS "restingHr",
@@ -109,7 +119,7 @@ export class ActivityService {
            ON s.user_id = $1 AND s.day >= m.month AND s.day < m.month + interval '1 month' AND s.day <= $2::date
         GROUP BY m.month
         ORDER BY m.month`,
-      [userId, asOf, FITNESS_MONTHS],
+      [userId, yesterday, FITNESS_MONTHS],
     );
   }
 }
@@ -124,39 +134,12 @@ function firstDayRead(days: DayRange, scope: Scope | null, asOf: string): string
   return starts.sort()[0];
 }
 
-function compareAll(days: DailyRow[], scope: Scope): ActivityComparisonsDto {
+function compareAll(days: DailyRow[], scope: Scope, today: string): ActivityComparisonsDto {
   const entries = COMPARED.map((metric) => [
     metric,
-    compareDays(days.map((row) => ({ day: row.day, value: row[metric] })), metric, scope),
+    compareDays(countedDays(days.map((row) => ({ day: row.day, value: row[metric] })), metric, today), metric, scope),
   ]);
   return Object.fromEntries(entries) as ActivityComparisonsDto;
-}
-
-/** Days in the shape of every chart. With a `missing` text, each run of nulls gets a name. */
-function series(shown: DayValue[], missing?: typeof WATCH): SeriesDto {
-  return {
-    range: { from: shown[0].day, to: shown[shown.length - 1].day },
-    points: shown.map(({ day, value }) => ({ date: day, value: rounded(value) })),
-    gaps: missing ? gapsOf(shown, missing) : [],
-  };
-}
-
-function gapsOf(days: DayValue[], { label, one, many }: typeof WATCH): GapDto[] {
-  const runs: { from: string; to: string; count: number }[] = [];
-  for (const { day, value } of days) {
-    if (value !== null) continue;
-    const last = runs.at(-1);
-    if (last && addDays(last.to, 1) === day) {
-      last.to = day;
-      last.count++;
-    } else runs.push({ from: day, to: day, count: 1 });
-  }
-  return runs.map(({ from, to, count }) => ({
-    from,
-    to,
-    kind: 'no_watch_data',
-    label: `${label}, ${count} ${count === 1 ? one : many}`,
-  }));
 }
 
 /** The total is the sum of the two rounded figures, so the row always adds up on screen. */

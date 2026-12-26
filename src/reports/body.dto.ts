@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { RENPHO_METRICS, type RenphoMetric } from '../renpho/renpho-csv';
-import { MetricComparisonDto, PeriodComparisonDto, PeriodDto } from './period.dto';
+import { LAST_DAY, MetricComparisonDto, PeriodComparisonDto, PeriodDto } from './period.dto';
 import { SeriesDto } from './series.dto';
 import { StageSummaryDto } from '../stages/stages.dto';
 
@@ -8,11 +8,14 @@ export class LatestWeekDto {
   @ApiProperty()
   value!: number;
 
-  @ApiProperty({ format: 'date', description: 'Its Monday.' })
+  @ApiProperty({ format: 'date', description: 'Its Monday; in a period by days, the one of the week of day.' })
   weekStart!: string;
 
-  @ApiProperty({ description: 'Fewer than 3 days with data.' })
+  @ApiProperty({ description: 'Fewer than 3 days with data. false in a period by days.' })
   lowConfidence!: boolean;
+
+  @ApiProperty({ required: false, format: 'date', description: 'Only in a period by days: the day of value.' })
+  day?: string;
 }
 
 export class UsualRangeDto {
@@ -24,24 +27,30 @@ export class UsualRangeDto {
 }
 
 export class BodyFatChangeDto {
-  @ApiProperty({ description: 'Last week with data minus the first one, as both are shown.' })
+  @ApiProperty({ description: 'Last week with data minus the first one, as both are shown; in a period by days, last day minus first.' })
   delta!: number;
 
-  @ApiProperty({ type: 'integer', description: 'Weeks between the two.' })
+  @ApiProperty({ type: 'integer', description: 'Whole weeks between the two.' })
   weeks!: number;
+
+  @ApiProperty({ required: false, type: 'integer', description: 'Only in a period by days: the days between the two.' })
+  days?: number;
 }
 
-class BodyMetricDto {
-  @ApiProperty({ type: LatestWeekDto, nullable: true, description: 'The last complete week with data.' })
+export class BodyMetricDto {
+  @ApiProperty({ type: LatestWeekDto, nullable: true, description: 'The last complete week with data; in a period by days, the last day with data.' })
   latest!: LatestWeekDto | null;
 
-  @ApiProperty({ type: Number, nullable: true, description: 'Average of the days with data in the weeks of the period.' })
+  @ApiProperty({ type: Number, nullable: true, description: 'Average of the days with data of the period: a day without data is not divided by.' })
   average!: number | null;
 
-  @ApiProperty({ type: SeriesDto, nullable: true, description: 'The complete weeks of the period; null without any.' })
+  @ApiProperty({ required: false, type: 'integer', description: 'Only in a period by days: the days with data behind average.' })
+  daysWithData?: number;
+
+  @ApiProperty({ type: SeriesDto, nullable: true, description: 'One point per complete week of the period, null without any; in a period by days, one per day.' })
   series!: SeriesDto | null;
 
-  @ApiProperty({ type: SeriesDto, nullable: true, description: 'Only in 7d: the four weeks before, to draw in grey. They count for nothing else.' })
+  @ApiProperty({ type: SeriesDto, nullable: true, description: 'Always null since 7d goes by days.' })
   context!: SeriesDto | null;
 
   @ApiProperty({ type: MetricComparisonDto, nullable: true, description: 'null without compare=previous.' })
@@ -52,12 +61,12 @@ export class BodyWeightDto extends BodyMetricDto {
   @ApiProperty({ type: Number, nullable: true })
   limitKg!: number | null;
 
-  @ApiProperty({ type: UsualRangeDto, nullable: true, description: 'Middle half of the weeks of the period; null with fewer than 4 with data.' })
+  @ApiProperty({ type: UsualRangeDto, nullable: true, description: 'Middle half of the weeks of the period, null with fewer than 4 with data; in a period by days, of its days, null with fewer than 8.' })
   usualRange!: UsualRangeDto | null;
 }
 
 export class BodyFatDto extends BodyMetricDto {
-  @ApiProperty({ type: BodyFatChangeDto, nullable: true, description: 'null with fewer than 2 weeks with data.' })
+  @ApiProperty({ type: BodyFatChangeDto, nullable: true, description: 'null with fewer than 2 weeks with data, or 2 days in a period by days.' })
   change!: BodyFatChangeDto | null;
 }
 
@@ -67,7 +76,7 @@ export class CompositionDto {
   @ApiProperty({ type: CompositionMetricDto, description: 'Weight times body fat of the morning weigh-in, in kg.' })
   fatMass!: CompositionMetricDto;
 
-  @ApiProperty({ type: CompositionMetricDto, description: 'From the scale, in kg. Same weeks as fatMass, null where there is no data.' })
+  @ApiProperty({ type: CompositionMetricDto, description: 'From the scale, in kg. Same points as fatMass, null where there is no data.' })
   muscleMass!: CompositionMetricDto;
 }
 
@@ -114,7 +123,7 @@ export class ScaleLatestDto {
 }
 
 export class BodyDto {
-  @ApiProperty({ format: 'date', description: 'The last complete day in Mexico City; nothing after it counts.' })
+  @ApiProperty({ format: 'date', description: LAST_DAY })
   asOf!: string;
 
   @ApiProperty()
@@ -135,13 +144,13 @@ export class BodyDto {
   @ApiProperty({
     type: ScaleLatestDto,
     nullable: true,
-    description: 'The latest analysis of the scale up to asOf, the same in every period; null before any upload.',
+    description: 'The latest analysis of the scale up to today, the same in every period; null before any upload.',
   })
   scaleLatest!: ScaleLatestDto | null;
 
   @ApiProperty({
     type: [StageSummaryDto],
-    description: 'The stages that touch the weeks of the period, oldest first, with their real dates. Empty in 7d and without a complete week.',
+    description: 'The stages that touch the range of the period, oldest first, with their real dates. Empty in 7d and without a complete week.',
   })
   stages!: StageSummaryDto[];
 }

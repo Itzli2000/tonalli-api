@@ -99,7 +99,10 @@ describe('GET /report by period', () => {
     { key: 'custom', compare: true, from: '2026-09-02', to: '2026-12-16' },
   ];
 
-  it.each(QUERIES)('in $key has the same 13 figures as Cuerpo, Actividad and Entrenos, ranges included', async (query) => {
+  // Two dates of up to 31 days go by days, as 7d and 30d.
+  const BY_DAYS: PeriodQuery = { key: 'custom', compare: true, from: '2026-11-25', to: '2026-12-16' };
+
+  it.each([...QUERIES, BY_DAYS])('in $key $from has the same 13 figures as Cuerpo, Actividad and Entrenos, ranges included', async (query) => {
     await seedHistory();
     const [report, body, activity, training] = await Promise.all([
       app.get(ReportService).byPeriod(userId, { ...query, compare: false }, NOW),
@@ -121,7 +124,8 @@ describe('GET /report by period', () => {
     expect(report.metrics.map((metric) => metric.key)).toEqual(METRIC_KEYS);
     for (const { key: metric, ...figures } of report.metrics) expect({ metric, ...figures }).toEqual({ metric, ...screens[metric], startEnd: null });
     // The history makes every metric compare in some period, so the test is not only about nulls.
-    expect(report.metrics.filter(({ status }) => status === 'ok').length).toBeGreaterThan(5);
+    // In 7 days of a week that has just started, fewer of them do.
+    expect(report.metrics.filter(({ status }) => status === 'ok').length).toBeGreaterThan(query.key === '7d' ? 3 : 5);
   });
 
   it('in 90d says the two ranges and their weeks', async () => {
@@ -284,7 +288,7 @@ describe('GET /report by period', () => {
         { from: '2026-10-26', fat: 20, muscle: 52, visceral: 10 },
         { from: '2026-12-07', fat: 19, muscle: 53, visceral: 9 },
         { from: '2026-12-14', fat: 17, muscle: 55, visceral: 7 },
-        // The week that is not over yet: it counts for nothing.
+        // The week that is not over yet: it counts only in the periods by days.
         { from: '2026-12-21', fat: 30, muscle: 40, visceral: 20 },
       ];
       const WEIGHT = 80;
@@ -326,10 +330,11 @@ describe('GET /report by period', () => {
       // From the first week with data (January 5) to the last complete one (December 14).
       const FIRST_AGAINST_LAST = figures([50, 55, 5], [24, 17, -7], [12, 7, -5]);
       const BY_HAND: Record<string, ReturnType<typeof figures>> = {
-        // The week of December 7 against the week of the 14th.
-        '7d': figures([53, 55, 2], [19, 17, -2], [9, 7, -2]),
-        // Before, 4 weeks of the second step. Now, 2 of the second, 1 of the third and 1 of the fourth.
-        '30d': figures([52, 53, 1], [20, 19, -1], [10, 9, -1]),
+        // December 10 to 16, with the weigh-in of the 14th, against the 17th to today, with that of the 21st.
+        '7d': figures([55, 40, -15], [17, 30, 13], [7, 20, 13]),
+        // Before, October 25 to November 23: 5 weigh-ins of the second step. Now, up to today: 1 of the second,
+        // third, fourth and last. Muscle 200 / 4, fat 86 / 4, visceral 46 / 4.
+        '30d': figures([52, 50, -2], [20, 21.5, 1.5], [10, 11.5, 1.5]),
         // Before, the first step. Now, 13 weeks: 5 of the first, 6 of the second, 1 and 1.
         // Muscle 670 / 13, fat 276 / 13, visceral 136 / 13.
         '90d': figures([50, 51.5, 1.5], [24, 21.2, -2.8], [12, 10.5, -1.5]),

@@ -4,6 +4,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { toLocalDay } from '../src/common/local-day';
 import { DailyRepository } from '../src/daily/daily.repository';
 import { HevyClient } from '../src/hevy/hevy.client';
 import { HevyUnauthorizedError, HevyUnavailableError } from '../src/hevy/hevy.errors';
@@ -189,16 +190,24 @@ describe('Hevy sync', () => {
       expect(await workoutsOn('2026-12-12')).toBe(1);
     });
 
-    // A workout synced on its own day is left out of the table (the day is not over), and Hevy
-    // does not send it again the next day.
-    it('is completed up to yesterday even when Hevy has nothing new', async () => {
+    // The first sync of a day may bring nothing, and the days since the last one still need their row.
+    it('is completed up to today even when Hevy has nothing new', async () => {
       await sync();
       await db.query(`DELETE FROM daily_summary WHERE day >= '2026-12-10'`);
       await sync();
       expect(await workoutsOn('2026-12-10')).toBe(3);
+      expect(await workoutsOn(toLocalDay(new Date()))).toBe(0);
     });
 
-    it('is left alone when nothing changed and it already reaches yesterday', async () => {
+    it('gets the row of today when only that one is missing', async () => {
+      await sync();
+      const today = toLocalDay(new Date());
+      await db.query('DELETE FROM daily_summary WHERE day = $1', [today]);
+      await sync();
+      expect(await workoutsOn(today)).toBe(0);
+    });
+
+    it('is left alone when nothing changed and it already reaches today', async () => {
       await sync();
       const rebuild = jest.spyOn(app.get(DailyRepository), 'rebuildAll');
       await sync();

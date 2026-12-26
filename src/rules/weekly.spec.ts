@@ -1,4 +1,4 @@
-import { usualRange, weeklyAverages } from './weekly';
+import { usualDayRange, usualRange, weeklyAverages } from './weekly';
 
 // 2026-03-02 is a Monday. Made-up numbers.
 const day = (date: string, value: number | null) => ({ day: date, value });
@@ -63,5 +63,18 @@ describe('usualRange', () => {
 
   it('is a single value when every week is equal', () => {
     expect(usualRange([80.1, 80.1, 80.1, 80.1].map((v) => week(v)))).toEqual({ low: 80.1, high: 80.1 });
+  });
+});
+
+describe('usualDayRange', () => {
+  const days = (...values: (number | null)[]) => values.map((value, i) => day(`2026-03-${String(i + 1).padStart(2, '0')}`, value));
+
+  it('is the middle half of the days with data, in any order, with one decimal', () => {
+    expect(usualDayRange(days(84, 80, null, 82, 81, 83, 88, 85, 86, null, 87))).toEqual({ low: 82, high: 86 });
+    expect(usualDayRange(days(80, 81, 82, 83, 84, 85, 86, 87))).toEqual({ low: 81.8, high: 85.3 });
+  });
+
+  it('needs 8 days with data, so a period of 7 has none', () => {
+    expect(usualDayRange(days(80, 81, 82, null, 83, 84, 85, 86))).toBeNull();
   });
 });

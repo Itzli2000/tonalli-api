@@ -207,7 +207,7 @@ describe('GET /training', () => {
       expect(await muscles()).toMatchObject({ weeks: 13, groups: expect.arrayContaining([{ group: 'chest', setsPerWeek: 2 }]) });
     });
 
-    it('counts a week of rest as 0 sets in 7d', async () => {
+    it('counts 7 days of rest as 0 sets in 7d', async () => {
       await hevy('last-week', '2026-12-08T14:00:00Z', 'press', sets(3));
       expect((await training({ key: '7d', compare: false })).muscles).toMatchObject({ weeks: 1, groups: expect.arrayContaining([{ group: 'chest', setsPerWeek: 0 }]) });
     });
@@ -294,16 +294,16 @@ describe('GET /training', () => {
     });
 
     it('compares the sets, with all first and the groups in the order of muscles', async () => {
-      await hevy('before', '2026-12-08T14:00:00Z', 'bench', sets(3));
-      await hevy('now', '2026-12-15T14:00:00Z', 'bench', sets(2));
-      await hevy('now-mixed', '2026-12-16T14:00:00Z', 'mixed', sets(1));
+      await hevy('before', '2026-12-10T14:00:00Z', 'bench', sets(3));
+      await hevy('now', '2026-12-18T14:00:00Z', 'bench', sets(2));
+      await hevy('now-mixed', '2026-12-23T14:00:00Z', 'mixed', sets(1));
       await refresh();
       const { muscles, setsComparison } = await compared('7d');
       expect(muscles?.groups.map(({ group }) => group)).toEqual(['chest', 'shoulders', 'arms', 'other', 'legs', 'back', 'core']);
       expect(setsComparison).toEqual({
         status: 'ok',
-        beforeRange: { from: '2026-12-07', to: '2026-12-13' },
-        nowRange: { from: '2026-12-14', to: '2026-12-20' },
+        beforeRange: { from: '2026-12-10', to: '2026-12-16' },
+        nowRange: { from: '2026-12-17', to: '2026-12-23' },
         rows: [
           { key: 'all', before: 3, now: 3, change: 0 },
           { key: 'chest', before: 3, now: 2, change: -1 },
@@ -316,13 +316,13 @@ describe('GET /training', () => {
     });
 
     it('leaves other out of the rows only when both sides are 0', async () => {
-      await hevy('before', '2026-12-08T14:00:00Z', 'bench', sets(3));
+      await hevy('before', '2026-12-10T14:00:00Z', 'bench', sets(3));
       await refresh();
       const { muscles, setsComparison } = await compared('7d');
-      // This week has no sets, so muscles keeps the order of the groups, and so do the rows.
+      // These 7 days have no sets, so muscles keeps the order of the groups, and so do the rows.
       expect(muscles?.groups.every(({ setsPerWeek }) => setsPerWeek === 0)).toBe(true);
       expect(setsComparison?.rows.map(({ key }) => key)).toEqual(['all', 'legs', 'back', 'chest', 'shoulders', 'arms', 'core']);
-      await hevy('before-mixed', '2026-12-09T14:00:00Z', 'mixed', sets(1));
+      await hevy('before-mixed', '2026-12-11T14:00:00Z', 'mixed', sets(1));
       expect((await compared('7d')).setsComparison?.rows.at(-1)).toEqual({ key: 'other', before: 1, now: 0, change: -1 });
     });
 

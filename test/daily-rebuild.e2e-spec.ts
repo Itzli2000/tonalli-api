@@ -10,9 +10,10 @@ import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
 import { deleteUsers } from './support/app';
 
-// Made-up values. "Now" is 2026-12-21 23:30 in Mexico City, already the 22nd in UTC: yesterday is the 20th.
+// Made-up values. "Now" is 2026-12-21 23:30 in Mexico City, already the 22nd in UTC: today is the 21st.
 const NOW = new Date('2026-12-22T05:30:00Z');
 const DAY = '2026-12-20';
+const TODAY = '2026-12-21';
 const EMPTY = {
   weight_kg: null, body_fat_pct: null, lean_mass_kg: null, active_kcal: null, basal_kcal: null, total_kcal: null,
   steps: null, exercise_min: null, sleep_min: null, resting_hr: null, hrv_sdnn: null, vo2max: null,
@@ -108,16 +109,17 @@ describe('rebuildDays', () => {
     expect(await rows()).toEqual([{ ...EMPTY, day: DAY, steps: 3000 }]);
   });
 
-  it('writes one row per day, empty when there is no data, and never today', async () => {
+  it('writes one row per day, empty when there is no data, up to today', async () => {
     await values('2026-12-18', { steps: 1000 });
     await values('2026-12-21', { steps: 500 });
-    expect(await rebuild('2026-12-18', '2026-12-25')).toBe(3);
+    expect(await rebuild('2026-12-18', '2026-12-25')).toBe(4);
     expect(await rows()).toEqual([
       { ...EMPTY, day: '2026-12-18', steps: 1000 },
       { ...EMPTY, day: '2026-12-19' },
       { ...EMPTY, day: '2026-12-20' },
+      { ...EMPTY, day: TODAY, steps: 500 },
     ]);
-    expect(await rebuild('2026-12-21', '2026-12-21')).toBe(0);
+    expect(await rebuild('2026-12-22', '2026-12-22')).toBe(0);
   });
 
   it('replaces the days it rebuilds and leaves the others alone', async () => {
@@ -318,15 +320,15 @@ describe('rebuildDays', () => {
   });
 
   describe('rebuildAll', () => {
-    it('goes from the first day with any data to yesterday', async () => {
+    it('goes from the first day with any data to today', async () => {
       await values('2026-12-19', { steps: 1000 });
       await measure('weight_kg', '07:00:00', 80);
       await workouts.upsertHealthWorkouts(userId, [{
         externalId: 'first', activityType: 'walking', sourceName: 'Watch', startedAt: new Date('2026-12-16T14:00:00Z'),
         endedAt: new Date('2026-12-16T15:00:00Z'), activeKcal: null, avgHr: null, maxHr: null,
       }], null);
-      expect(await daily.rebuildAll(userId, NOW)).toBe(5);
-      expect((await rows()).map((r: { day: string }) => r.day)).toEqual(['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', DAY]);
+      expect(await daily.rebuildAll(userId, NOW)).toBe(6);
+      expect((await rows()).map((r: { day: string }) => r.day)).toEqual(['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', DAY, TODAY]);
     });
 
     it('also clears days whose data is gone', async () => {
@@ -334,15 +336,26 @@ describe('rebuildDays', () => {
       await daily.rebuildAll(userId, NOW);
       await db.query('DELETE FROM daily_metric_values');
       await daily.rebuildAll(userId, NOW);
-      expect((await rows()).map((r: { steps: number | null }) => r.steps)).toEqual([null, null, null]);
+      expect((await rows()).map((r: { steps: number | null }) => r.steps)).toEqual([null, null, null, null]);
     });
 
     it('starts on the day of a scale weigh-in when it is the only data', async () => {
       await db.query('INSERT INTO renpho_measurements (user_id, measured_at, metric, value) VALUES ($1, $2, $3, $4)', [
         userId, new Date('2026-12-18T06:00:00-06:00'), 'muscle_mass_kg', 48,
       ]);
-      expect(await daily.rebuildAll(userId, NOW)).toBe(3);
-      expect((await rows()).map((r: { day: string }) => r.day)).toEqual(['2026-12-18', '2026-12-19', DAY]);
+      expect(await daily.rebuildAll(userId, NOW)).toBe(4);
+      expect((await rows()).map((r: { day: string }) => r.day)).toEqual(['2026-12-18', '2026-12-19', DAY, TODAY]);
+    });
+
+    it("has today's morning weigh-in, not one after noon (rule 1)", async () => {
+      const weighIn = (local: string, value: number) =>
+        health.upsertBodyMeasurements(userId, [{ metric: 'weight_kg', measuredAt: new Date(`${TODAY}T${local}-06:00`), value, sourceName: 'Scale' }], null);
+      await weighIn('12:30:00', 82);
+      expect(await daily.rebuildAll(userId, NOW)).toBe(1);
+      expect(await rows()).toEqual([{ ...EMPTY, day: TODAY }]);
+      await weighIn('07:30:00', 80);
+      await daily.rebuildAll(userId, NOW);
+      expect(await rows()).toEqual([{ ...EMPTY, day: TODAY, weight_kg: 80 }]);
     });
 
     it('writes nothing for a user without data', async () => {
