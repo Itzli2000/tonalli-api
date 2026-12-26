@@ -54,7 +54,7 @@ export class GoalCountDto {
   @ApiProperty()
   reached!: number;
 
-  @ApiProperty({ description: 'Days with data in the days of the period, today included when it is one of them.' })
+  @ApiProperty({ description: 'Days with data in the days of the period. Today counts in steps, here and in reached, only once the goal is reached.' })
   withData!: number;
 }
 

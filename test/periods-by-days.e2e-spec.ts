@@ -132,6 +132,18 @@ describe('periods by days', () => {
     expect(metrics.find(({ key }) => key === 'restingHr')?.now).toBe(63);
   });
 
+  it('counts today in the steps goal only once it is reached', async () => {
+    await app.get(UserSettingsRepository).update(userId, { stepsGoal: 8000 });
+    await measure('2026-12-31', { steps: 8500 });
+    await measure('2027-01-01', { steps: 3000 });
+    await measure(TODAY, { steps: 7999 });
+    await rebuild();
+    expect((await activity(D7)).stepsGoalDays).toEqual({ reached: 1, withData: 2 });
+    await measure(TODAY, { steps: 8000 });
+    await rebuild();
+    expect((await activity(D7)).stepsGoalDays).toEqual({ reached: 2, withData: 3 });
+  });
+
   it('turns the workouts and the sets of the days into a figure per week', async () => {
     await app.get(WorkoutsRepository).upsertTemplates([template('press', 'chest')]);
     await lift('2026-12-16', 5);

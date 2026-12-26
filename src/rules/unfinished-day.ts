@@ -14,3 +14,9 @@ export function countedDays(days: DayValue[], metric: DayMetric, today: string):
   if (!(GROWING as readonly string[]).includes(metric)) return days;
   return days.map((item) => (item.day === today ? { ...item, value: null } : item));
 }
+
+/** The days that count in a goal: today enters a total that grows only once it has reached the goal. */
+export function goalDays(days: DayValue[], metric: DayMetric, goal: number, today: string): DayValue[] {
+  const reached = days.some(({ day, value }) => day === today && value !== null && value >= goal);
+  return reached ? days : countedDays(days, metric, today);
+}

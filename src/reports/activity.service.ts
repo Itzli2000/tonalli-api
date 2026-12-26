@@ -5,7 +5,7 @@ import { activityBars, goalCount } from '../rules/activity-bars';
 import { compareDays, comparisonOf, DAY_METRICS, scopeOf, type Scope } from '../rules/comparison';
 import { movingAverage7 } from '../rules/moving-average';
 import type { DayRange, PeriodQuery } from '../rules/period';
-import { countedDays } from '../rules/unfinished-day';
+import { countedDays, goalDays } from '../rules/unfinished-day';
 import type { DayValue } from '../rules/weekly';
 import { UserSettingsRepository } from '../settings/user-settings.repository';
 import type { ActivityBarDto, ActivityComparisonsDto, ActivityDayDto, ActivityDto, FitnessMonthDto } from './activity.dto';
@@ -75,12 +75,12 @@ export class ActivityService {
       stepsBars: bars(daily('steps')),
       stepsAvg7: averages('steps'),
       stepsGoal,
-      stepsGoalDays: goalCount(inPeriod(daily('steps')), stepsGoal),
+      stepsGoalDays: goalCount(goalDays(inPeriod(daily('steps')), 'steps', stepsGoal, today), stepsGoal),
       sleep: dailySeries(inPeriod(daily('sleepMin')), 0, SLEEP),
       sleepBars: bars(daily('sleepMin')),
       sleepAvg7: averages('sleepMin'),
       sleepGoalMin,
-      sleepGoalNights: goalCount(inPeriod(daily('sleepMin')), sleepGoalMin),
+      sleepGoalNights: goalCount(goalDays(inPeriod(daily('sleepMin')), 'sleepMin', sleepGoalMin, today), sleepGoalMin),
       fitnessMonthly,
       last14: days.slice(-TABLE_DAYS).map(tableDay),
     };
