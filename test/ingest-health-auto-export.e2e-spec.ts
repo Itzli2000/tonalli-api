@@ -6,8 +6,9 @@ import { mapWorkout } from '../src/hevy/hevy-mapper';
 import { UsersService } from '../src/users/users.service';
 import { WorkoutsRepository } from '../src/workouts/workouts.repository';
 import { aggregatedBody, samplesBody, workoutsBody } from './fixtures/hae-bodies';
+import { renphoCsv, renphoRow } from './fixtures/renpho-csv';
 import { TEST_INGEST_TOKEN } from './setup-env';
-import { createTestApp, deleteUsers } from './support/app';
+import { createTestApp, deleteUsers, loginAs } from './support/app';
 
 describe('POST /ingest/health-auto-export', () => {
   let app: INestApplication;
@@ -86,6 +87,25 @@ describe('POST /ingest/health-auto-export', () => {
     await send(samplesBody);
     expect((await db.query('SELECT kind FROM raw_payloads'))[0].kind).toBe('samples');
     expect(await count('body_measurements')).toBe(4);
+  });
+
+  it('a weigh-in of the scale CSV gives way to the same one when Health brings it later', async () => {
+    const weight = async () =>
+      (await db.query(
+        `SELECT weight_kg::float, body_fat_pct::float, lean_mass_kg::float, fat_mass_kg::float FROM daily_summary WHERE day = '2026-03-10'`,
+      ))[0];
+    const agent = await loginAs(app, { email: 'user@example.com', password: 'correct horse battery', ip: '198.51.100.240' });
+    await agent.post('/renpho/csv').set({ Origin: 'http://localhost:5173' }).attach('file', Buffer.from(renphoCsv([renphoRow()])), 'a.csv').expect(200);
+    expect(await weight()).toEqual({ weight_kg: 70.5, body_fat_pct: 20.1, lean_mass_kg: 56.3, fat_mass_kg: 14.17 });
+
+    // Some seconds before the one of the file. Other values, to tell them apart.
+    const sample = (name: string, units: string, qty: number) =>
+      ({ name, units, data: [{ date: '2026-03-10 07:29:55 -0600', qty, source: 'Made-up Scale' }] });
+    const res = await send({
+      data: { metrics: [sample('weight_body_mass', 'kg', 80), sample('body_fat_percentage', '%', 25), sample('lean_body_mass', 'kg', 60)] },
+    });
+    expect(res.status).toBe(200);
+    expect(await weight()).toEqual({ weight_kg: 80, body_fat_pct: 25, lean_mass_kg: 60, fat_mass_kg: 20 });
   });
 
   it("stores workouts and merges Health's copy into its Hevy workout", async () => {

@@ -106,6 +106,15 @@ describe('POST /renpho/csv', () => {
     expect(await status()).toMatchObject({ last_data_at: expect.any(Date), last_error: null });
   });
 
+  it('a day only in the file has its weight, body fat, lean and fat mass', async () => {
+    await upload(renphoCsv([morning, evening]));
+    const [day] = await db.query(
+      `SELECT weight_kg, body_fat_pct, lean_mass_kg, fat_mass_kg FROM daily_summary WHERE user_id = $1 AND day = '2026-03-10'`,
+      [userId],
+    );
+    expect(day).toEqual({ weight_kg: '70.50', body_fat_pct: '20.1', lean_mass_kg: '56.30', fat_mass_kg: '14.17' });
+  });
+
   it('accepts a file without weight, body fat and lean mass', async () => {
     const res = await upload(renphoCsv([morning], { omit: ['weight_kg', 'body_fat_pct', 'lean_mass_kg'] }));
 

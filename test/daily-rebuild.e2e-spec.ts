@@ -221,6 +221,69 @@ describe('rebuildDays', () => {
       expect(await scaleRows()).toEqual([{ day: DAY, muscle_mass_kg: null, fat_mass_kg: null, visceral_fat: null }]);
     });
 
+    describe('the first weigh-in of the morning, in Health or in the CSV', () => {
+      const BODY = ['weight_kg', 'body_fat_pct', 'lean_mass_kg'] as const;
+      type Values = [weight: number, bodyFat: number, lean: number];
+      const inHealth = async (local: string, values: Values) => {
+        for (const [i, metric] of BODY.entries()) await measure(metric, local, values[i]);
+      };
+      const inCsv = async (local: string, values: Values) => {
+        for (const [i, metric] of BODY.entries()) await scale(metric, local, values[i]);
+      };
+      const bodyOf = async () =>
+        (await db.query(
+          'SELECT weight_kg::float AS weight, body_fat_pct::float AS fat, lean_mass_kg::float AS lean, fat_mass_kg::float AS "fatMass" FROM daily_summary WHERE user_id = $1',
+          [userId],
+        ))[0];
+      const A = { weight: 80, fat: 25, lean: 60, fatMass: 20 };
+
+      it('a day only in the CSV has weight, body fat, lean and fat mass', async () => {
+        await inCsv('07:00:05', [80, 25, 60]);
+        await rebuild();
+        expect(await bodyOf()).toEqual(A);
+      });
+
+      it.each([
+        ['some seconds after', '07:00:05'],
+        ['at the same instant', '07:00:00'],
+      ])("the same weigh-in in both, in the CSV %s: Health's", async (_, local) => {
+        await inCsv(local, [90, 30, 63]);
+        await inHealth('07:00:00', [80, 25, 60]);
+        await rebuild();
+        expect(await bodyOf()).toEqual(A);
+      });
+
+      it('an earlier weigh-in only in Health wins', async () => {
+        await inHealth('06:00:00', [80, 25, 60]);
+        await inHealth('09:00:00', [90, 30, 63]);
+        await inCsv('09:00:05', [91, 31, 64]);
+        await rebuild();
+        expect(await bodyOf()).toEqual(A);
+      });
+
+      it('an earlier weigh-in only in the CSV wins', async () => {
+        await inCsv('06:00:00', [80, 25, 60]);
+        await inHealth('09:00:00', [90, 30, 63]);
+        await inCsv('09:00:05', [91, 31, 64]);
+        await rebuild();
+        expect(await bodyOf()).toEqual(A);
+      });
+
+      it('one of the CSV from 12:00 on does not count', async () => {
+        await inCsv('12:00:00', [90, 30, 63]);
+        await inCsv('19:00:00', [91, 31, 64]);
+        await rebuild();
+        expect(await bodyOf()).toEqual({ weight: null, fat: null, lean: null, fatMass: null });
+      });
+
+      it('each metric is picked on its own: one missing in Health comes from the CSV', async () => {
+        await measure('weight_kg', '07:00:00', 80);
+        await inCsv('07:00:05', [90, 25, 60]);
+        await rebuild();
+        expect(await bodyOf()).toEqual(A);
+      });
+    });
+
     it('leaves the other columns as they were', async () => {
       await values(DAY, { steps: 9000 });
       await measure('weight_kg', '07:00:00', 80);
