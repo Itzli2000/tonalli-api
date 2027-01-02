@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { addDays } from '../src/common/local-day';
+import { addDays, toLocalDay } from '../src/common/local-day';
 import type { SetRow } from '../src/hevy/hevy-mapper';
 import { ExerciseService } from '../src/reports/exercise.service';
 import { DEFAULT_PERIOD } from '../src/reports/period-query';
@@ -269,8 +269,10 @@ describe('GET /exercises/:templateId', () => {
     });
 
     it('reads the period over HTTP, and refuses compare and a malformed period', async () => {
-      await press('2026-12-20', [lift(40, 9)]);
-      await press('2026-12-01', [lift(40, 9)]);
+      // Over HTTP the period ends on the real today, so these days follow it.
+      const today = toLocalDay(new Date());
+      await press(addDays(today, -3), [lift(40, 9)]);
+      await press(addDays(today, -20), [lift(40, 9)]);
       const agent = await login();
       const res = await agent.get('/exercises/press').query({ period: '7d' });
       expect(res.status).toBe(200);

@@ -403,6 +403,21 @@ describe('GET /body', () => {
         }
       });
 
+      it('keeps to its 7 metrics with a weigh-in that has only a weight', async () => {
+        await upload([
+          renphoRow({
+            date: '2026.12.10', visceral_fat: '--', body_water_pct: '--', muscle_mass_kg: '--', bone_mass_kg: '--',
+            protein_pct: '--', bmr_kcal: '--', metabolic_age: '--',
+          }),
+        ]);
+        const { scaleLatest } = await body();
+        expect(scaleLatest?.metrics).toEqual(
+          ['visceral_fat', 'body_water_pct', 'muscle_mass_kg', 'bone_mass_kg', 'protein_pct', 'bmr_kcal', 'metabolic_age']
+            .map((key) => metric(key, null, null)),
+        );
+        expect(scaleLatest).toMatchObject({ lastMeasuredAt: new Date('2026-12-10T13:30:00Z'), muscleMassSince: null });
+      });
+
       it('takes nothing after today, but dates the last weigh-in of the file', async () => {
         await upload([renphoRow({ date: '2026.12.24' })]);
         const { scaleLatest } = await body();

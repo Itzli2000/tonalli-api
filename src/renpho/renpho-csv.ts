@@ -1,12 +1,17 @@
 import { fromMexicoCityLocal } from '../common/local-day';
 
-// Design 5.2: columns are found by header name, never by position.
+// Design 5.2: columns are found by header name, never by position. These 7 are the ones `scaleLatest` answers.
 export const RENPHO_METRICS = [
   'visceral_fat', 'body_water_pct', 'muscle_mass_kg', 'bone_mass_kg', 'protein_pct', 'bmr_kcal', 'metabolic_age',
 ] as const;
 export type RenphoMetric = (typeof RENPHO_METRICS)[number];
 
-export const RENPHO_HEADERS: Record<RenphoMetric, string> = {
+/** Health has these too, but often a day later (rule 9). Their headers are optional. */
+export const RENPHO_BODY_METRICS = ['weight_kg', 'body_fat_pct', 'lean_mass_kg'] as const;
+export type StoredMetric = RenphoMetric | (typeof RENPHO_BODY_METRICS)[number];
+const STORED_METRICS: StoredMetric[] = [...RENPHO_METRICS, ...RENPHO_BODY_METRICS];
+
+export const RENPHO_HEADERS: Record<StoredMetric, string> = {
   visceral_fat: 'Grasa visceral',
   body_water_pct: 'Porcentaje de agua corporal(%)',
   muscle_mass_kg: 'Masa muscular(kg)',
@@ -14,13 +19,16 @@ export const RENPHO_HEADERS: Record<RenphoMetric, string> = {
   protein_pct: 'Porcentaje de proteína(%)',
   bmr_kcal: 'Tasa Metabólica Basal(kcal)',
   metabolic_age: 'Edad metabólica',
+  weight_kg: 'Peso(kg)',
+  body_fat_pct: 'Porcentaje de grasa corporal(%)',
+  lean_mass_kg: 'Peso corporal sin grasa(kg)',
 };
 
 const DATE_HEADER = 'Fecha';
 const TIME_HEADER = 'Hora';
 
 /** Design 5.3 and the M8 plan (task 2); both ends are valid. A value outside is read as missing. */
-export const SANE_RANGES: Record<RenphoMetric, { min: number; max: number }> = {
+export const SANE_RANGES: Record<StoredMetric, { min: number; max: number }> = {
   visceral_fat: { min: 1, max: 59 },
   body_water_pct: { min: 20, max: 80 },
   muscle_mass_kg: { min: 10, max: 150 },
@@ -28,6 +36,9 @@ export const SANE_RANGES: Record<RenphoMetric, { min: number; max: number }> = {
   protein_pct: { min: 5, max: 40 },
   bmr_kcal: { min: 500, max: 5000 },
   metabolic_age: { min: 10, max: 100 },
+  weight_kg: { min: 20, max: 300 },
+  body_fat_pct: { min: 2, max: 75 },
+  lean_mass_kg: { min: 10, max: 200 },
 };
 
 /** Design 5.3: a weigh-in outside is from a scale with the wrong clock, and one of 1970 would start the whole history there. */
@@ -36,7 +47,7 @@ const MAX_AHEAD_MS = 24 * 60 * 60 * 1000;
 
 export interface RenphoWeighIn {
   measuredAt: Date;
-  values: Partial<Record<RenphoMetric, number>>;
+  values: Partial<Record<StoredMetric, number>>;
 }
 
 export interface ParsedRenphoCsv {
@@ -115,8 +126,8 @@ export function parseRenphoCsv(text: string, now: Date): ParsedRenphoCsv {
   let repeatedRows = 0;
   for (const row of rows) {
     const measuredAt = readInstant(row[dateIndex], row[timeIndex], now);
-    const values: Partial<Record<RenphoMetric, number>> = {};
-    for (const metric of RENPHO_METRICS) {
+    const values: Partial<Record<StoredMetric, number>> = {};
+    for (const metric of STORED_METRICS) {
       const value = readNumber(row[indexOf(RENPHO_HEADERS[metric])]);
       const { min, max } = SANE_RANGES[metric];
       if (value !== null && value >= min && value <= max) values[metric] = value;
@@ -126,7 +137,7 @@ export function parseRenphoCsv(text: string, now: Date): ParsedRenphoCsv {
     const existing = byInstant.get(measuredAt.getTime());
     if (!existing) { byInstant.set(measuredAt.getTime(), { measuredAt, values }); continue; }
     repeatedRows++;
-    for (const metric of RENPHO_METRICS) {
+    for (const metric of STORED_METRICS) {
       if (values[metric] !== undefined) existing.values[metric] ??= values[metric];
     }
   }

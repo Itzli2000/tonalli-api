@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.2.0] - 2027-01-02
+
+### Documentation
+
+- **m8**: update the note about where fat mass comes from (64a41a8)
+- record the merge of the weigh-ins (e994a39)
+
+### Tests
+
+- **exercise**: follow today&#x27;s date in the test over HTTP (7113b12)
+
+### Features
+
+- **daily**: take the first weigh-in of the morning across Health and the scale CSV (61e22a6)
+- **renpho**: read weight, body fat and lean mass from the scale CSV (d927ec3)
+
+
 ## [1.1.0] - 2026-12-26
 
 ### Features

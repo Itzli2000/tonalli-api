@@ -84,12 +84,15 @@ describe('POST /renpho/csv', () => {
     );
     expect(values).toEqual([
       { metric: 'bmr_kcal', value: '1600.00' },
+      { metric: 'body_fat_pct', value: '20.10' },
       { metric: 'body_water_pct', value: '55.50' },
       { metric: 'bone_mass_kg', value: '2.90' },
+      { metric: 'lean_mass_kg', value: '56.30' },
       { metric: 'metabolic_age', value: '30.00' },
       { metric: 'muscle_mass_kg', value: '50.20' },
       { metric: 'protein_pct', value: '17.30' },
       { metric: 'visceral_fat', value: '8.00' },
+      { metric: 'weight_kg', value: '70.50' },
     ]);
     // Rule 1: the 23:30 weigh-in is after noon on its own day and does not leak into the next one.
     expect(await days()).toEqual([
@@ -101,6 +104,23 @@ describe('POST /renpho/csv', () => {
     expect(raw).toMatchObject({ source: 'renpho_csv', kind: 'csv', body_text: FIRST, error: null });
     expect(raw.processed_at).not.toBeNull();
     expect(await status()).toMatchObject({ last_data_at: expect.any(Date), last_error: null });
+  });
+
+  it('a day only in the file has its weight, body fat, lean and fat mass', async () => {
+    await upload(renphoCsv([morning, evening]));
+    const [day] = await db.query(
+      `SELECT weight_kg, body_fat_pct, lean_mass_kg, fat_mass_kg FROM daily_summary WHERE user_id = $1 AND day = '2026-03-10'`,
+      [userId],
+    );
+    expect(day).toEqual({ weight_kg: '70.50', body_fat_pct: '20.1', lean_mass_kg: '56.30', fat_mass_kg: '14.17' });
+  });
+
+  it('accepts a file without weight, body fat and lean mass', async () => {
+    const res = await upload(renphoCsv([morning], { omit: ['weight_kg', 'body_fat_pct', 'lean_mass_kg'] }));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ rowsRead: 1, rowsSkipped: 0, stored: 1 });
+    expect((await days())[0]).toMatchObject({ muscle_mass_kg: '50.20', fat_mass_kg: null });
   });
 
   it('a row from 1970 is not stored, and the daily table does not start before the good one', async () => {
