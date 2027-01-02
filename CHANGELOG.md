@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.2.1] - 2027-01-02
+
+### Documentation
+
+- record the 04:00 start of the morning weigh-in (e9f8b4e)
+
+### Bug Fixes
+
+- **daily**: prefer the first weigh-in from 04:00 over one made after midnight (d0dbfbe)
+
+
 ## [1.2.0] - 2027-01-02
 
 ### Documentation
