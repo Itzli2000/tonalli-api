@@ -269,6 +269,23 @@ describe('rebuildDays', () => {
         expect(await bodyOf()).toEqual(A);
       });
 
+      it('one from 04:00 on goes before one made after midnight, in either source', async () => {
+        await inHealth('01:30:00', [90, 30, 63]);
+        await inCsv('03:59:59', [91, 31, 64]);
+        await inCsv('04:00:00', [80, 25, 60]);
+        await inHealth('06:00:00', [92, 32, 65]);
+        await rebuild();
+        expect(await bodyOf()).toEqual(A);
+      });
+
+      it('one made after midnight counts when the morning has no other: the first of them', async () => {
+        await inHealth('01:30:00', [80, 25, 60]);
+        await inCsv('03:00:00', [90, 30, 63]);
+        await inCsv('19:00:00', [91, 31, 64]);
+        await rebuild();
+        expect(await bodyOf()).toEqual(A);
+      });
+
       it('one of the CSV from 12:00 on does not count', async () => {
         await inCsv('12:00:00', [90, 30, 63]);
         await inCsv('19:00:00', [91, 31, 64]);

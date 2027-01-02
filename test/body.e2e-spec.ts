@@ -403,6 +403,15 @@ describe('GET /body', () => {
         }
       });
 
+      it('a weigh-in from 04:00 on goes before one made after midnight', async () => {
+        await upload([
+          renphoRow({ date: '2026.12.10', time: '01:30:00', muscle_mass_kg: '60', protein_pct: '30', bmr_kcal: '1900' }),
+          renphoRow({ date: '2026.12.10', time: '06:00:00', muscle_mass_kg: '50', protein_pct: '17', bmr_kcal: '1600' }),
+        ]);
+        const values = Object.fromEntries((await body()).scaleLatest!.metrics.map(({ key, value }) => [key, value]));
+        expect(values).toMatchObject({ muscle_mass_kg: 50, protein_pct: 17, bmr_kcal: 1600 });
+      });
+
       it('keeps to its 7 metrics with a weigh-in that has only a weight', async () => {
         await upload([
           renphoRow({

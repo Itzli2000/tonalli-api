@@ -7,6 +7,12 @@ import type { Db } from '../database/db';
 export const BEFORE_NOON = `(measured_at AT TIME ZONE 'America/Mexico_City')::time < '12:00'`;
 
 /**
+ * Rule 1, the order within a morning: the first one from 04:00 on. One made after midnight is still
+ * the night before, so it counts only when that morning has no other.
+ */
+export const MORNING_ORDER = `(measured_at AT TIME ZONE 'America/Mexico_City')::time < '04:00', measured_at`;
+
+/**
  * Held by whoever writes a user's daily rows: a rebuild, and the full deletion. Waits for the
  * other one; the lock is released when the transaction ends.
  */
@@ -30,7 +36,7 @@ const INSERT_DAYS = `
        AND measured_at >= ($2::date::timestamp AT TIME ZONE 'America/Mexico_City') - interval '1 day'
        AND measured_at <  (($3::date + 1)::timestamp AT TIME ZONE 'America/Mexico_City') + interval '1 day'
   ), morning AS (
-    -- Rule 1: the first measurement before 12:00 local, for each metric, in Health or in the scale's
+    -- Rule 1: the first measurement of the morning, for each metric, in Health or in the scale's
     -- CSV. The same weigh-in can be in both (rule 9): at the same instant, Health's.
     SELECT DISTINCT ON (day, metric) day, metric, value
       FROM (SELECT local_day AS day, measured_at, metric, value, false AS from_csv
@@ -39,7 +45,7 @@ const INSERT_DAYS = `
             SELECT day, measured_at, metric, value, true FROM scale) w
      WHERE day BETWEEN $2 AND $3
        AND ${BEFORE_NOON}
-     ORDER BY day, metric, measured_at, from_csv
+     ORDER BY day, metric, ${MORNING_ORDER}, from_csv
   ), body AS (
     SELECT day,
            max(value) FILTER (WHERE metric = 'weight_kg')      AS weight_kg,
