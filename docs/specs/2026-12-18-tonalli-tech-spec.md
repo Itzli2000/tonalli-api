@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
-| **Version** | v1.10 |
+| **Version** | v1.11 |
 | **Updated** | 2027-01-01 |
 | **Reviewer** | Itzli Molina (backend, frontend and infra) |
 | **PRD** | `docs/specs/2026-12-18-tonalli-prd-v1.md` (v1.10) |
@@ -399,7 +399,7 @@ The state is computed on read, not stored. `GET /sources` *(M8)* gives one of fo
 CREATE TABLE daily_summary (
   user_id           uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   day               date NOT NULL,
-  -- body (rule 1: first weigh-in before 12:00 local, in body_measurements or renpho_measurements; on a tie, Health's)
+  -- body (rule 1: first weigh-in from 04:00 to 12:00 local, or else the first after midnight, in body_measurements or renpho_measurements; on a tie, Health's)
   weight_kg         numeric(5,2),
   body_fat_pct      numeric(4,1),
   lean_mass_kg      numeric(5,2),
@@ -519,7 +519,7 @@ Each rule is a pure function in `src/rules/`, tested on its own with made-up dat
 
 | Rule | Where it lives | How |
 |---|---|---|
-| 1. Morning weigh-in | `rebuildDays` SQL | `DISTINCT ON (day, metric) … WHERE measured_at local < 12:00 ORDER BY measured_at`, over Health and the scale CSV together |
+| 1. Morning weigh-in | `rebuildDays` SQL | `DISTINCT ON (day, metric) … WHERE measured_at local < 12:00 ORDER BY measured_at local < 04:00, measured_at`, over Health and the scale CSV together |
 | 2. Steps and energy | Ingestion | Day to day from the Health Auto Export aggregate; history from the watch only |
 | 3. Current day excluded | Inicio, and the periods by weeks | The range ends yesterday (Mexico City). In a period by days it is shown, and `countedDays()` leaves its steps and energy out of the averages (M7 design, 13) |
 | 4. Time zone | `toLocalDay()` | `America/Mexico_City`; the original UTC is stored |
@@ -855,6 +855,7 @@ Decisions worth keeping separately, because someone will ask "why this way?" whe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.11 | 2027-01-01 | Itzli with Claude | Rule 1 prefers the first weigh-in from 04:00 on; one made after midnight counts only when the morning has no other |
 | v1.10 | 2027-01-01 | Itzli with Claude | Weight, body fat and lean mass are also read from the scale CSV, and a day takes the first weigh-in of the morning across Health and the CSV (rule 9) |
 | v1.9 | 2026-12-22 | Itzli with Claude | M8 is live: `weightAlert` described as it is, the four states of a source, what a repeated file and a row with an impossible date do, and the modules of settings, stages, sources and deletion. The version in the header now matches this table |
 | v1.8 | 2026-12-22 | Itzli with Claude | M8 scale CSV upload: `POST /renpho/csv` (was `/ingest/renpho`), its response and errors; the reader is written in the API, without `csv-parse` |

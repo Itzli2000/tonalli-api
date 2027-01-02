@@ -108,7 +108,7 @@ From the manual dashboard (data prepared by hand from the Health export of Dec 1
 | Sets, reps, weight per exercise; exercise catalog with muscle group | Hevy | kg, reps |
 
 ### Rules (inherited from the manual dashboard; kept unless validation with real data says otherwise)
-1. **Weight:** one weigh-in per day, the morning one (before 12:00 local time); if there are several, the first. Weekly averages Monday to Sunday, complete weeks only.
+1. **Weight:** one weigh-in per day, the morning one: the first from 04:00 to 12:00 local time. One made between midnight and 04:00 counts only if that morning has no other. *(Changed 2027-01-01. Before, it was the first before 12:00, so one made after midnight, really of the night before, went ahead of the morning one.)* Weekly averages Monday to Sunday, complete weeks only.
 2. **Steps, calories, exercise:** Apple Watch records only, without adding iPhone or Renpho. *To validate:* if Health Auto Export delivers totals already deduplicated by Apple (HealthKit statistics), use those, which match the Health app and recover iPhone steps when the watch is not worn.
 3. **Current day:** excluded from averages and daily charts.
 4. **Time zone:** every day is cut in local time (America/Mexico_City). The original timestamp is stored in UTC.
