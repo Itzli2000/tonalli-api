@@ -138,8 +138,8 @@ Every Hevy page is stored raw in `raw_payloads` before the clean tables are writ
 
 The scale's app sends weight, body fat and lean mass to Apple Health, often later, and never the rest. The user exports a CSV from it and uploads it in the web app's Ajustes: `POST /renpho/csv`, `multipart/form-data`, one file of up to 2 MB in the field `file`, with a session.
 
-- Columns are found by their Spanish header, never by position. 7 are required: visceral fat, body water, muscle mass, bone mass, protein, basal metabolism and metabolic age. Weight, body fat and lean mass are read when the file has them, and each day takes the first weigh-in before noon across Health and the file.
-- The file is stored raw first, in `raw_payloads`. Every weigh-in is kept; charts and the report use the first one before noon.
+- Columns are found by their Spanish header, never by position. 7 are required: visceral fat, body water, muscle mass, bone mass, protein, basal metabolism and metabolic age. Weight, body fat and lean mass are read when the file has them, and each day takes its morning weigh-in across Health and the file.
+- The file is stored raw first, in `raw_payloads`. Every weigh-in is kept; charts and the report use the morning one: the first from 04:00 to noon, or else the first after midnight.
 - The answer counts what happened: `{ rowsRead, rowsSkipped, stored, duplicate, from, to, duplicateFile }`. The same file again stores nothing, and a newer file that overlaps adds only what is new.
 - A file over 2 MB answers `413 PAYLOAD_TOO_LARGE`. One that is not the scale's CSV answers `422 INVALID_PAYLOAD`, with the missing headers in `details`.
 

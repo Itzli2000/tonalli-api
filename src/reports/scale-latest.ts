@@ -1,5 +1,5 @@
 import { DataSource } from 'typeorm';
-import { BEFORE_NOON } from '../daily/daily.repository';
+import { BEFORE_NOON, MORNING_ORDER } from '../daily/daily.repository';
 import { RENPHO_METRICS, type RenphoMetric } from '../renpho/renpho-csv';
 import { latestWithChange } from '../rules/scale-latest';
 import { type SourceRow, sourceState } from '../sources/source-state';
@@ -36,14 +36,14 @@ export async function scaleLatest(
          FROM daily_summary WHERE user_id = $1 AND day <= $2`,
       [userId, today],
     ),
-    // Rule 1: the first weigh-in before noon of each local day, for each metric.
+    // Rule 1: the first weigh-in of the morning of each local day, for each metric.
     db.query<MetricDay[]>(
       `SELECT DISTINCT ON (day, metric) day::text, metric, value::float8
          FROM (SELECT (measured_at AT TIME ZONE 'America/Mexico_City')::date AS day, measured_at, metric, value
                  FROM renpho_measurements
                 WHERE user_id = $1 AND metric = ANY($3) AND ${BEFORE_NOON}) w
         WHERE w.day <= $2
-        ORDER BY day, metric, measured_at`,
+        ORDER BY day, metric, ${MORNING_ORDER}`,
       [userId, today, RENPHO_METRICS.filter((metric) => !IN_SUMMARY.includes(metric))],
     ),
   ]);
