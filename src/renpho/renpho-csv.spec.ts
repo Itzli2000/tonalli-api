@@ -1,20 +1,23 @@
 import { DEFAULT_COLUMNS, HEADER, renphoCsv, renphoRow, type Column } from '../../test/fixtures/renpho-csv';
-import { InvalidRenphoCsvError, parseRenphoCsv as parseRenphoCsvAt, RENPHO_HEADERS, RENPHO_METRICS, SANE_RANGES, type RenphoMetric } from './renpho-csv';
+import { InvalidRenphoCsvError, parseRenphoCsv as parseRenphoCsvAt, RENPHO_BODY_METRICS, RENPHO_HEADERS, RENPHO_METRICS, SANE_RANGES, type StoredMetric } from './renpho-csv';
 
-const ROW_VALUES = {
+const SCALE_VALUES = {
   visceral_fat: 8, body_water_pct: 55.5, muscle_mass_kg: 50.2, bone_mass_kg: 2.9,
   protein_pct: 17.3, bmr_kcal: 1600, metabolic_age: 30,
 };
+const ROW_VALUES = { ...SCALE_VALUES, weight_kg: 70.5, body_fat_pct: 20.1, lean_mass_kg: 56.3 };
+const ALL_METRICS: StoredMetric[] = [...RENPHO_METRICS, ...RENPHO_BODY_METRICS];
 
 // 09:00 on 2026-12-22 in Mexico City.
 const NOW = new Date('2026-12-22T15:00:00Z');
 const parseRenphoCsv = (text: string) => parseRenphoCsvAt(text, NOW);
 
 describe('parseRenphoCsv', () => {
-  it('maps every header of design 5.2 to its metric and ignores weight, body fat and invented columns', () => {
+  it('maps every header of design 5.2 to its metric and ignores invented columns', () => {
     const result = parseRenphoCsv(renphoCsv([renphoRow()]));
     expect(RENPHO_METRICS).toEqual(['visceral_fat', 'body_water_pct', 'muscle_mass_kg', 'bone_mass_kg', 'protein_pct', 'bmr_kcal', 'metabolic_age']);
-    for (const metric of RENPHO_METRICS) expect(RENPHO_HEADERS[metric]).toBe(HEADER[metric]);
+    expect(RENPHO_BODY_METRICS).toEqual(['weight_kg', 'body_fat_pct', 'lean_mass_kg']);
+    for (const metric of ALL_METRICS) expect(RENPHO_HEADERS[metric]).toBe(HEADER[metric]);
     expect(result).toEqual({
       rowsRead: 1, rowsSkipped: 0, repeatedRows: 0,
       weighIns: [{ measuredAt: new Date('2026-03-10T13:30:00Z'), values: ROW_VALUES }],
@@ -48,7 +51,7 @@ describe('parseRenphoCsv', () => {
       `"Fecha","Hora","${HEADER.invented}","${HEADER.visceral_fat}","${HEADER.body_water_pct}","${HEADER.muscle_mass_kg}","${HEADER.bone_mass_kg}","${HEADER.protein_pct}","${HEADER.bmr_kcal}","${HEADER.metabolic_age}"`,
       '"2026.03.10","07:30:00","a, ""b""","8","55.5","50.2","2.9","17.3","1600","30"',
     ].join('\n');
-    expect(parseRenphoCsv(csv).weighIns[0].values).toEqual(ROW_VALUES);
+    expect(parseRenphoCsv(csv).weighIns[0].values).toEqual(SCALE_VALUES);
   });
 
   it('reads a quoted field that spans a line break without splitting the row', () => {
@@ -58,7 +61,7 @@ describe('parseRenphoCsv', () => {
     ].join('\n');
     const result = parseRenphoCsv(csv);
     expect(result.rowsRead).toBe(1);
-    expect(result.weighIns[0].values).toEqual(ROW_VALUES);
+    expect(result.weighIns[0].values).toEqual(SCALE_VALUES);
   });
 
   it('keeps reading rows after a quote in the middle of an unquoted field', () => {
@@ -81,7 +84,7 @@ describe('parseRenphoCsv', () => {
   it('treats a short row (fewer fields than the header) as missing values', () => {
     const csv = `${renphoCsv([]).trimEnd()}\n2026.03.10,07:30:00,70,20,8\n`;
     const { weighIns } = parseRenphoCsv(csv);
-    expect(weighIns[0].values).toEqual({ visceral_fat: 8 });
+    expect(weighIns[0].values).toEqual({ weight_kg: 70, body_fat_pct: 20, visceral_fat: 8 });
   });
 
   it('skips a row too short to have a time, or a date', () => {
@@ -91,7 +94,7 @@ describe('parseRenphoCsv', () => {
     expect(parseRenphoCsv(noDate)).toMatchObject({ rowsRead: 1, rowsSkipped: 1, weighIns: [] });
   });
 
-  describe.each(RENPHO_METRICS.map((m) => [m, SANE_RANGES[m]] as [RenphoMetric, { min: number; max: number }]))(
+  describe.each(ALL_METRICS.map((m) => [m, SANE_RANGES[m]] as [StoredMetric, { min: number; max: number }]))(
     'range of %s',
     (metric, { min, max }) => {
       const only = (value: number) => parseRenphoCsv(renphoCsv([renphoRow({ [metric]: String(value) } as Partial<Record<Column, string>>)])).weighIns[0].values[metric];
@@ -112,7 +115,8 @@ describe('parseRenphoCsv', () => {
     expect(SANE_RANGES).toEqual({
       visceral_fat: { min: 1, max: 59 }, body_water_pct: { min: 20, max: 80 }, muscle_mass_kg: { min: 10, max: 150 },
       bone_mass_kg: { min: 0.5, max: 10 }, protein_pct: { min: 5, max: 40 }, bmr_kcal: { min: 500, max: 5000 },
-      metabolic_age: { min: 10, max: 100 },
+      metabolic_age: { min: 10, max: 100 }, weight_kg: { min: 20, max: 300 }, body_fat_pct: { min: 2, max: 75 },
+      lean_mass_kg: { min: 10, max: 200 },
     });
   });
 
@@ -151,26 +155,41 @@ describe('parseRenphoCsv', () => {
     expect(result.weighIns.map((w) => w.measuredAt.toISOString())).toEqual(['2026-03-10T13:30:00.000Z']);
   });
 
-  it('skips a row where none of the 7 values is usable, and counts it', () => {
-    const allGone = Object.fromEntries(RENPHO_METRICS.map((m) => [m, '--'])) as Partial<Record<Column, string>>;
+  it('skips a row where none of the values is usable, and counts it', () => {
+    const allGone = Object.fromEntries(ALL_METRICS.map((m) => [m, '--'])) as Partial<Record<Column, string>>;
     const result = parseRenphoCsv(renphoCsv([renphoRow(allGone), renphoRow({ time: '08:00:00' })]));
     expect(result).toMatchObject({ rowsRead: 2, rowsSkipped: 1, repeatedRows: 0 });
     expect(result.weighIns).toHaveLength(1);
   });
 
+  it('keeps a row with only a weight as a weigh-in', () => {
+    const onlyWeight = { ...Object.fromEntries(ALL_METRICS.map((m) => [m, '--'])), weight_kg: '71' };
+    const result = parseRenphoCsv(renphoCsv([renphoRow(onlyWeight)]));
+    expect(result).toMatchObject({ rowsRead: 1, rowsSkipped: 0 });
+    expect(result.weighIns.map((w) => w.values)).toEqual([{ weight_kg: 71 }]);
+  });
+
+  it('reads a file without weight, body fat and lean mass as before', () => {
+    const result = parseRenphoCsv(renphoCsv([renphoRow()], { omit: ['weight_kg', 'body_fat_pct', 'lean_mass_kg'] }));
+    expect(result).toEqual({
+      rowsRead: 1, rowsSkipped: 0, repeatedRows: 0,
+      weighIns: [{ measuredAt: new Date('2026-03-10T13:30:00Z'), values: SCALE_VALUES }],
+    });
+  });
+
   it('merges rows with the same instant: the first usable value of each metric wins', () => {
-    const first = renphoRow({ muscle_mass_kg: '--', bone_mass_kg: '3.1' });
+    const first = renphoRow({ muscle_mass_kg: '--', bone_mass_kg: '3.1', weight_kg: '--' });
     const second = renphoRow({ muscle_mass_kg: '49', bone_mass_kg: '3.3' });
     const result = parseRenphoCsv(renphoCsv([first, second]));
     expect(result).toMatchObject({ rowsRead: 2, rowsSkipped: 0, repeatedRows: 1 });
     expect(result.weighIns).toHaveLength(1);
-    expect(result.weighIns[0].values).toMatchObject({ muscle_mass_kg: 49, bone_mass_kg: 3.1 });
+    expect(result.weighIns[0].values).toMatchObject({ muscle_mass_kg: 49, bone_mass_kg: 3.1, weight_kg: 70.5 });
   });
 
   it('does not add a key for a metric that no row of the same instant has', () => {
     const row = renphoRow({ muscle_mass_kg: '--' });
     const { weighIns } = parseRenphoCsv(renphoCsv([row, row]));
-    expect(Object.keys(weighIns[0].values)).toEqual(RENPHO_METRICS.filter((m) => m !== 'muscle_mass_kg'));
+    expect(Object.keys(weighIns[0].values)).toEqual(ALL_METRICS.filter((m) => m !== 'muscle_mass_kg'));
   });
 
   it('counts every extra row of the same instant, and adds up: read = skipped + repeated + weigh-ins', () => {
