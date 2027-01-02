@@ -4,8 +4,8 @@
 |---|---|
 | **Author** | Itzli Molina, with Claude |
 | **Status** | Approved |
-| **Version** | v1.9 |
-| **Updated** | 2026-12-22 |
+| **Version** | v1.10 |
+| **Updated** | 2027-01-01 |
 | **Reviewer** | Itzli Molina (backend, frontend and infra) |
 | **PRD** | `docs/specs/2026-12-18-tonalli-prd-v1.md` (v1.10) |
 | **Design** | `docs/specs/2026-12-18-tonalli-design.md` (data rules in section 7) |
@@ -287,13 +287,14 @@ CREATE TABLE sleep_nights (
   PRIMARY KEY (user_id, wake_day)
 );
 
--- Metrics only the Renpho CSV has (rule 9: never weight or body fat %).
+-- What the Renpho CSV has. Health has the last three too, often later: the day picks between them (8.6, rule 9).
 CREATE TABLE renpho_measurements (
   user_id        uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   measured_at    timestamptz NOT NULL,
   metric         text NOT NULL CHECK (metric IN
                  ('visceral_fat','body_water_pct','muscle_mass_kg','bone_mass_kg',
-                  'protein_pct','bmr_kcal','metabolic_age')),
+                  'protein_pct','bmr_kcal','metabolic_age',
+                  'weight_kg','body_fat_pct','lean_mass_kg')),  -- these three added 2027-01-01
   value          numeric(7,2) NOT NULL,
   raw_payload_id uuid REFERENCES raw_payloads(id) ON DELETE SET NULL,
   PRIMARY KEY (user_id, measured_at, metric)
@@ -398,11 +399,11 @@ The state is computed on read, not stored. `GET /sources` *(M8)* gives one of fo
 CREATE TABLE daily_summary (
   user_id           uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   day               date NOT NULL,
-  -- body (rule 1: first weigh-in before 12:00 local)
+  -- body (rule 1: first weigh-in before 12:00 local, in body_measurements or renpho_measurements; on a tie, Health's)
   weight_kg         numeric(5,2),
   body_fat_pct      numeric(4,1),
   lean_mass_kg      numeric(5,2),
-  -- from the Renpho CSV, same rule 1 over renpho_measurements by the local day of measured_at (added in M8)
+  -- muscle and visceral fat only from the Renpho CSV, same rule 1 by the local day of measured_at; fat mass from the two columns above (added in M8)
   muscle_mass_kg    numeric(5,2),
   fat_mass_kg       numeric(5,2),         -- round(weight_kg * body_fat_pct / 100, 2), null if either is missing
   visceral_fat      numeric(4,1),
@@ -504,9 +505,9 @@ It can run twice without duplicating (rule 10): an identical month answers `dupl
 *Updated in M8 (design `docs/specs/2026-12-22-m8-design.md`, section 5).*
 
 - `POST /renpho/csv`, `multipart/form-data`, one file in the field `file`, of up to 2 MB, with a session and the `Origin` check. It is not under `/ingest/`: that prefix is public, takes the Health token and skips the `Origin` check.
-- A file that is not UTF-8 text, or has a NUL character, is rejected and leaves no raw row. Any other file is stored as raw data in `body_text`, and only the columns of the `renpho_measurements` table are read, by header name (rule 9).
+- A file that is not UTF-8 text, or has a NUL character, is rejected and leaves no raw row. Any other file is stored as raw data in `body_text`, and only the columns of the `renpho_measurements` table are read, by header name. The headers of weight, body fat and lean mass are optional *(added 2027-01-01)*: a file without them is accepted.
 - The same file again is not read: it answers `duplicateFile: true`, clears the error of the source if it had one, and does not move `last_data_at`. A file that failed before is read again.
-- A row is skipped and counted in `rowsSkipped` when its date or time is bad, when it is before 2015 or more than one day ahead of now, or when none of its 7 values can be used.
+- A row is skipped and counted in `rowsSkipped` when its date or time is bad, when it is before 2015 or more than one day ahead of now, or when none of its values can be used. A row with only a weight is a weigh-in.
 - Response: `200 { rowsRead, rowsSkipped, stored, duplicate, from, to, duplicateFile }`. `stored` and `duplicate` count weigh-ins; `from` and `to` are local days. The Settings screen shows it in words.
 - Errors: `413 PAYLOAD_TOO_LARGE`, and `422 INVALID_PAYLOAD`: a file that is not text, one with missing headers (named in `details`), or one without any weigh-in that can be read (no `details`). A failure records `last_error` for the source `renpho`.
 
@@ -518,7 +519,7 @@ Each rule is a pure function in `src/rules/`, tested on its own with made-up dat
 
 | Rule | Where it lives | How |
 |---|---|---|
-| 1. Morning weigh-in | `rebuildDays` SQL | `DISTINCT ON (local_day) … WHERE measured_at local < 12:00 ORDER BY measured_at` |
+| 1. Morning weigh-in | `rebuildDays` SQL | `DISTINCT ON (day, metric) … WHERE measured_at local < 12:00 ORDER BY measured_at`, over Health and the scale CSV together |
 | 2. Steps and energy | Ingestion | Day to day from the Health Auto Export aggregate; history from the watch only |
 | 3. Current day excluded | Inicio, and the periods by weeks | The range ends yesterday (Mexico City). In a period by days it is shown, and `countedDays()` leaves its steps and energy out of the averages (M7 design, 13) |
 | 4. Time zone | `toLocalDay()` | `America/Mexico_City`; the original UTC is stored |
@@ -526,7 +527,7 @@ Each rule is a pure function in `src/rules/`, tested on its own with made-up dat
 | 6. Weight limit alert | `weightAlert()` | Complete Mon-Sun weeks with ≥1 weigh-in; a streak of `alert_weeks` weeks with average > limit; weeks without weigh-ins neither count nor break it |
 | 7. Workout merging | Ingestion (Health and Hevy) | Time overlap, `merged_into_id` |
 | 8. Always raw | `raw_payloads` | Every body is stored before it is cleaned |
-| 9. Renpho without duplicates | Renpho ingestion | Extra columns only |
+| 9. Renpho without duplicates | `rebuildDays` SQL | One table per source; the first weigh-in of the morning across both, and Health's on a tie |
 | 10. Repeatable | Raw hash + upserts by natural key | — |
 | 11. Sleep | Ingestion | Dated by the wake-up day |
 | Weight week | `weeklyAverages()` | ≥1 weigh-in counts; <3 carries `lowConfidence: true` |
@@ -854,6 +855,7 @@ Decisions worth keeping separately, because someone will ask "why this way?" whe
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
+| v1.10 | 2027-01-01 | Itzli with Claude | Weight, body fat and lean mass are also read from the scale CSV, and a day takes the first weigh-in of the morning across Health and the CSV (rule 9) |
 | v1.9 | 2026-12-22 | Itzli with Claude | M8 is live: `weightAlert` described as it is, the four states of a source, what a repeated file and a row with an impossible date do, and the modules of settings, stages, sources and deletion. The version in the header now matches this table |
 | v1.8 | 2026-12-22 | Itzli with Claude | M8 scale CSV upload: `POST /renpho/csv` (was `/ingest/renpho`), its response and errors; the reader is written in the API, without `csv-parse` |
 | v1.7 | 2026-12-21 | Itzli with Claude | M7 design, approved by Itzli: comparison off by default and only with the previous period, with complete weeks; `GET /report`; `STAGE_OVERLAP` names the other stage; no `stage_id` in `daily_summary`; one color for the stages; the period in the address, in Spanish |
